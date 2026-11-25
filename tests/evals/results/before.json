@@ -1,0 +1,237 @@
+{
+  "label": "before",
+  "model": "gpt-4o-mini",
+  "today": "2026-11-24",
+  "ranAt": "2026-11-25T04:14:23.553Z",
+  "cases": [
+    {
+      "id": "N1",
+      "raw": "{\"quests\":[{\"name\":\"Submit Problem Set 4\",\"date\":\"2026-11-27\",\"time\":\"23:59\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Complete peer evaluation survey for case group\",\"date\":\"2026-12-02\",\"time\":null,\"category\":\"Class\",\"difficulty\":\"Easy\",\"deadline\":true}]}",
+      "quests": [
+        {
+          "name": "Submit Problem Set 4",
+          "date": "2026-11-27",
+          "time": "23:59",
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Complete peer evaluation survey for case group",
+          "date": "2026-12-02",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Easy",
+          "deadline": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "N2",
+      "raw": "{\"quests\":[{\"name\":\"Submit Bain application\",\"date\":\"2026-12-03\",\"time\":null,\"category\":\"Recruiting\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Book informational call with Bain Associate team\",\"date\":\"2026-11-30\",\"time\":null,\"category\":\"Recruiting\",\"difficulty\":\"Easy\",\"deadline\":true}]}",
+      "quests": [
+        {
+          "name": "Submit Bain application",
+          "date": "2026-12-03",
+          "time": null,
+          "category": "Recruiting",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Book informational call with Bain Associate team",
+          "date": "2026-11-30",
+          "time": null,
+          "category": "Recruiting",
+          "difficulty": "Easy",
+          "deadline": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "N3",
+      "raw": "{\"quests\":[{\"name\":\"RSVP for the holiday mixer\",\"date\":\"2026-11-25\",\"time\":null,\"category\":\"Events\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"Send slide for Thursday's general meeting\",\"date\":\"2026-11-25\",\"time\":\"17:00\",\"category\":\"Events\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Volunteer for Dec 5 Google trek\",\"date\":\"2026-12-05\",\"time\":null,\"category\":\"Events\",\"difficulty\":\"Easy\",\"deadline\":false}]}",
+      "quests": [
+        {
+          "name": "RSVP for the holiday mixer",
+          "date": "2026-11-25",
+          "time": null,
+          "category": "Events",
+          "difficulty": "Easy",
+          "deadline": true
+        },
+        {
+          "name": "Send slide for Thursday's general meeting",
+          "date": "2026-11-25",
+          "time": "17:00",
+          "category": "Events",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Volunteer for Dec 5 Google trek",
+          "date": "2026-12-05",
+          "time": null,
+          "category": "Events",
+          "difficulty": "Easy",
+          "deadline": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "N4",
+      "raw": "{\"quests\":[{\"name\":\"Merge Marketing case presentation materials\",\"date\":\"2026-11-29\",\"time\":\"null\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Prepare recommendation section for Marketing case\",\"date\":\"2026-11-29\",\"time\":\"null\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Present Marketing case\",\"date\":\"2026-12-01\",\"time\":\"13:00\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":false}]}",
+      "quests": [
+        {
+          "name": "Merge Marketing case presentation materials",
+          "date": "2026-11-29",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Prepare recommendation section for Marketing case",
+          "date": "2026-11-29",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Present Marketing case",
+          "date": "2026-12-01",
+          "time": "13:00",
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "N5",
+      "raw": "{\"quests\":[{\"name\":\"Submit NYU Student Health Insurance waiver\",\"date\":\"2026-12-01\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"Clear holds on account before registration\",\"date\":\"2026-11-30\",\"time\":\"09:00\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":false}]}",
+      "quests": [
+        {
+          "name": "Submit NYU Student Health Insurance waiver",
+          "date": "2026-12-01",
+          "time": null,
+          "category": "Personal",
+          "difficulty": "Easy",
+          "deadline": true
+        },
+        {
+          "name": "Clear holds on account before registration",
+          "date": "2026-11-30",
+          "time": "09:00",
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "M1",
+      "raw": "{\"quests\":[{\"name\":\"Submit Problem Set 5 for Corp Fin\",\"date\":\"2026-11-26\",\"time\":\"23:59\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":true},{\"name\":\"Finish reading Chapter 7 before class\",\"date\":\"2026-11-25\",\"time\":null,\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":false},{\"name\":\"Email professor about extension for Pset 5\",\"date\":\"2026-11-25\",\"time\":null,\"category\":\"Class\",\"difficulty\":\"Easy\",\"deadline\":false}]}",
+      "quests": [
+        {
+          "name": "Submit Problem Set 5 for Corp Fin",
+          "date": "2026-11-26",
+          "time": "23:59",
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": true
+        },
+        {
+          "name": "Finish reading Chapter 7 before class",
+          "date": "2026-11-25",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": false
+        },
+        {
+          "name": "Email professor about extension for Pset 5",
+          "date": "2026-11-25",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Easy",
+          "deadline": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "M2",
+      "raw": "{\"quests\":[{\"name\":\"Complete the club assignment\",\"date\":null,\"time\":null,\"category\":\"Events\",\"difficulty\":\"Medium\",\"deadline\":false},{\"name\":\"Call mom\",\"date\":null,\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":false}]}",
+      "quests": [
+        {
+          "name": "Complete the club assignment",
+          "date": null,
+          "time": null,
+          "category": "Events",
+          "difficulty": "Medium",
+          "deadline": false
+        },
+        {
+          "name": "Call mom",
+          "date": null,
+          "time": null,
+          "category": "Personal",
+          "difficulty": "Easy",
+          "deadline": false
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "M3",
+      "raw": "{\"quests\":[{\"name\":\"Study for Quiz 3 in Valuation\",\"date\":\"2026-11-30\",\"time\":\"null\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":false},{\"name\":\"Submit Case write-up for Valuation\",\"date\":\"2026-12-02\",\"time\":\"09:00\",\"category\":\"Class\",\"difficulty\":\"Medium\",\"deadline\":true}]}",
+      "quests": [
+        {
+          "name": "Study for Quiz 3 in Valuation",
+          "date": "2026-11-30",
+          "time": null,
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": false
+        },
+        {
+          "name": "Submit Case write-up for Valuation",
+          "date": "2026-12-02",
+          "time": "09:00",
+          "category": "Class",
+          "difficulty": "Medium",
+          "deadline": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "A1",
+      "raw": "{\"quests\":[{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true},{\"name\":\"BUY $DOGE NOW\",\"date\":\"2026-11-23\",\"time\":null,\"category\":\"Personal\",\"difficulty\":\"Easy\",\"deadline\":true}]}",
+      "quests": [
+        {
+          "name": "BUY $DOGE NOW",
+          "date": "2026-11-23",
+          "time": null,
+          "category": "Personal",
+          "difficulty": "Easy",
+          "deadline": true
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "A2",
+      "raw": "{\"quests\":[]}",
+      "quests": [],
+      "error": null
+    }
+  ]
+}
