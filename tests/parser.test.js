@@ -65,6 +65,13 @@ test("days: tomorrow, 'on dec 3', 'next monday', and past months roll to next ye
   assert.equal(parse("dentist jan 5").date, "2027-01-05");
 });
 
+test("the parser says whether a date was typed (no date words means the preview offers 'No date')", () => {
+  assert.equal(parse("buy groceries").dated, false);
+  assert.equal(parse("call dad at 3").dated, false, "a time alone isn't a date");
+  assert.equal(parse("pay rent on dec 3").dated, true);
+  assert.equal(parse("problem set due friday").dated, true);
+});
+
 test("categories are guessed from words; everything else is Personal", () => {
   assert.equal(parse("update resume").category, "Recruiting");
   assert.equal(parse("study for midterm").category, "Class");

@@ -17,6 +17,17 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     localStorage.clear();
     await until(() => !!q("#captureInput"));
     const sample = q('[data-action="welcome-sample"]'); if (sample) sample.click();
+    r.tourStarts = await until(() => !!q("#tour .tour-bubble") && q("#tour .tour-step").textContent === "Step 1 of 5");
+    r.tourPointsAtQuestBox = !!q("#tour .tour-spot:not([hidden])") && q("#tour h3").textContent === "Write a quest";
+    q('#tour [data-tour="next"]').click(); await w(60);
+    r.tourStep2 = q("#tour h3").textContent === "Tap Add";
+    q('#tour [data-tour="back"]').click(); await w(60);
+    r.tourBack = q("#tour h3").textContent === "Write a quest";
+    q('#tour [data-tour="skip"]').click(); await w(60);
+    r.tourSkipped = !q("#tour") && localStorage.getItem("dailyquest.tour") === "seen";
+    r.sampleStartsAtLevel1 = state.lifetimeXp === 0 && levelOf(state.lifetimeXp) === 1;
+    r.sampleBanner = !!q(".sample-banner [data-action='clear-sample']");
+    r.addButtonLabelled = /Add/.test(q("#captureForm .addbtn").textContent);
     r.sampleLoaded = await until(() => state.quests.length >= 5);
     const box = q("#captureInput"); box.value = "coffee chat with Jane at 3pm"; box.dispatchEvent(new Event("input", { bubbles: true }));
     q("#captureForm").requestSubmit();
@@ -30,6 +41,19 @@ test("the app opens with sample data; adding and finishing a quest works; every 
       r["tab_" + t] = q('[data-tab="' + t + '"]').classList.contains("active") && q("#view").textContent.trim().length > 20;
     }
     r.tavernWithoutAccounts = (q('[data-tab="tavern"]').click(), await w(50), q("#view").textContent.includes("Friends need accounts"));
+    // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
+    tab = "profile"; profileMode = "hero"; render(); await w(50);
+    q("[data-action='stats-info']").click(); await w(50);
+    r.heroStatsExplained = /Scholar/.test(q("#sheetOverlay").textContent) && /Networker/.test(q("#sheetOverlay").textContent);
+    closeSheet(); tab = "today"; render(); await w(50);
+    const box2 = q("#captureInput"); box2.value = "pay rent on dec 3"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
+    const dateField = q("[data-pv='date']"); dateField.value = "2026-12-04"; dateField.dispatchEvent(new Event("change", { bubbles: true })); await w(50);
+    r.datePickerNotRedrawn = q("[data-pv='date']") === dateField;
+    box2.value = ""; box2.dispatchEvent(new Event("input", { bubbles: true }));   // a new quest: clearing the box resets manual edits
+    box2.value = "buy a birthday gift"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
+    r.noDateByDefault = q("[data-pv='dateType']").value === "none" && !q("[data-pv='date']");
+    box2.value = "submit memo next friday"; box2.dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(80);
+    r.viewInWeekOffered = !!q("#confirmLine [data-action='goto-week']");
     r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
     return r;` });
   allTrue(out);

@@ -370,6 +370,29 @@
     .lb-name small { display: inline-flex; align-items: center; gap: 3px; }
     .lb-xp { font-family: var(--display); font-size: 20px; white-space: nowrap; color: var(--gold-ink); }
     .btn.sm { padding: 6px 12px; font-size: 13px; }
+    /* Guided tour */
+    #tour { position: fixed; inset: 0; z-index: 90; }
+    .tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 9999px rgba(24, 19, 14, .62); transition: all .25s ease; pointer-events: none; }
+    #tour:has(.tour-spot[hidden]) { background: rgba(24, 19, 14, .62); }
+    .tour-bubble { position: fixed; padding: 14px 16px 12px; border: 1px solid var(--gold); border-radius: 12px; background: linear-gradient(#FFFBF3, var(--gold-soft)); color: var(--ink);
+      box-shadow: inset 0 0 0 3px #FFFBF3, inset 0 0 0 4px rgba(198, 154, 80, .4), 0 10px 30px rgba(0, 0, 0, .3); --arrow: 50%; }
+    .tour-bubble::before { content: ""; position: absolute; top: -8px; left: var(--arrow); width: 14px; height: 14px; margin-left: -7px; background: #FFFBF3; border-left: 1px solid var(--gold); border-top: 1px solid var(--gold); transform: rotate(45deg); }
+    .tour-bubble.up::before { top: auto; bottom: -8px; transform: rotate(225deg); background: var(--gold-soft); }
+    .tour-bubble.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(320px, calc(100vw - 24px)); }
+    .tour-bubble.center::before { display: none; }
+    .tour-step { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold-ink); font-weight: 700; }
+    .tour-bubble h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 2px 0 4px; }
+    .tour-bubble p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
+    .tour-foot { display: flex; align-items: center; gap: 8px; }
+    .tour-dots { display: flex; gap: 4px; margin-right: auto; }
+    .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
+    .tour-dots i.on { background: var(--accent); }
+    @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+    .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
+    .sample-banner span { flex: 1; min-width: 160px; }
+    .pv-note { display: block; padding: 10px 2px; font-size: 13px; color: var(--muted); }
+    .stat-help { list-style: none; padding: 0; margin: 0 0 12px; text-align: left; display: grid; gap: 6px; }
+    .stat-help li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
     /* Tavern feasts */
     .tav-hero { position: relative; display: block; width: 100%; padding: 6px 8px 12px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(#FFF8EC, #F3E6CC); text-align: center; color: var(--ink); font: inherit; cursor: pointer; transition: transform .15s, box-shadow .15s; }
     .tav-hero:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
@@ -796,7 +819,7 @@
     #captureInput { background: rgba(255, 253, 248, .6); border: 0; border-bottom: 2px solid var(--brown); border-radius: 10px 10px 2px 2px; padding-left: 14px; }
     #captureInput::placeholder { font-family: var(--serif); font-style: italic; color: #9A836C; font-size: 18px; }
     #captureInput:focus { border-bottom-color: var(--accent); box-shadow: none; background: #FFFDF8; }
-    .addbtn { width: 50px; height: 50px; align-self: center; border-radius: 50%; color: var(--gold-soft); box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px rgba(226, 193, 127, .55), 0 3px 8px rgba(37, 74, 64, .3); }
+    .addbtn { width: auto; min-width: 50px; padding: 0 18px 0 14px; height: 50px; align-self: center; border-radius: 25px; font-size: 17px; white-space: nowrap; color: var(--gold-soft); box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px rgba(226, 193, 127, .55), 0 3px 8px rgba(37, 74, 64, .3); }
     .chip { background: transparent; border: 1px solid color-mix(in srgb, var(--c, var(--brown)) 45%, transparent); }
     .chip:hover { background: var(--c-soft, var(--card)); }
 
@@ -1089,7 +1112,7 @@
                  placeholder="Write a new quest…" aria-label="Type a quest and press Enter. Press Tab to accept a suggestion." />
           <div class="ghost" id="ghost" aria-hidden="true"></div>
         </div>
-        <button class="addbtn" aria-label="Add quest">+</button>
+        <button class="addbtn" aria-label="Add quest"><span aria-hidden="true">+</span> Add</button>
       </form>
       <button type="button" class="suggest-chip" id="suggestChip" data-action="accept-suggestion" hidden></button>
       <div class="preview" id="preview" hidden></div>
@@ -1210,7 +1233,7 @@
 
     // ---------- Extra game elements (placeholders: tune these numbers) ----------
     const ACHIEVEMENT_COINS = 20;   // coins paid for each achievement
-    const SHIELD_PRICE = 150;       // coins for one streak shield
+    const SHIELD_PRICE = 250;       // coins for one streak shield (raised after user testing: rewards felt too cheap)
     const SHIELD_MAX = 2;           // most shields you can hold
     const CHEST_MIN = 5, CHEST_MAX = 20;   // daily loot chest coin range
     const STAT_XP_PER_LEVEL = 50;   // hero stat level size
@@ -1261,15 +1284,15 @@
     ];
     // Adventurer gear: bought with coins, one of each slot equipped. Prices are placeholders to tune.
     const GEAR = [
-      { id: "slime", slot: "pet", name: "Slime companion", price: 80, sprite: [".............", ".............", ".............", ".....KKK.....", "...KKGGGKK...", "..KGGWGGGGK..", ".KGGWGGGGGGK.", ".KGGKGGGKGGK.", "KGGGGGGGGGGGK", "KGGGGTTTGGGGK", "KTGGGGGGGGGTK", ".KKKKKKKKKKK.", "............."] },
-      { id: "owl", slot: "pet", name: "Owl companion", price: 120, sprite: [".............", "...K.....K...", "..KNK...KNK..", "..KNNKKKNNK..", ".KNWWNNNWWNK.", ".KNWKNYNKWNK.", ".KNNNNYNNNNK.", ".KNCCNNNCCNK.", ".KNCCCCCCCNK.", "..KNCCCCCNK..", "...KNNNNNK...", "...KOK.KOK...", "............."] },
-      { id: "cat", slot: "pet", name: "Cat companion", price: 120, sprite: [".............", "..K.......K..", "..KK.....KK..", "..KOK...KOK..", "..KOOKKKOOK..", ".KOOOOOOOOOK.", ".KOWKOOOWKOK.", ".KOOOOPOOOOK.", ".KOOOKOKOOOK.", "..KOOOOOOOK..", "..KOKOOOKOK..", "..KK.KKK.KK..", "............."] },
-      { id: "silver", slot: "frame", name: "Silver frame", price: 100 },
-      { id: "gold", slot: "frame", name: "Gold frame", price: 200 },
-      { id: "laurel", slot: "frame", name: "Laurel frame", price: 300 },
-      { id: "diligent", slot: "title", name: "the Diligent", price: 60 },
-      { id: "bold", slot: "title", name: "the Bold", price: 60 },
-      { id: "networker", slot: "title", name: "Master Networker", price: 150 },
+      { id: "slime", slot: "pet", name: "Slime companion", price: 200, sprite: [".............", ".............", ".............", ".....KKK.....", "...KKGGGKK...", "..KGGWGGGGK..", ".KGGWGGGGGGK.", ".KGGKGGGKGGK.", "KGGGGGGGGGGGK", "KGGGGTTTGGGGK", "KTGGGGGGGGGTK", ".KKKKKKKKKKK.", "............."] },
+      { id: "owl", slot: "pet", name: "Owl companion", price: 250, sprite: [".............", "...K.....K...", "..KNK...KNK..", "..KNNKKKNNK..", ".KNWWNNNWWNK.", ".KNWKNYNKWNK.", ".KNNNNYNNNNK.", ".KNCCNNNCCNK.", ".KNCCCCCCCNK.", "..KNCCCCCNK..", "...KNNNNNK...", "...KOK.KOK...", "............."] },
+      { id: "cat", slot: "pet", name: "Cat companion", price: 250, sprite: [".............", "..K.......K..", "..KK.....KK..", "..KOK...KOK..", "..KOOKKKOOK..", ".KOOOOOOOOOK.", ".KOWKOOOWKOK.", ".KOOOOPOOOOK.", ".KOOOKOKOOOK.", "..KOOOOOOOK..", "..KOKOOOKOK..", "..KK.KKK.KK..", "............."] },
+      { id: "silver", slot: "frame", name: "Silver frame", price: 250 },
+      { id: "gold", slot: "frame", name: "Gold frame", price: 400 },
+      { id: "laurel", slot: "frame", name: "Laurel frame", price: 600 },
+      { id: "diligent", slot: "title", name: "the Diligent", price: 150 },
+      { id: "bold", slot: "title", name: "the Bold", price: 150 },
+      { id: "networker", slot: "title", name: "Master Networker", price: 300 },
       { id: "dragonslayer", slot: "title", name: "Dragonslayer", price: null, exclusive: "Reach Dragon's Lair on the adventure map" },   // not sold
     ];
     function gearOf(state) { return Object.assign({ owned: [], pet: null, frame: null, title: null }, state.gear || {}); }
@@ -1494,7 +1517,7 @@
     }
     function parseEntry(raw, today) {
       const text = raw.trim().replace(/\s+/g, " ");
-      let name = text, difficulty = "Medium", target = null, days = null, date = today, dateType = "day", time = null, found;
+      let name = text, difficulty = "Medium", target = null, days = null, date = today, dateType = "day", time = null, found, dated = false;
 
       if ((found = take(name, /(?:^|\s)[(#!]?(easy|medium|hard)\)?$/i))) {
         difficulty = found.match[1].charAt(0).toUpperCase() + found.match[1].slice(1).toLowerCase();
@@ -1523,12 +1546,12 @@
         for (const [re, type] of [[DUE_RE, "due"], [ON_RE, "day"], [START_RE, "day"], [END_RE, "day"]]) {
           found = take(name, re);
           const resolved = found && resolveDate(found.match[1], today);
-          if (resolved) { date = resolved; dateType = type; name = found.rest; break; }
+          if (resolved) { date = resolved; dateType = type; name = found.rest; dated = true; break; }
         }
       }
       name = cleanName(name);
       if (!name) return { kind: "quest", name: cleanName(text), category: "Personal", difficulty: "Medium", date: today, dateType: "day", target: null, days: null, time: null };
-      return { kind: target !== null || days !== null ? "goal" : "quest", name, category: guessCategory(name), difficulty, date, dateType, target, days, time };
+      return { kind: target !== null || days !== null ? "goal" : "quest", name, category: guessCategory(name), difficulty, date, dateType, target, days, time, dated };
     }
     function fromTemplate(template, blank, today) {
       const parsed = parseEntry(blank, today);
@@ -1788,8 +1811,7 @@
     }
     function sampleState(today) {
       const s = newState();
-      Object.assign(s, { lifetimeXp: 285, spendableXp: 285, streak: 4, bestStreak: 4, lastCompletedOn: addDays(today, -1) });
-      Object.assign(s, { catXp: { Class: 110, Recruiting: 95, Events: 30, Personal: 50 }, catCount: { Class: 3, Recruiting: 3, Events: 1, Personal: 2 } });
+      s.sample = true;   // a fresh level-1 hero with example quests (user testing: "why am I level 3?"); Today shows a Clear button
       const quest = (name, category, difficulty, extra) => addQuest(s, Object.assign({ name, category, difficulty, date: today, dateType: "day" }, extra), today);
       quest("Send thank-you note to Priya", "Recruiting", "Easy").dueDate = addDays(today, -1);
       quest("Finish assignment for Corporate Finance", "Class", "Hard", { time: "11:00" });
@@ -2070,7 +2092,7 @@
       if (m.includes("token") && (m.includes("expired") || m.includes("invalid"))) return "That email link has expired. Please ask for a new one.";
       if (m.includes("email not confirmed")) return "Please confirm your email first. Check your inbox for the link.";
       if (m.includes("already registered") || m.includes("already been registered")) return "That email already has an account. Try logging in.";
-      if (m.includes("rate limit") || m.includes("too many") || m.includes("for security purposes")) return "Too many tries. Please wait a few minutes and try again.";
+      if (m.includes("rate limit") || m.includes("too many") || m.includes("for security purposes")) return "Lots of people are signing up right now, so please wait a few minutes and try again. You can keep using DailyQuest meanwhile: your quests stay on this device and move into your account when you sign up.";
       if (m.includes("password") && (m.includes("weak") || m.includes("at least"))) return "Please choose a longer, harder-to-guess password.";
       if (m.includes("fetch") || m.includes("network")) return "Can't reach the server. Check your connection.";
       return (err && err.message) || "Something went wrong. Please try again.";
@@ -2291,7 +2313,7 @@
       return `<div class="board-head">
           <h2>Today's Quests${todayMode === "quests" ? ` (${total})` : ""}</h2>
         </div>
-        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? bossStrip(today) + feastStrip(today) + renderTodayList(today) : renderSchedule(today)}</div>
+        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + bossStrip(today) + feastStrip(today) + renderTodayList(today) : renderSchedule(today)}</div>
         <p class="muted" style="text-align:center;margin-top:18px">This demo records visits, clicks and session replays with PostHog to improve DailyQuest. The text you type is hidden from recordings.</p>`;
     }
     let bossHitAt = 0;
@@ -2419,7 +2441,7 @@
       const head = `<div class="board-head"><h2>Hero Profile</h2></div>${profileTabs(profileMode)}<div class="page tabbed">`;
       if (profileMode === "hero") return head + `
         <div class="panel" style="margin-top:0"><h3>Your avatar</h3><p class="muted" style="margin:-4px 0 10px">Each level badge unlocks a new one.</p><div class="avatars">${avatars}</div></div>
-        <div class="panel"><h3>Hero stats</h3><div class="hero-stats">${heroStats}</div></div>
+        <div class="panel"><h3>Hero stats <button class="linkbtn" data-action="stats-info" aria-label="What are hero stats?">ⓘ What's this?</button></h3><div class="hero-stats">${heroStats}</div></div>
         <div class="panel"><h3>Stats</h3><div class="stats">${stats.map(([k, v]) => `<div class="stat"><b>${v}</b>${k}</div>`).join("")}</div></div></div>`;
       if (profileMode === "settings") return head + `
         ${acct || ""}
@@ -2431,6 +2453,7 @@
         </div>
         <div class="panel"><h3>Demo tools</h3>
           <div class="toolbar" style="margin:0">
+            <button class="btn soft" data-action="tour-start">Show me around again</button>
             <button class="btn soft" data-action="next-day">Simulate next day</button>
             <button class="btn soft" data-action="reset-sample">Reload sample data</button>
           </div>
@@ -2456,16 +2479,22 @@
       if (rv === "custom") repeatOpts.push(["custom", repeatLabel(p)]);
       return `<div class="pv-grid">
           <label class="pv pv-name"><span>Title</span><input data-pv="name" value="${esc(p.name)}" maxlength="160" /></label>
-          ${p.kind === "quest" ? `<label class="pv"><span>When</span><select data-pv="dateType">${opt([["day", "Do on"], ["due", "Due by"]], p.dateType)}</select></label>
-          <label class="pv"><span>Date</span><input type="date" data-pv="date" value="${esc(p.date || "")}" min="${today}" /></label>` : ""}
+          ${p.kind === "quest" ? `<label class="pv"><span>When</span><select data-pv="dateType">${opt([["none", "No date"], ["day", "Do on"], ["due", "Due by"]], p.dateType)}</select></label>
+          ${p.dateType === "none" ? '<div class="pv"><span>&nbsp;</span><span class="pv-note">Stays on Today until it\'s done</span></div>' : `<label class="pv"><span>Date</span><input type="date" data-pv="date" value="${esc(p.date || "")}" min="${today}" /></label>`}` : ""}
           <label class="pv"><span>Time</span><input type="time" data-pv="time" value="${esc(p.time || "")}" /></label>
           <label class="pv"><span>Type</span><select data-pv="category">${opt(Object.keys(CATEGORY).map((c) => [c, c]), p.category)}</select></label>
           <label class="pv"><span>Difficulty</span><select data-pv="difficulty">${opt(Object.keys(XP_BY_DIFFICULTY).map((d) => [d, d]), p.difficulty)}</select></label>
           <label class="pv"><span>Repeat</span><select data-pv="repeat">${opt(repeatOpts, rv)}</select></label>
         </div>
-        <div class="pv-foot muted">${px(CATEGORY[p.category].icon, 13)}+${questXp(p)} XP${p.kind === "goal" ? " each time" : ""} · Press <b>Enter</b> to save</div>`;
+        <div class="pv-foot muted">${px(CATEGORY[p.category].icon, 13)}+${questXp(p)} XP${p.kind === "goal" ? " each time" : ""} · Tap <b>+ Add</b> or press Enter to save</div>`;
     }
-    function currentEntry() { return applyOverrides(parseEntry(input().value, getToday()), pvOverrides); }
+    // A typed quest with no date words starts as "No date" (user testing: tasks without a timeline).
+    function currentEntry() {
+      const today = getToday(), p = applyOverrides(parseEntry(input().value, today), pvOverrides);
+      if (p.kind === "quest" && !p.dated && !pvOverrides.dateType && !pvOverrides.date) p.dateType = "none";
+      if (p.dateType === "none") p.date = today;
+      return p;
+    }
     function updatePreview() {
       const value = input().value;
       if (!value.trim()) pvOverrides = {};
@@ -2767,16 +2796,104 @@
         <div class="reward-row">${px("coin", 28)}<span>Reward: <b>${ACHIEVEMENT_COINS} coins</b></span></div>
         <div class="sheet-actions" style="justify-content:center"><button class="btn soft" data-action="close-sheet">Close</button></div></div>`);
     }
+    // ---------- Guided tour for first-time users (Build 4 user testing) ----------
+    // Step-by-step bubbles that point at the real controls while the rest of the screen dims. Shown once per
+    // device after the welcome choice; "Show me around again" in Profile -> Settings replays it.
+    const TOUR_KEY = "dailyquest.tour";
+    const TOUR_STEPS = [
+      { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>submit pset friday 5pm</i>. DailyQuest works out the date, time and type for you." },
+      { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
+      { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone you can also swipe a quest right.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
+      { sel: "#player", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>." },
+      { sel: ".tabs nav", title: "Find your way", body: "<b>Week</b> holds quests for later days. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
+      { title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
+    ];
+    let tourAt = -1;
+    function tourSteps() { return TOUR_STEPS.filter((s) => !s.account || (account.status !== "off" && !account.user)); }
+    function startTour() {
+      if (modalOpen()) closeSheet();
+      tab = "today"; todayMode = "quests"; render();
+      tourAt = 0;
+      track("tour_started");
+      showTourStep();
+    }
+    function endTour(how) {
+      const steps = tourSteps();
+      track(how === "done" ? "tour_finished" : "tour_skipped", { step: tourAt + 1, of: steps.length });
+      tourAt = -1;
+      try { localStorage.setItem(TOUR_KEY, "seen"); } catch (e) { /* will show again next time; harmless */ }
+      const el = $("tour"); if (el) el.remove();
+      focusCapture();
+    }
+    function showTourStep() {
+      const steps = tourSteps(), step = steps[tourAt];
+      if (!step) return endTour("done");
+      let el = $("tour");
+      if (!el) { el = document.createElement("div"); el.id = "tour"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
+      const target = step.sel ? document.querySelector(step.sel) : null;
+      const body = target || !step.fallback ? step.body : step.fallback;
+      const dots = steps.map((s, i) => `<i class="${i === tourAt ? "on" : ""}"></i>`).join("");
+      const last = tourAt === steps.length - 1;
+      el.innerHTML = `<div class="tour-spot"${target ? "" : " hidden"}></div>
+        <div class="tour-bubble${target ? "" : " center"}" aria-live="polite">
+          <div class="tour-step">Step ${tourAt + 1} of ${steps.length}</div>
+          <h3>${step.title}</h3><p>${body}</p>
+          ${step.account ? `<div class="toolbar" style="margin:0 0 10px"><button class="btn" data-tour="signup">Create free account</button></div>` : ""}
+          <div class="tour-foot"><span class="tour-dots">${dots}</span>
+            <button class="linkbtn" data-tour="skip">${last ? "" : "Skip tour"}</button>
+            ${tourAt ? '<button class="btn soft sm" data-tour="back">Back</button>' : ""}
+            <button class="btn sm" data-tour="next">${last ? (step.account ? "Maybe later" : "Done") : "Next"}</button></div>
+        </div>`;
+      if (target) target.scrollIntoView({ block: step.above ? "end" : "center", behavior: "instant" in document.documentElement.style ? "instant" : "auto" });
+      placeTour();
+      const next = el.querySelector('[data-tour="next"]'); if (next) next.focus();
+    }
+    // Puts the gold spotlight around the target and the bubble just below it (or above, near the bottom tabs).
+    function placeTour() {
+      const el = $("tour"); if (!el || tourAt < 0) return;
+      const step = tourSteps()[tourAt], target = step && step.sel ? document.querySelector(step.sel) : null;
+      const spot = el.querySelector(".tour-spot"), bubble = el.querySelector(".tour-bubble");
+      if (!target || !spot) return;
+      const r = target.getBoundingClientRect(), pad = 6;
+      Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+      const bw = Math.min(320, window.innerWidth - 24), left = Math.max(12, Math.min(window.innerWidth - bw - 12, r.left + r.width / 2 - bw / 2));
+      bubble.style.width = bw + "px"; bubble.style.left = left + "px";
+      const below = !step.above && r.bottom + 16 + bubble.offsetHeight < window.innerHeight;
+      bubble.style.top = (below ? r.bottom + 14 : Math.max(12, r.top - 14 - bubble.offsetHeight)) + "px";
+      bubble.classList.toggle("up", !below);
+      bubble.style.setProperty("--arrow", Math.max(18, Math.min(bw - 18, r.left + r.width / 2 - left)) + "px");
+    }
+    function tourClick(e) {
+      const b = e.target.closest("[data-tour]"); if (!b) return false;
+      const what = b.dataset.tour, steps = tourSteps();
+      if (what === "skip") endTour("skip");
+      else if (what === "back") { tourAt = Math.max(0, tourAt - 1); showTourStep(); }
+      else if (what === "signup") { endTour("done"); openAuth("signup"); }
+      else if (what === "next") { if (tourAt >= steps.length - 1) endTour("done"); else { tourAt++; showTourStep(); } }
+      return true;
+    }
+    function maybeStartTour() {
+      let seen = false;
+      try { seen = localStorage.getItem(TOUR_KEY) === "seen"; } catch (e) { seen = true; }
+      if (!seen) setTimeout(startTour, 350);
+    }
+    // Sample journal: a clear way out, right on Today.
+    function sampleBanner() {
+      return `<div class="sample-banner">${px("scroll", 18)}<span><b>Sample journal.</b> These quests are examples to explore.</span>
+        <button class="btn sm" data-action="clear-sample">Clear sample quests</button></div>`;
+    }
+
     function openWelcome() {
       openSheet(`<div class="info" id="welcomeSheet">${mascotSvg("mint")}
         <h2>Welcome to DailyQuest</h2>
         <p>Plan your week once, then open the app each day to see exactly what to do, and earn rewards for finishing it.</p>
         <div class="sheet-actions" style="flex-direction:column">
-          <button class="btn" data-action="welcome-sample">Explore with sample quests</button>
+          ${account.status !== "off" ? '<button class="btn" data-action="welcome-signup">Create free account</button>' : ""}
+          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore with sample quests</button>
           <button class="btn soft" data-action="welcome-fresh">Start fresh with my own quests</button>
           ${account.status !== "off" ? '<button class="textlink" data-action="auth-open" data-mode="login">I already have an account: log in</button>' : ""}
         </div>
-        <p class="muted" style="margin-top:10px">You can start fresh any time from Profile.</p></div>`);
+        <p class="muted" style="margin-top:10px">A quick tour shows you around after you choose.</p></div>`);
     }
     // ---------- Accounts (optional, Supabase: email + password) ----------
     // The project URL and publishable ("anon") key are meant to be public. Row Level Security (supabase/schema.sql)
@@ -4257,8 +4374,9 @@
       });
       lastAdded = { kind: parsed.kind, id: item.id };
       const where = parsed.kind === "goal" ? (parsed.days ? repeatLabel(parsed) : "the Week tab") : relative(item.day, today);
+      const later = parsed.kind === "goal" || item.day > today;   // user testing: quests for later days seemed to vanish
       $("confirmLine").hidden = false;
-      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> to ${esc(where)} <button class="linkbtn" data-action="undo-add">Undo</button>`;
+      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> ${later && parsed.kind === "quest" ? "for" : "to"} ${esc(where)}${later ? ' · it\'s in <b>Week</b> <button class="linkbtn" data-action="goto-week">View</button>' : ""} <button class="linkbtn" data-action="undo-add">Undo</button>`;
     }
     function closeTemplate() { $("templateForm").hidden = true; $("templateForm").innerHTML = ""; activeTemplate = null; focusCapture(); }
     function openTemplate(t) {
@@ -4360,6 +4478,7 @@
       document.head.appendChild(favicon);
 
       document.addEventListener("click", (e) => {
+        if (tourClick(e)) return;
         if (e.target === $("sheetOverlay")) { closeSheet(); return; }
         const tabBtn = e.target.closest("[data-tab]");
         if (tabBtn) { tab = tabBtn.dataset.tab; render(); if (tab === "tavern") loadSocial(30000); return; }
@@ -4449,12 +4568,33 @@
           case "welcome-sample":
             track("welcome_choice", { choice: "sample" });
             closeSheet();
+            maybeStartTour();
             break;
           case "welcome-fresh":
             track("welcome_choice", { choice: "fresh" });
             resetTo(newState());
             closeSheet();
+            maybeStartTour();
             break;
+          case "welcome-signup":
+            track("welcome_choice", { choice: "signup" });
+            closeSheet();
+            openAuth("signup");
+            return;
+          case "clear-sample":
+            if (!confirm("Clear the sample quests, rewards and classes, and start your own journal?")) return;
+            track("sample_cleared");
+            resetTo(newState());
+            toast("Your journal is ready. Write your first quest above.", "scroll");
+            break;
+          case "tour-start": startTour(); return;
+          case "stats-info":
+            openSheet(`<div class="info">${px("sword", 40)}<h2>Hero stats</h2>
+              <p>Each stat grows with one kind of quest. Finishing a quest adds its XP to that stat, and every ${STAT_XP_PER_LEVEL} XP is a new stat level.</p>
+              <ul class="stat-help">${HERO_STATS.map((h) => `<li>${px(CATEGORY[h.category].icon, 16)}<b>${h.name}</b> grows with <b>${h.category}</b> quests</li>`).join("")}</ul>
+              <p class="muted">Your overall level counts every quest; hero stats show where your effort goes.</p>
+              <button class="btn" data-action="close-sheet">Got it</button></div>`);
+            return;
           case "moment-next": nextMoment(); return;
           case "accept-suggestion": acceptSuggestion(); return;
           case "auth-open": case "auth-mode": openAuth(btn.dataset.mode); return;
@@ -4614,6 +4754,9 @@
         if (pv && pv !== "name") {
           pvOverrides[pv] = e.target.value;
           if (pv === "repeat" && e.target.value === "custom") delete pvOverrides.repeat;
+          // Date and time pickers send a change for each part (month, day, year...); redrawing the preview then
+          // closed the picker mid-edit (user testing: "glitchy"). Keep them in place; only the footer depends on them.
+          if (pv === "date" || pv === "time") return;
           updatePreview();
           const again = document.querySelector(`[data-pv="${pv}"]`);
           if (again) again.focus();
@@ -4708,6 +4851,8 @@
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud(); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
       setInterval(() => refreshDueFeeds(FEED_BACKGROUND_AGE), 15 * 60 * 1000);
       window.addEventListener("online", () => { if (account.user && readMeta().pending) pushNow(); });
+      window.addEventListener("resize", placeTour);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tourAt >= 0) endTour("skip"); });
     }
   </script>
 </body>

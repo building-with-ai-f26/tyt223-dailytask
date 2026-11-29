@@ -84,14 +84,14 @@ test("rewards: can't claim without enough coins; claiming records it", () => {
   assert.deepEqual(plain(s.claims), [{ name: "Fancy NYC brunch", cost: 100, date: TODAY }]);
 });
 
-test("streak shields cost 150 coins and you can hold at most 2", () => {
+test("streak shields cost 250 coins and you can hold at most 2", () => {
   const s = app.newState();
   s.spendableXp = 1000;
   assert.equal(app.buyShield(s, TODAY), true);
   assert.equal(app.buyShield(s, TODAY), true);
   assert.equal(app.buyShield(s, TODAY), false);
   assert.equal(s.shields, 2);
-  assert.equal(s.spendableXp, 700);
+  assert.equal(s.spendableXp, 500);
 });
 
 test("new quests: past dates land on today; 'due' sets a due date", () => {

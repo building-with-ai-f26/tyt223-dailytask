@@ -39,8 +39,8 @@ test("finished quests hit the boss (1/2/3 damage); beating it pays 40 coins once
 
 test("gear: buy with coins, can't buy twice or without enough, equip toggles", () => {
   const s = app.newState();
-  s.spendableXp = 100;
-  assert.equal(app.buyGear(s, "owl"), false, "costs 120");
+  s.spendableXp = 220;
+  assert.equal(app.buyGear(s, "owl"), false, "costs 250 (raised after user testing)");
   assert.equal(app.buyGear(s, "slime"), true);
   assert.equal(s.spendableXp, 20);
   assert.equal(s.gear.pet, "slime", "bought gear is put on");
