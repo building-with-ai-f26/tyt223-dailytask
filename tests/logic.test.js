@@ -73,6 +73,14 @@ test("levels: every 100 lifetime XP; spending coins never lowers the level", () 
   assert.equal(app.levelOf(s.lifetimeXp), 2);
 });
 
+test("level curve: 100 XP per level up to level 5, then each level needs 25 XP more; nobody below 400 XP changes level", () => {
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map(app.levelStart), [100, 200, 300, 400, 525, 675, 850]);
+  for (let xp = 0; xp < 400; xp += 7) assert.equal(app.levelOf(xp), Math.floor(xp / 100) + 1, "old flat levels kept at " + xp + " XP");
+  assert.equal(app.levelOf(524), 5);
+  assert.equal(app.levelOf(525), 6);
+  assert.equal(app.levelOf(1275), 10);
+});
+
 test("rewards: can't claim without enough coins; claiming records it", () => {
   const s = app.newState();
   const r = app.addReward(s, "Fancy NYC brunch", 100);

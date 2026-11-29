@@ -390,6 +390,9 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    /* Less on Today at first glance (user testing: "crowded"): template chips appear while you write a quest. */
+    #quickAdd:not(:focus-within) #chips { display: none; }
+    .strip-gap { margin-top: 14px; }
     .pv-note { display: block; padding: 10px 2px; font-size: 13px; color: var(--muted); }
     .stat-help { list-style: none; padding: 0; margin: 0 0 12px; text-align: left; display: grid; gap: 6px; }
     .stat-help li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
@@ -1833,7 +1836,10 @@
       for (const a of ACHIEVEMENTS) if (a.test(s)) s.achievements[a.id] = addDays(today, -1);
       return s;
     }
-    function levelOf(lifetimeXp) { return Math.floor(lifetimeXp / XP_PER_LEVEL) + 1; }
+    // XP needed to reach a level. Levels 1-5 take 100 XP each; after that each level needs 25 XP more than the one
+    // before (user testing: levels came too easily). Nobody's current level drops: below 400 XP nothing changed.
+    function levelStart(level) { let xp = 0; for (let l = 1; l < level; l++) xp += l < 5 ? XP_PER_LEVEL : XP_PER_LEVEL + 25 * (l - 4); return xp; }
+    function levelOf(lifetimeXp) { let level = 1; while (levelStart(level + 1) <= lifetimeXp) level++; return level; }
     function questXp(q) {
       return XP_BY_DIFFICULTY[q.difficulty] + (q.category === "Recruiting" ? RECRUITING_BONUS : 0);
     }
@@ -2313,7 +2319,7 @@
       return `<div class="board-head">
           <h2>Today's Quests${todayMode === "quests" ? ` (${total})` : ""}</h2>
         </div>
-        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + bossStrip(today) + feastStrip(today) + renderTodayList(today) : renderSchedule(today)}</div>
+        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + installTip() + renderTodayList(today) + feastStrip(today) + bossStrip(today) : renderSchedule(today)}</div>
         <p class="muted" style="text-align:center;margin-top:18px">This demo records visits, clicks and session replays with PostHog to improve DailyQuest. The text you type is hidden from recordings.</p>`;
     }
     let bossHitAt = 0;
@@ -2578,7 +2584,7 @@
     function renderPlayer(forceWidth) {
       const today = getToday();
       const level = levelOf(state.lifetimeXp);
-      const into = state.lifetimeXp % XP_PER_LEVEL;
+      const into = state.lifetimeXp - levelStart(level), span = levelStart(level + 1) - levelStart(level);
       const gear = gearOf(state), pet = GEAR.find((g) => g.id === gear.pet), title = GEAR.find((g) => g.id === gear.title);
       $("avatar").innerHTML = mascotSvg(state.avatar) + `<span class="crest" title="Level ${level}">${level}</span>` + (pet ? `<span class="pet" title="${esc(pet.name)}">${spriteSvg(pet.sprite)}</span>` : "");
       if (gear.frame) $("avatar").dataset.frame = gear.frame; else delete $("avatar").dataset.frame;
@@ -2587,8 +2593,8 @@
       $("hudBadges").innerHTML = BADGES.filter((b) => level >= b.level).map((b) => `<button class="hud-badge" data-action="badge-info" data-level="${b.level}" title="${esc(b.name)}" aria-label="Badge: ${esc(b.name)}">${px(b.icon, 14)}</button>`).join("");
       $("coinLine").innerHTML = px("coin", 18) + state.spendableXp;
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
-      $("barFill").style.width = forceWidth || (into / XP_PER_LEVEL) * 100 + "%";
-      $("barLine").textContent = into + " / " + XP_PER_LEVEL + " XP to level " + (level + 1);
+      $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
+      $("barLine").textContent = into + " / " + span + " XP to level " + (level + 1);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
     function focusCapture() {
@@ -2773,7 +2779,7 @@
       const b = BADGES.find((x) => x.level === level);
       if (!b) return;
       const have = levelOf(state.lifetimeXp) >= b.level;
-      const need = (b.level - 1) * XP_PER_LEVEL - state.lifetimeXp;
+      const need = levelStart(b.level) - state.lifetimeXp;
       const av = AVATARS.find((a) => a.id === b.avatar);
       openSheet(`<div class="info ${have ? "" : "locked"}">${px(b.icon, 72)}
         <h2>${esc(b.name)}</h2>
@@ -2876,6 +2882,22 @@
       let seen = false;
       try { seen = localStorage.getItem(TOUR_KEY) === "seen"; } catch (e) { seen = true; }
       if (!seen) setTimeout(startTour, 350);
+    }
+    // A gentle home-screen nudge on Today from the third day someone opens the app (user testing: hard to find).
+    let visitDays = 0;
+    function countVisit() {
+      try {
+        const d = dateStr(new Date()), v = JSON.parse(localStorage.getItem("dailyquest.visits") || '{"days":0,"last":""}');
+        if (v.last !== d) { v.days += 1; v.last = d; localStorage.setItem("dailyquest.visits", JSON.stringify(v)); }
+        return v.days;
+      } catch (e) { return 0; }
+    }
+    function installTip() {
+      let dismissed = false;
+      try { dismissed = localStorage.getItem("dailyquest.installTip") === "dismissed"; } catch (e) { dismissed = true; }
+      if (visitDays < 3 || dismissed || isInstalled()) return "";
+      return `<div class="sample-banner">${px("star", 18)}<span><b>Make it an app.</b> Add DailyQuest to your home screen: it opens full-screen and can remind you about quests.</span>
+        <button class="btn sm" data-action="install-help">Show me how</button><button class="linkbtn" data-action="install-tip-dismiss">Not now</button></div>`;
     }
     // Sample journal: a clear way out, right on Today.
     function sampleBanner() {
@@ -3116,6 +3138,7 @@
           const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
           if (error) throw error;
           track("signup", { method: "email" });
+          if (data.session) setTimeout(maybeStartTour, 900);   // people who sign up first also get the tour
           if (!data.session) return openAuth("login", "Almost there: check your email and tap the link to confirm, then log in.", true);
         } else if (authMode === "reset") {
           const { error } = await auth.resetPasswordForEmail(email, { redirectTo: appUrl() });
@@ -4603,7 +4626,11 @@
             if (account.client && account.user) account.client.auth.resetPasswordForEmail(account.user.email, { redirectTo: appUrl() })
               .then(({ error }) => authMessage(error ? friendlyAuthError(error) : "We emailed you a link to set a new password.", !error));
             return;
-          case "install-help": openInstallHelp(); return;
+          case "install-help": openInstallHelp(); track("install_tip", { action: "open" }); return;
+          case "install-tip-dismiss":
+            try { localStorage.setItem("dailyquest.installTip", "dismissed"); } catch (e) { /* shows again next visit */ }
+            track("install_tip", { action: "dismiss" });
+            break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
           case "paste-open": if (!account.user) { openAuth("login", "Log in to paste notes and let AI find your quests.", true); return; } openPaste(); return;
           case "paste-add": addPastedQuests(); return;
@@ -4837,6 +4864,7 @@
         if (e.deltaY) { $("chips").scrollLeft += e.deltaY; e.preventDefault(); }
       }, { passive: false });
 
+      visitDays = countVisit();
       render();
       const backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
       if (firstVisit && !backFromLogin) openWelcome();
