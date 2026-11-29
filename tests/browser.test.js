@@ -129,7 +129,7 @@ test("Tavern: add a friend by code only; requests wait for acceptance; nothing p
 
 // A pretend Supabase with one friend (Ana) for feasts. Dates follow the app's own "today".
 const FAKE_FEASTS = `
-window.__db = { feasts: [], rpcs: [], updates: [], reports: [] };
+window.__db = { feasts: [], shared: [], rpcs: [], updates: [], reports: [] };
 window.supabase = { createClient() {
   let cb = null; const session = { user: { id: "u1", email: "me@example.com", app_metadata: { provider: "email" } } };
   setTimeout(() => cb && cb("INITIAL_SESSION", session), 0);
@@ -171,6 +171,28 @@ window.supabase = { createClient() {
           f.players.find((p) => p.me).xp = Object.entries(args.p_days).filter(([d]) => d >= f.start_day && d <= f.end_day && d <= args.p_today).reduce((n, [, v]) => n + Math.min(150, v), 0);
         return ok({ data: 1 });
       }
+      // shared quests, like supabase/shared-quests.sql
+      if (name === "my_shared_quests") return ok({ data: clone(__db.shared) });
+      if (name === "share_quest") {
+        if (!(args.friend_ids.length === 1 && args.friend_ids[0] === 7)) return ok({ data: { ok: false, error: "not_friends" } });
+        const id = 50 + __db.shared.length;
+        __db.shared.unshift({ id, name: args.p_name, day: args.p_day, category: args.p_category, difficulty: args.p_difficulty, mine: true, my_status: "accepted",
+          players: [{ name: "Sabrina", avatar: "mint", status: "accepted", done: false, me: true, owner: true }, { name: "Ana", avatar: "berry", status: "invited", done: false, me: false, owner: false }] });
+        return ok({ data: { ok: true, id } });
+      }
+      if (name === "respond_shared_quest") {
+        const sq = __db.shared.find((x) => x.id === args.p_quest);
+        if (!sq || sq.my_status !== "invited") return ok({ data: "not_invited" });
+        sq.my_status = args.p_accept ? "accepted" : "declined"; sq.players.find((p) => p.me).status = sq.my_status;
+        if (!args.p_accept) __db.shared = __db.shared.filter((x) => x !== sq);
+        return ok({ data: args.p_accept ? "accepted" : "declined" });
+      }
+      if (name === "mark_shared_quest") {
+        const sq = __db.shared.find((x) => x.id === args.p_quest); const me = sq && sq.players.find((p) => p.me);
+        if (!me || me.status !== "accepted") return ok({ data: false });
+        me.done = args.p_done; return ok({ data: true });
+      }
+      if (name === "leave_shared_quest") { const n = __db.shared.length; __db.shared = __db.shared.filter((x) => x.id !== args.p_quest); return ok({ data: __db.shared.length < n }); }
       if (name === "claim_feast_reward") { const f = __db.feasts.find((x) => x.id === args.p_battle); f.claimed = true; const total = f.players.reduce((n, p) => n + p.xp, 0);
         return ok({ data: { ok: true, full: total >= goal(f), total, goal: goal(f), players: 2, coins: total >= goal(f) ? 40 : total * 2 >= goal(f) ? 15 : 5 } }); }
       return ok({ data: null });
@@ -227,6 +249,58 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
     r.pictureBackAfterCollect = await until(() => !!q(".tav-hero") && text().includes("1 feast"));
     q('[data-social="feasts"]').click();
     r.feastInvitesSwitch = await until(() => __db.updates.some((u) => u.duels_open === false));
+    r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
+    return r;` });
+  allTrue(out);
+});
+
+test("Shared quests: invite a friend to a quest, accept a friend's quest, see who finished, everyone-finished bonus once", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_FEASTS, driver: `
+    const r = {}; const text = () => q("#view").textContent; const sheet = () => document.getElementById("sheetOverlay");
+    await until(() => account.user); await loadSocial();
+    const t = getToday();
+    const mine = addQuest(state, { name: "Study group for finance exam", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t); save(); render();
+    // I invite Ana from the quest's edit sheet
+    openEdit("quest", mine.id); await w(50);
+    r.inviteButtonInEdit = !!q('#sheetOverlay [data-action="share-open"]');
+    q('#sheetOverlay [data-action="share-open"]').click();
+    r.inviteSheet = await until(() => !!q("#shareForm") && sheet().textContent.includes("Quest together") && sheet().textContent.includes("Study group for finance exam"));
+    r.sendNeedsAFriend = q("#shareSendLabel").textContent === "Pick friends to invite";
+    q('#shareForm input[name="sfriend"]').click(); await w(30);
+    r.sendCountsFriends = q("#shareSendLabel").textContent === "Send to 1 friend";
+    q("#shareForm").requestSubmit();
+    r.sent = await until(() => sheet().hidden && mine.sharedId === 50 && __db.rpcs.includes("share_quest"));
+    r.pillWhileInvited = await until(() => !!q(".pill.shared") && q(".pill.shared").textContent.includes("Invite sent"));
+    // Ana accepts; the card says "with Ana"
+    __db.shared[0].players[1].status = "accepted"; await refreshShared();
+    r.pillWithAna = await until(() => q(".pill.shared") && q(".pill.shared").textContent.trim() === "with Ana");
+    // Ana invites me to her quest; I accept from the Tavern and it lands on Today
+    __db.shared.unshift({ id: 60, name: "Coffee chat prep", day: t, category: "Recruiting", difficulty: "Easy", mine: false, my_status: "invited",
+      players: [{ name: "Ana", avatar: "berry", status: "accepted", done: true, me: false, owner: true }, { name: "Sabrina", avatar: "mint", status: "invited", done: false, me: true, owner: false }] });
+    await refreshShared();
+    r.dotForInvite = !document.getElementById("tavernDot").hidden;
+    q('[data-tab="tavern"]').click();
+    r.inviteAtTheDoor = await until(() => text().includes("Ana invited you to a quest") && text().includes("Coffee chat prep"));
+    q('[data-action="share-accept"][data-id="60"]').click();
+    r.addedToMyQuests = await until(() => state.quests.some((x) => x.sharedId === 60 && x.name === "Coffee chat prep" && x.day === t));
+    q('[data-tab="today"]').click(); await w(50);
+    const theirs = state.quests.find((x) => x.sharedId === 60);
+    r.partnerDoneShown = !!q('[data-id="' + theirs.id + '"]') && [...document.querySelectorAll(".pill.shared")].some((p) => p.textContent.includes("with Ana ✓"));
+    // I finish it; Ana already had: the bonus is paid once
+    const coins = state.spendableXp;
+    q('.circle[data-id="' + theirs.id + '"]').click();
+    r.markedDone = await until(() => __db.shared.find((x) => x.id === 60).players.find((p) => p.me).done === true, 5000);
+    r.bonusPaid = await until(() => (state.sharedPaid || []).includes(60));
+    const afterBonus = state.spendableXp;
+    r.bonusIsTen = afterBonus - coins >= 10;
+    await refreshShared(); await refreshShared();
+    r.bonusOnlyOnce = state.spendableXp === afterBonus;
+    r.notAddedTwice = state.quests.filter((x) => x.sharedId === 60).length === 1;
+    // deleting a shared quest leaves it and it never comes back
+    openEdit("quest", theirs.id); await w(50); q('#sheetOverlay [data-action="delete-item"]').click();
+    r.leftOnServer = await until(() => __db.rpcs.includes("leave_shared_quest") && !__db.shared.some((x) => x.id === 60));
+    await refreshShared();
+    r.staysDeleted = !state.quests.some((x) => x.sharedId === 60);
     r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
     return r;` });
   allTrue(out);

@@ -70,3 +70,14 @@ test("landmark rewards pay once per journey; owned gear pays 50 coins instead", 
   const again = plain(app.claimLandmarks(s));
   assert.ok(again.some((x) => x.name === "Whispering Forest" && /50 coins/.test(x.label)));
 });
+
+test("shared quests: partners are friends who joined; everyone-finished needs 2+ players who all finished", () => {
+  const p = (o) => Object.assign({ name: "Ana", status: "accepted", done: false, me: false }, o);
+  const me = p({ name: "Me", me: true, done: true });
+  const s1 = app.sharedSummary({ players: [me, p({ done: true }), p({ name: "Ben", status: "invited" })] });
+  assert.equal(s1.partners.length, 1, "only friends who accepted count");
+  assert.equal(s1.invited, 1);
+  assert.equal(s1.allDone, true, "Ben hasn't joined, so he doesn't hold it up");
+  assert.equal(app.sharedSummary({ players: [me, p({})] }).allDone, false, "Ana hasn't finished");
+  assert.equal(app.sharedSummary({ players: [me, p({ status: "declined", done: true })] }).allDone, false, "alone doesn't count");
+});

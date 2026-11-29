@@ -510,6 +510,7 @@
     .feed-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
     .feed-toggle input { width: auto; margin: 0; accent-color: var(--accent); }
     .pill.auto { background: #EAF0EC; color: var(--accent); }
+    .pill.shared { background: #F3E9D2; color: #7A5A1E; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     /* Gear: pet beside the avatar, portrait frames, titles */
     .avatar .pet { position: absolute; left: -12px; bottom: -6px; width: 30px; height: 30px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
     .avatar .pet svg { width: 100%; height: 100%; }
@@ -2219,6 +2220,7 @@
       const extras = (overdue ? '<span class="pill red">Overdue</span>' : "") +
         (q.time ? `<span class="pill">${px("clock", 13)}${fmtTime(q.time)}</span>` : "") +
         (q.dueDate && !overdue ? `<span class="pill">Due ${nice(q.dueDate, { month: "short", day: "numeric" })}</span>` : "") +
+        (q.sharedId ? sharedPill(q) : "") +
         (q.autoFrom ? `<span class="pill auto">${px("calendar", 13)}${esc(((state.feeds || []).find((x) => x.id === q.autoFrom) || { name: "Calendar" }).name)}</span>` : "");
       return `<article class="qcard ${catClass(q.category)} ${overdue ? "overdue" : ""} ${q.done ? "done" : ""}" ${q.done ? "" : `data-swipe="quest" data-id="${q.id}"`}>
         <button class="circle" data-action="complete" data-id="${q.id}" ${q.done ? "disabled" : ""} aria-label="Complete ${esc(q.name)}">${q.done ? "✓" : ""}</button>
@@ -3562,7 +3564,7 @@
     // avatar, level, streak and XP this week. Every friend action goes through a database function that checks
     // who is asking; the app can read and change only its own hero card directly.
     const social = {};
-    function resetSocial() { Object.assign(social, { me: null, friends: [], feasts: [], loaded: false, loading: null, loadedAt: 0, error: "", results: null, query: "", sentCard: "", sentFeast: "" }); }
+    function resetSocial() { Object.assign(social, { me: null, friends: [], feasts: [], shared: [], loaded: false, loading: null, loadedAt: 0, error: "", results: null, query: "", sentCard: "", sentFeast: "" }); }
     resetSocial();
     function avatarId(a) { return AVATARS.some((x) => x.id === a) ? a : "mint"; }
     function face(avatar, big) { return `<span class="face${big ? " big" : ""}">${mascotSvg(avatarId(avatar))}</span>`; }
@@ -3570,7 +3572,7 @@
     // A red dot on the Tavern tab while a friend request or feast invitation waits, or a feast reward is ready.
     function tavernNeedsYou() {
       const today = getToday();
-      return (social.friends || []).some((x) => x.status === "pending" && x.incoming) ||
+      return (social.friends || []).some((x) => x.status === "pending" && x.incoming) || (social.shared || []).some((s) => s.my_status === "invited") ||
         (social.feasts || []).some((f) => { const p = feastPhase(f, today); return (f.my_status === "invited" && (p === "waiting" || p === "scheduled")) || (f.my_status === "accepted" && p === "over" && !f.claimed); });
     }
     function updateTavernDot() { const dot = $("tavernDot"); if (dot) dot.hidden = !tavernNeedsYou(); }
@@ -3591,12 +3593,14 @@
             friends = res.data || [];
             const fe = await account.client.rpc("my_feasts");   // feasts failing shouldn't hide friends
             if (!fe.error) feasts = fe.data || [];
+            const sq = await account.client.rpc("my_shared_quests");   // nor shared quests
+            if (!sq.error) social.shared = sq.data || [];
           }
           Object.assign(social, { me, friends, feasts, loaded: true, loadedAt: Date.now(), error: "" });
         } catch (e) { social.error = "Couldn't open your friends list. Check your connection and try again."; }
         social.loading = null;
         rerenderFriends();
-        if (social.me) { syncHeroCard(); hideFromNameSearch(); reportFeastXp(); }
+        if (social.me) { syncHeroCard(); hideFromNameSearch(); reportFeastXp(); syncSharedQuests(); }
       })();
       return social.loading;
     }
@@ -3609,6 +3613,120 @@
       if (Object.keys(stats).every((k) => social.me[k] === stats[k])) return;
       const { error } = await account.client.from("profiles").update(Object.assign({ updated_at: new Date().toISOString() }, stats)).eq("user_id", account.user.id);
       if (error) social.sentCard = ""; else Object.assign(social.me, stats);
+    }
+
+    // ---------- Shared quests (user testing: "invite friends to a quest") ----------
+    // Only the quest's name, day, type and difficulty go to the friends you pick. Local quests carry sharedId;
+    // state.sharedPaid lists quests whose everyone-finished bonus was paid, state.sharedLeft ones you deleted.
+    const SHARED_BONUS = 10, SHARED_MAX_FRIENDS = 5;
+    let sharing = null;
+    function sharedSummary(sq) {
+      const joined = (sq.players || []).filter((p) => p.status === "accepted");
+      return { partners: joined.filter((p) => !p.me), invited: (sq.players || []).filter((p) => p.status === "invited").length,
+        allDone: joined.length >= 2 && joined.every((p) => p.done) };
+    }
+    function sharedPill(q) {
+      const sq = (social.shared || []).find((x) => x.id === q.sharedId);
+      const s = sq ? sharedSummary(sq) : null;
+      const label = !s ? "Shared" : s.partners.length ? "with " + s.partners.map((p) => esc(p.name) + (p.done ? " ✓" : "")).join(", ") : s.invited ? "Invite sent" : "Shared";
+      return `<span class="pill shared">${px("tankard", 13)}${label}</span>`;
+    }
+    // Adds quests you've joined to your list, re-sends a finish that didn't reach the server, and pays the bonus once.
+    function syncSharedQuests() {
+      const today = getToday();
+      let changed = false;
+      for (const sq of social.shared || []) {
+        if (sq.my_status !== "accepted") continue;
+        let q = state.quests.find((x) => x.sharedId === sq.id);
+        if (!q && !sq.mine && !(state.sharedLeft || []).includes(sq.id)) {
+          q = addQuest(state, { name: sq.name, category: sq.category, difficulty: sq.difficulty, date: sq.day, dateType: "day" }, today);
+          q.sharedId = sq.id;
+          changed = true;
+        }
+        if (!q) continue;
+        const mine = (sq.players || []).find((p) => p.me);
+        if (q.done && mine && !mine.done) { markShared(sq.id, true); continue; }
+        if (q.done && sharedSummary(sq).allDone && !(state.sharedPaid || []).includes(sq.id)) {
+          state.sharedPaid = (state.sharedPaid || []).concat(sq.id).slice(-200);
+          state.spendableXp += SHARED_BONUS;
+          changed = true;
+          toast("Everyone finished " + sq.name + ": +" + SHARED_BONUS + " coins", "tankard");
+          track("shared_quest_bonus", { players: sharedSummary(sq).partners.length + 1 });
+        }
+      }
+      if (changed) save();
+      if ($("sheetOverlay").hidden) render();
+    }
+    async function refreshShared() {
+      if (!account.user) return;
+      const res = await account.client.rpc("my_shared_quests");
+      if (res.error) return;
+      social.shared = res.data || [];
+      updateTavernDot();
+      syncSharedQuests();
+    }
+    async function markShared(id, done) {
+      if (!account.user) return;
+      const { data, error } = await account.client.rpc("mark_shared_quest", { p_quest: id, p_done: done, p_today: getToday() });
+      if (!error && data) refreshShared();
+    }
+    async function openShareInvite(questId) {
+      const q = state.quests.find((x) => x.id === questId);
+      if (!q) return;
+      if (!account.user) { openAuth("signup"); return; }
+      if (!social.loaded) await loadSocial();
+      const friends = (social.friends || []).filter((x) => x.status === "accepted");
+      if (!social.me || !friends.length) {
+        closeSheet(); tab = "tavern"; render();
+        toast(social.me ? "Add a friend in the Tavern first" : "Make your hero card in the Tavern first", "tankard");
+        return;
+      }
+      sharing = questId;
+      const portraits = friends.map((x) => `<label class="por"><input type="checkbox" name="sfriend" value="${esc(x.id)}" /><span class="ring">${mascotSvg(avatarId(x.avatar))}</span>${esc(x.name)}</label>`).join("");
+      openSheet(`<form id="shareForm" class="feast-invite"><div class="seal-top">${px("tankard", 22)}</div>
+        <h2>Quest together</h2><p class="sub">${esc(q.name)}</p>
+        <div class="letter"><div class="portraits">${portraits}</div>
+          <div class="facts"><div>${px("scroll", 18)} Friends see this quest's name and day, nothing else</div><div>${px("check", 18)} Everyone sees who has finished</div></div>
+          <div class="feast-reward">${px("chest", 18)} When everyone finishes: +${SHARED_BONUS} coins each</div></div>
+        <button class="btn send" type="submit"><span class="dot"></span><span id="shareSendLabel"></span></button>
+        <p class="note">Tap a portrait to invite them</p></form>`);
+      updateShareSend();
+    }
+    function updateShareSend() {
+      const n = document.querySelectorAll("#shareForm input[name=sfriend]:checked").length, label = $("shareSendLabel");
+      if (label) label.textContent = n ? `Send to ${n} ${n === 1 ? "friend" : "friends"}` : "Pick friends to invite";
+    }
+    async function submitShare() {
+      const form = $("shareForm"), ids = [...form.querySelectorAll("input[name=sfriend]:checked")].map((i) => Number(i.value));
+      const q = state.quests.find((x) => x.id === sharing), today = getToday();
+      if (!q) { closeSheet(); return; }
+      if (!ids.length) { toast("Tap a friend's portrait to invite them", "scroll"); return; }
+      if (ids.length > SHARED_MAX_FRIENDS) { toast("Up to 5 friends per quest", "scroll"); return; }
+      const btn = form.querySelector("button[type=submit]");
+      btn.disabled = true;
+      const { data, error } = await account.client.rpc("share_quest", { friend_ids: ids, p_name: q.name.slice(0, 80), p_day: q.day < today ? today : q.day,
+        p_category: q.category, p_difficulty: q.difficulty, p_today: today });
+      if (error || !data || !data.ok) {
+        btn.disabled = false;
+        toast({ too_many: "That's a lot of shared quests today. Try again tomorrow", not_friends: "Only friends can be invited", bad_date: "Your device's date looks off. Check it and try again" }[data && data.error] || "Couldn't send the invite. Try again in a moment.", "scroll");
+        return;
+      }
+      q.sharedId = data.id;
+      save();
+      track("shared_quest_sent", { friends: ids.length });
+      closeSheet(); render();
+      toast(`Invite sent to ${ids.length} ${ids.length === 1 ? "friend" : "friends"}`, "tankard");
+      refreshShared();
+    }
+    async function shareAction(action, btn) {
+      const id = Number(btn.dataset.id);
+      if (action === "share-open") { openShareInvite(id); return; }
+      const accept = action === "share-accept";
+      const { data, error } = await account.client.rpc("respond_shared_quest", { p_quest: id, p_accept: accept });
+      if (error) { socialFail(); return; }
+      if (data === "accepted" || data === "declined") track(accept ? "shared_quest_accepted" : "shared_quest_declined");
+      toast(data === "accepted" ? "Added to your quests" : data === "declined" ? "Maybe next time" : "That invitation is gone", accept ? "check" : "scroll");
+      await refreshShared();
     }
 
     // Sends XP per day (last 4 days) for a feast that's on now or ended yesterday, then refreshes the table.
@@ -4080,7 +4198,12 @@
         return `<div class="friend-row">${face(host.avatar)}<div><div class="feed-name">${esc(host.name || "A friend")} invited you to a feast</div><div class="feed-meta">${busy ? "Finish your current feast first" : "3 days · " + (n > 2 ? "with " + (n - 1) + " friends" : "just the two of you")}</div></div>
           <button class="btn sm" data-action="feast-accept" data-id="${f.id}" ${busy ? "disabled" : ""}>Accept</button><button class="linkbtn" data-action="feast-decline" data-id="${f.id}">Decline</button></div>`;
       }).join("");
-      const requests = incoming.length || outgoing.length || invites.length ? `<div class="panel"><h3>Waiting at the door</h3>${inviteRows}
+      const sharedRows = (social.shared || []).filter((s) => s.my_status === "invited").map((s) => {
+        const host = (s.players || []).find((p) => p.owner) || {};
+        return `<div class="friend-row">${face(host.avatar)}<div><div class="feed-name">${esc(host.name || "A friend")} invited you to a quest</div><div class="feed-meta">${esc(s.name)} · ${esc(nice(String(s.day), { weekday: "short", month: "short", day: "numeric" }))}</div></div>
+          <button class="btn sm" data-action="share-accept" data-id="${Number(s.id)}">Accept</button><button class="linkbtn" data-action="share-decline" data-id="${Number(s.id)}">Decline</button></div>`;
+      }).join("");
+      const requests = incoming.length || outgoing.length || invites.length || sharedRows ? `<div class="panel"><h3>Waiting at the door</h3>${inviteRows}${sharedRows}
         ${incoming.map((x) => `<div class="friend-row">${face(x.avatar)}<div><div class="feed-name">${esc(x.name)}</div><div class="feed-meta">Level ${Number(x.level) || 1} · wants to join your table</div></div>
           <button class="btn sm" data-action="friend-accept" data-id="${x.id}">Accept</button><button class="linkbtn" data-action="friend-decline" data-id="${x.id}">Decline</button></div>`).join("")}
         ${outgoing.map((x) => `<div class="friend-row">${face(x.avatar)}<div><div class="feed-name">${esc(x.name)}</div><div class="feed-meta">Request sent · waiting for them to accept</div></div>
@@ -4444,6 +4567,8 @@
             <option value="days" ${repeat === "days" ? "selected" : ""}>Weekly on chosen days</option>
           </select></label>
           <div class="daypick" id="eDays" ${repeat === "days" ? "" : "hidden"}>${dayPickHtml(days)}</div>`}
+          ${kind === "quest" && account.user && !item.done ? (item.sharedId ? `<p class="muted" style="margin:4px 0 0">${px("tankard", 14)} Shared with friends</p>`
+            : `<button type="button" class="btn soft" data-action="share-open" data-id="${item.id}" style="margin-top:4px">${px("tankard", 14)} Invite friends to this quest</button>`) : ""}
           <div class="sheet-actions">
             <button class="btn">Save</button>
             <button type="button" class="btn soft" data-action="save-as-template">Save as template</button>
@@ -4513,14 +4638,16 @@
         // Undo only covers the latest completion; any other change closes that window.
         if (lastCompletion && !["undo-complete", "moment-next", "complete", "check-in"].includes(action)) lastCompletion = null;
         if (/^(friend|hero|feast)-/.test(action)) { socialAction(action, btn); return; }
+        if (/^share-/.test(action)) { shareAction(action, btn); return; }
         switch (action) {
           case "complete": {
             const quest = state.quests.find((q) => q.id === id);
             const snapshot = JSON.stringify(state);
             const result = completeQuest(state, id, today);
             if (result) {
-              lastCompletion = { snapshot };
+              lastCompletion = { snapshot, sharedId: quest.sharedId || null };
               completionToken++;
+              if (quest.sharedId) setTimeout(() => markShared(quest.sharedId, true), 1500);   // after the stamp
               track("quest_completed", { kind: "quest", category: quest.category, difficulty: quest.difficulty, xp: result.xp, overdue: !!quest.dueDate && quest.dueDate < today });
               finishQuest(btn, result, true, today);
             }
@@ -4528,6 +4655,7 @@
           }
           case "undo-complete": {
             if (!lastCompletion) return;
+            if (lastCompletion.sharedId) markShared(lastCompletion.sharedId, false);
             state = Object.assign(newState(), JSON.parse(lastCompletion.snapshot));   // restores XP, coins, streak, chest, achievements
             lastCompletion = null;
             completionToken++;
@@ -4689,6 +4817,10 @@
             else {
               const gone = state.quests.find((q) => q.id === editing.id);
               if (gone && gone.autoKey) state.autoDismissed = (state.autoDismissed || []).concat(gone.autoKey).slice(-300);
+              if (gone && gone.sharedId) {   // leave it (or call it off, if it's yours) and never re-add it
+                state.sharedLeft = (state.sharedLeft || []).concat(gone.sharedId).slice(-200);
+                if (account.user) account.client.rpc("leave_shared_quest", { p_quest: gone.sharedId }).then(() => refreshShared(), () => {});
+              }
               state.quests = state.quests.filter((q) => q.id !== editing.id);
             }
             closeSheet();
@@ -4741,6 +4873,7 @@
         if (e.target.id === "heroForm") { submitHeroCard(); return; }
         if (e.target.id === "friendSearch") { findByCode(); return; }
         if (e.target.id === "feastForm") { submitFeast(); return; }
+        if (e.target.id === "shareForm") { submitShare(); return; }
         const today = getToday();
         lastCompletion = null;
         if (e.target.id === "captureForm") {
@@ -4802,6 +4935,7 @@
         }
         if (e.target.dataset && e.target.dataset.social === "feasts") { setFeastsOpen(e.target.checked); return; }
         if (e.target.name === "ffriend") { updateFeastSend(); return; }
+        if (e.target.name === "sfriend") { updateShareSend(); return; }
         if (e.target.dataset && e.target.dataset.feedQuests) { setFeedQuests(e.target.dataset.feedQuests, e.target.checked); return; }
         if (e.target.id === "themeSelect") { state.theme = e.target.value; save(); render(); }
         if (e.target.id === "eRepeat") $("eDays").hidden = e.target.value !== "days";
