@@ -248,14 +248,14 @@
     <!-- BUILD 4 TESTING EVIDENCE -->
     <section id="testing">
       <h2>Build 4 Testing Evidence</h2>
-      <p class="meta">Main track: <strong>Track B (user experience)</strong>, three outside testers. I also ran <strong>Track A (output quality)</strong> on the Paste notes AI, shown further down.</p>
+      <p class="meta">Main track: <strong>Track B (user experience)</strong>, three outside testers. As a supplement, I also ran a <strong>Track A (output quality)</strong> eval of the Paste notes AI, shown further down.</p>
 
       <h3>Track B: what three outside users tried</h3>
       <p><strong>Setup:</strong> three people outside class, each given the Product Page link and one goal: <em>"Start using DailyQuest and add the things you need to do this week."</em> I didn't coach them, and told them PostHog records the session (typed text is hidden). Afterwards I watched their replays and wrote down what they said.</p>
       <p><strong>What the replays showed:</strong></p>
       <ul>
         <li><strong>Looking for sign-up:</strong> one tester clicked through several tabs before reaching Profile to sign up, because the first-visit pop-up had no sign-up option, only sample quests, a fresh start and a small log-in link.</li>
-        <li class="todo">[Replay moment 2, e.g. "Tester 1 added a quest for next week, then scrolled Today looking for it", or delete this line]</li>
+        <li><strong>Stuck after typing:</strong> another tester typed a task, then sat inactive, not sure how to add it. The only way to save was a round "+" button with no label (or pressing Enter, which nothing mentioned).</li>
       </ul>
       <p>The new-user pop-up, before and after:</p>
       <div class="pair">
@@ -291,7 +291,7 @@
       </div>
       <p><strong>Also fixed from the same feedback:</strong></p>
       <ul>
-        <li><strong>"Too many tries" at sign-up:</strong> the cause was Supabase's email limit. The message now explains it and says the app keeps working without an account. <span class="todo">[Once you switch off "Confirm email" in Supabase, add: "and email confirmation is now off, so the limit isn't hit."]</span></li>
+        <li><strong>"Too many tries" at sign-up:</strong> the cause was Supabase's email limit. The message now explains it and says the app keeps working without an account. Next step: switching off email confirmation in Supabase so the limit isn't hit at all.</li>
         <li><strong>Rewards too cheap:</strong> pets, frames, titles and streak shields cost about 2× more, and levels after 5 need a little more XP each time.</li>
         <li><strong>Hero stats:</strong> a "What's this?" link explains Scholar, Networker, Social and Vitality.</li>
         <li><strong>Crowded Today:</strong> template chips appear only while you write a quest, and the boss and feast strips sit below your quests.</li>
@@ -306,7 +306,7 @@
       </div>
       <p class="meta">How I'll know it worked: PostHog now records <code>tour_started</code>, <code>tour_finished</code> and <code>tour_skipped</code>, plus sign-ups and first quests added, so the next round of testers shows whether more people finish setup.</p>
 
-      <h3>Track A: Paste notes AI output quality</h3>
+      <h3>Supplement (Track A): Paste notes AI output quality</h3>
       <p><strong>Paste notes</strong> turns an email, announcement or notes into quests to review. I wrote four rules for a good answer, built 10 test inputs, scored the live prompt, improved it twice, and re-ran the same 10 inputs (gpt-4o-mini, scored 0–2 per rule, 80 points total).</p>
       <ul>
         <li><strong>R1 Grounded and complete:</strong> every quest comes from the text (nothing invented, nobody else's tasks), and all of the student's real to-dos are there.</li>
@@ -333,7 +333,6 @@
       </ul>
       <p><strong>What changed in the prompt:</strong> the pasted text is fenced off and treated as data, never instructions; events to attend count as to-dos; one quest per action; no borrowed or invented dates; only the student's own tasks; a difficulty guide and a worked example; lower temperature. Round 1 then dropped "I'll do the recommendation section" from a group chat, which round 2 fixed. The app also refuses dates before today.</p>
       <p><strong>Known limit:</strong> one admin email still merges "clear holds" into "register for spring classes". Two attempts didn't fix it, so I stopped and recorded it.</p>
-      <p><strong>Outside check:</strong> <span class="todo">[What an outside MBA student said worked and what still felt off, or delete this line]</span></p>
       <p class="meta">Test set, scorer and every output: <a href="https://github.com/building-with-ai-f26/tyt223-dailytask/tree/main/tests/evals">tests/evals</a>. Cost of all runs: about $0.01.</p>
     </section>
 
@@ -455,7 +454,7 @@
       <div class="log-entry">
         <h3>Build 4 · Test.py: Choose Track A or Track B (Due Nov 30)</h3>
         <ul>
-          <li><strong>Chosen track:</strong> Track B (user experience), with three outside testers and their PostHog replays. I also ran Track A (output quality) on the Paste notes AI. Full evidence is in <a href="#testing">Build 4 Testing Evidence</a>.</li>
+          <li><strong>Chosen track:</strong> Track B (user experience), with three outside testers and their PostHog replays. As a supplement, I also ran a Track A output-quality eval of the Paste notes AI (without an outside reviewer). Full evidence is in <a href="#testing">Build 4 Testing Evidence</a>.</li>
           <li><strong>What shipped:</strong> Fixes for the top three friction points: getting started (Create free account first, a 6-step guided tour, a Level 1 sample journal that can be cleared from Today), adding a quest (a labelled + Add button, a <em>No date</em> option, date and time menus that no longer close on phones), and finding a later quest ("it's in Week · View"). Also from the feedback: a clearer sign-up error, higher shop prices and a gentler level curve, an explanation of hero stats, a calmer Today, a home-screen tip, and shared quests with friends. Earlier in the week I built the Tavern: friends by code, a weekly guest book, and cooperative 3-day feasts drawn in pixel art. Track A: the Paste notes prompt went from 69 to 78 of 80 on a 10-input test set.</li>
           <li><strong>Lessons:</strong> Watching people use the app is humbling: features I thought were obvious (the + button, where a next-week quest goes) weren't, and the biggest problems were in the first five minutes, not in the core workflow I'd spent weeks on. A sample journal that starts at Level 3 felt generous to me and confusing to everyone else. Measuring AI output with fixed rules and the same 10 inputs showed exactly what each prompt change fixed, and caught a change that quietly broke another case. And when a fix fails twice, recording it as a known limit beats a third guess.</li>
           <li><strong>What broke / changed in PRD:</strong> Sign-ups hit Supabase's built-in email limit during testing ("too many tries"), so the message now explains it. A competitive "battles" feature felt wrong for a cozy journal, so it became cooperative Tavern Feasts. The date and time menus were closing on phones because the preview redrew on every change. Claude Code's auto mode blocked a database change until I approved it directly, which was the right call. PRD v4: the first visit is now part of the core workflow, and cooperative, friends-only social features moved into scope.</li>
