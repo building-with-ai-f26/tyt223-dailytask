@@ -519,3 +519,30 @@ test("Gradual reveal: a new journal shows locked previews (boss, gear, map) that
     return r;` });
   allTrue(out);
 });
+
+test("deleting a reward or template can be undone; the full wipe is labelled plainly", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    localStorage.clear();
+    await until(() => !!q("#captureInput"));
+    const sample = q('[data-action="welcome-sample"]'); if (sample) sample.click();
+    await w(200); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    tab = "shop"; render(); await w(30);
+    const before = state.rewards.length, first = state.rewards[0].name;
+    q('[data-action="delete-reward"]').click(); await w(30);
+    r.rewardGone = state.rewards.length === before - 1;
+    r.undoOffered = !q("#toast").hidden && !!q('#toast [data-action="undo-delete"]');
+    q('#toast [data-action="undo-delete"]').click(); await w(30);
+    r.rewardBack = state.rewards.length === before && state.rewards[0].name === first;
+    const del = q('[data-action="delete-reward"]').getBoundingClientRect();
+    r.bigTarget = del.width >= 44 && del.height >= 44;
+    state.templates.push({ text: "Water the plants", category: "Personal", difficulty: "Easy" }); openTemplateManager(); await w(30);
+    q('[data-action="delete-template"]').click(); await w(30);
+    r.templateGone = state.templates.length === 0;
+    q('#toast [data-action="undo-delete"]').click(); await w(30);
+    r.templateBack = state.templates.length === 1 && state.templates[0].text === "Water the plants";
+    closeSheet(); tab = "profile"; profileMode = "settings"; render(); await w(30);
+    r.wipeLabel = /Delete all my data/.test((q('[data-action="reset-empty"]') || {}).textContent || "");
+    return r;` });
+  allTrue(out);
+});
