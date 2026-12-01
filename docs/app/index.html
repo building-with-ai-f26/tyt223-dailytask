@@ -2661,6 +2661,7 @@
     // A short message; with an action (like Undo) it stays a little longer.
     function toast(message, icon, action) {
       const el = $("toast");
+      toast.last = [message, icon, action];
       el.innerHTML = (icon ? px(icon, 18) : "") + esc(message) +
         (action ? `<button class="toast-btn" data-action="${action.id}">${esc(action.label)}</button>` : "");
       el.hidden = false;
@@ -2771,9 +2772,18 @@
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${rects}</svg>`;
     }
     const moments = [];
+    // While a reward pop-up is open, the "Quest complete · Undo" message steps aside (it used to cover the pop-up's
+    // button); it comes back when the last pop-up closes, so Undo is still there.
+    let toastParked = null;
     function nextMoment() {
       const m = moments.shift();
-      if (!m) { $("momentOverlay").hidden = true; focusCapture(); return; }
+      if (!m) {
+        $("momentOverlay").hidden = true;
+        if (toastParked) { const t = toastParked; toastParked = null; if (lastCompletion) toast(t[0], t[1], t[2]); }
+        focusCapture();
+        return;
+      }
+      if (!$("toast").hidden && toast.last && !toastParked) { toastParked = toast.last; clearTimeout(toast.timer); $("toast").hidden = true; }
       $("momentOverlay").hidden = false;
       $("momentOverlay").innerHTML = `<div class="moment ornate" role="dialog" aria-modal="true">${m.art}<h2>${m.title}</h2><p>${m.body}</p><button class="btn" data-action="moment-next">${m.button}</button></div>`;
       sparkles();
@@ -4724,6 +4734,7 @@
             completionToken++;
             moments.length = 0;
             $("momentOverlay").hidden = true;
+            toastParked = null;
             track("quest_uncompleted");
             toast("Undone. XP and rewards were taken back.", "repeat");
             break;

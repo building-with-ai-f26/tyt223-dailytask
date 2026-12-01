@@ -40,6 +40,14 @@ test("the app opens with sample data; adding and finishing a quest works; every 
       q('[data-tab="' + t + '"]').click(); await w(80);
       r["tab_" + t] = q('[data-tab="' + t + '"]').classList.contains("active") && q("#view").textContent.trim().length > 20;
     }
+    // A reward pop-up isn't covered by the Undo message; Undo comes back when the pop-up closes
+    { const t = getToday(); const q2 = addQuest(state, { name: "Level me up", category: "Class", difficulty: "Hard", date: t, dateType: "day" }, t);
+      state.lifetimeXp = levelStart(levelOf(state.lifetimeXp) + 1) - 5; tab = "today"; todayMode = "quests"; render(); await w(30);
+      q('.circle[data-id="' + q2.id + '"]').click();
+      r.rewardPopupShown = await until(() => !document.getElementById("momentOverlay").hidden);
+      r.undoStepsAside = document.getElementById("toast").hidden;
+      while (!document.getElementById("momentOverlay").hidden) { q('#momentOverlay [data-action="moment-next"]').click(); await w(30); }
+      r.undoBackAfterPopup = !document.getElementById("toast").hidden && !!q('#toast [data-action="undo-complete"]'); }
     // Week points to calendar settings (testers looked for them there)
     tab = "week"; render(); await w(50);
     q('#view .week-cal [data-mode="schedule"]').click(); await w(50);
