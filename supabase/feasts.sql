@@ -5,12 +5,26 @@
 -- Rules
 -- - One feast at a time per person (waiting invites count until they expire after 2 days).
 -- - Invite 1-5 accepted friends who leave "Open to feast invites" (profiles.duels_open) on.
--- - The first yes starts it right away: today .. today + 2 (changed 2026-12-01; it used to start tomorrow).
---   Friends who haven't answered can still join on the first day.
+-- - Weekly rounds (changed 2026-12-01; feasts used to last 3 days starting tomorrow). The first yes starts the feast
+--   right away and it runs until the end of that week: Monday 6:00 AM. Feast days roll over at 6:00 AM, and the app
+--   sends p_today as its feast day, so the last feast day is Sunday (end_day).
+-- - Friends who haven't answered can join any day until it ends; each player's joined_on is their first feast day.
 -- - Each person's app reports XP per day; at most 150 a day counts (report_feast_xp).
--- - The table's goal is 60 XP per person per day: 180 x the number of people who joined.
+-- - The table's goal is 60 XP per person for each feast day they're in (private.feast_goal), and only those days'
+--   XP counts for them.
 -- - Rewards, the same for everyone, once it's over: full table 40 coins + a feast badge, at least half 15, otherwise 5.
 -- - The host can cancel while nobody has said yes.
+
+alter table public.battle_players add column if not exists joined_on date;
+
+-- 60 XP per person for each feast day from the day they joined (the host and the first yes: the first day).
+create or replace function private.feast_goal(p_battle bigint) returns int
+language sql stable set search_path = '' as $$
+  select coalesce(60 * sum(b.end_day - greatest(coalesce(p.joined_on, b.start_day), b.start_day) + 1), 0)::int
+  from public.battle_players p join public.battles b on b.id = p.battle_id
+  where p.battle_id = p_battle and p.status = 'accepted' and b.start_day is not null;
+$$;
+revoke all on function private.feast_goal(bigint) from public, anon, authenticated;
 
 create or replace function public.start_feast(friend_ids bigint[], p_today date)
 returns text language plpgsql security definer set search_path = '' as $$
@@ -47,10 +61,11 @@ begin
     return 'declined';
   end if;
   if b.status = 'waiting' and b.created_at <= now() - interval '2 days' then return 'expired'; end if;
-  if b.status = 'active' and p_today > b.start_day then return 'too_late'; end if;
+  if b.status = 'active' and p_today > b.end_day then return 'too_late'; end if;
   if private.active_battles(me, p_today) >= 1 then return 'busy'; end if;
-  update public.battle_players set status = 'accepted' where battle_id = p_battle and user_id = me;
-  update public.battles set status = 'active', start_day = p_today, end_day = p_today + 2 where id = p_battle and status = 'waiting';
+  update public.battle_players set status = 'accepted', joined_on = p_today where battle_id = p_battle and user_id = me;
+  update public.battles set status = 'active', start_day = p_today, end_day = p_today + (7 - extract(isodow from p_today))::int
+    where id = p_battle and status = 'waiting';
   return 'accepted';
 end $$;
 
@@ -65,7 +80,7 @@ begin
   return n > 0;
 end $$;
 
--- Same counting as before: days inside the window and not in the future, each capped at 150.
+-- Feast days inside the window, from the day the player joined and not in the future, each capped at 150.
 create or replace function public.report_feast_xp(p_today date, p_days jsonb)
 returns int language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); r record; k text; v text; d date; newdays jsonb; n int := 0;
@@ -73,14 +88,14 @@ begin
   if me is null or not private.today_ok(p_today) or jsonb_typeof(p_days) <> 'object' then return 0; end if;
   if (select count(*) from jsonb_object_keys(p_days)) > 7 then return 0; end if;
   for r in
-    select p.battle_id, p.days, b.start_day, b.end_day from public.battle_players p join public.battles b on b.id = p.battle_id
+    select p.battle_id, p.days, p.joined_on, b.start_day, b.end_day from public.battle_players p join public.battles b on b.id = p.battle_id
     where p.user_id = me and p.status = 'accepted' and b.status = 'active' and b.start_day <= p_today and b.end_day >= p_today - 1
   loop
     newdays := r.days;
     for k, v in select key, value from jsonb_each_text(p_days) loop
       if k ~ '^\d{4}-\d{2}-\d{2}$' and v ~ '^\d{1,6}$' then
         d := k::date;
-        if d between r.start_day and least(r.end_day, p_today) then newdays := newdays || jsonb_build_object(k, least(v::int, 150)); end if;
+        if d between greatest(r.start_day, coalesce(r.joined_on, r.start_day)) and least(r.end_day, p_today) then newdays := newdays || jsonb_build_object(k, least(v::int, 150)); end if;
       end if;
     end loop;
     update public.battle_players
@@ -96,7 +111,7 @@ create or replace function public.my_feasts()
 returns table (id bigint, status text, start_day date, end_day date, created_at timestamptz, mine boolean, my_status text, claimed boolean, goal int, players jsonb)
 language sql stable security definer set search_path = '' as $$
   select b.id, b.status, b.start_day, b.end_day, b.created_at, b.creator = (select auth.uid()), p.status, p.claimed,
-    180 * (select count(*)::int from public.battle_players a where a.battle_id = b.id and a.status = 'accepted'),
+    private.feast_goal(b.id),
     (select jsonb_agg(jsonb_build_object('name', pr.name, 'avatar', pr.avatar, 'status', q.status, 'xp', q.xp,
                                           'me', q.user_id = (select auth.uid()), 'creator', q.user_id = b.creator) order by q.user_id = b.creator desc, pr.name)
        from public.battle_players q join public.profiles pr on pr.user_id = q.user_id where q.battle_id = b.id)
@@ -120,7 +135,7 @@ begin
   if p_today <= b.end_day then return jsonb_build_object('ok', false, 'error', 'not_over'); end if;
   if p.claimed then return jsonb_build_object('ok', false, 'error', 'already_claimed'); end if;
   select count(*), coalesce(sum(xp), 0) into n, total from public.battle_players where battle_id = p_battle and status = 'accepted';
-  goal := 180 * n;
+  goal := greatest(private.feast_goal(p_battle), 1);
   coins := case when total >= goal then 40 when total * 2 >= goal then 15 else 5 end;
   update public.battle_players set claimed = true where battle_id = p_battle and user_id = me;
   return jsonb_build_object('ok', true, 'full', total >= goal, 'total', total, 'goal', goal, 'players', n, 'coins', coins);
