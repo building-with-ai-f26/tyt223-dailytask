@@ -8,15 +8,15 @@ web
 
 ## Users
 
-First-year NYU Stern MBA students juggling classes, recruiting, events and personal life, starting with the builder's Pod 13 classmates, who can be interviewed and test the product weekly. More broadly: people with busy, multitasking lives who are exhausted by managing their schedule across several apps.
+Anyone overwhelmed by their to-do list who would like life to feel more like a game: working professionals and students alike, juggling work or classes, career moves, friends and personal life across too many apps. (Updated Dec 1, 2026: the first testers and the customer story were NYU Stern MBA students, the builder's Pod 13 classmates, but the product is for all busy people.)
 
-Primary situation: **quick check-ins on a phone**, between classes or on the go, to see what to do today, tick things off, and capture a new task the moment it comes up. Weekly planning also happens, but the phone check-in is the moment the product is designed around.
+Primary situation: **quick check-ins on a phone**, between meetings or classes, or on the go, to see what to do today, tick things off, and capture a new task the moment it comes up. Weekly planning also happens, but the phone check-in is the moment the product is designed around.
 
 ## Product Purpose
 
 DailyQuest is a gamified task planner. Users add tasks whenever something comes up, or in one quick weekly session; each day they open the app, see only today's quests, and follow the list without re-planning. Finishing quests earns XP, levels, streaks and coins they spend on real-life rewards they choose themselves.
 
-It exists because MBA students piece their day together from five or more places (calendar, Brightspace, email and LinkedIn, Slack and club pages, personal notes), things slip (a missed thank-you note after a coffee chat, a forgotten deadline), and managing life feels like another job.
+It exists because busy people piece their day together from five or more places (work and personal calendars, email, Slack or Teams, course sites like Brightspace, personal notes), things slip (a forgotten follow-up, a missed deadline, a friend's birthday), and managing life feels like another job.
 
 Success: users open it daily, keep their streaks, and stop losing tasks between apps.
 
@@ -28,7 +28,7 @@ Three things together, confirmed by the builder as core:
 2. **One place, not five apps.** Today's quests, weekly goals, and imported calendar events live together.
 3. **Type it like you'd say it.** One box; plain English such as "exercise 3 times a week" or "coffee chat at 3pm" becomes the right kind of quest, with no form to fill in.
 
-MBA-specific templates (recruiting follow-ups, thank-you notes, class prep) support the target user but were not chosen as a core differentiator.
+Categories are shown as **Work & Study, Growth, Social, Personal** so they fit both jobs and classes (stored internally as Class, Recruiting, Events, Personal). The welcome sheet offers a working sample and a student sample. Templates (follow-ups, thank-you notes) help but are not a core differentiator.
 
 ## Operating Context
 

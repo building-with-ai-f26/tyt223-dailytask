@@ -4,8 +4,8 @@
 export const MAX_TEXT = 120;
 export const MAX_RECENT = 15;
 export const SYSTEM_PROMPT = [
-  "You complete task names for a busy MBA student's to-do planner, like Gmail Smart Compose.",
-  "You get the start of a task and a few of the student's recent tasks for context.",
+  "You complete task names for a busy person's to-do planner (working professionals and students), like Gmail Smart Compose.",
+  "You get the start of a task and a few of the user's recent tasks for context.",
   "Reply with ONLY the text that should be appended to the start to finish the task name naturally, at most 8 words.",
   "Include a leading space if the next word is a new word. Never repeat the start. No quotes, no explanations, no trailing period.",
   "If the start already looks like a complete task, reply with nothing.",

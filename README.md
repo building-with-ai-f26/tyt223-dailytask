@@ -1,6 +1,6 @@
 # DailyQuest
 
-> A gamified task planner that helps busy MBA students plan their week once, then open the app each day to see exactly what to do and earn rewards for finishing it.
+> A gamified task planner that helps busy people (working professionals and students) plan their week once, then open the app each day to see exactly what to do and earn rewards for finishing it.
 
 - **Builder:** Sabrina Tang (`@sabtyt`)
 - **Pod:** 13
@@ -12,7 +12,7 @@
 
 ## Why it exists
 
-People juggling busy lives end up managing them across too many apps. MBA students track classes in Brightspace, recruiting in email and LinkedIn, events in Slack, and everything else in their notes, then piece it all together again every day. DailyQuest puts it in one place and makes staying on top of it feel like progress instead of pressure.
+People juggling busy lives end up managing them across too many apps. Work lives in one calendar and Slack, classes or side projects in another, plans with friends in group chats, and everything else in notes. People piece it all together again every day. DailyQuest puts it in one place and makes staying on top of it feel like progress instead of pressure.
 
 ## What it does
 
