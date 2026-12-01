@@ -430,3 +430,30 @@ test("Getting started: a fresh journal shows example quests and a checklist; fin
     return r;` });
   allTrue(out);
 });
+
+test("Security: hidden code in friends' names, quest titles and Tavern news is shown as text, never run", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_FEASTS, driver: `
+    const r = {}; window.__xss = 0;
+    const evil = '<img src=x onerror="window.__xss++">';
+    const evil2 = '"><svg onload="window.__xss++">';
+    await until(() => account.user); await loadSocial();
+    const t = getToday();
+    social.friends = [{ id: 7, status: "accepted", incoming: false, name: evil, code: "ANA234", avatar: evil2, level: 5, streak: 4, week_xp: 90, week: weekDays(t)[0], duels_open: true },
+      { id: 8, status: "pending", incoming: true, name: evil2, code: "BEN234", avatar: "mint", level: 2 }];
+    social.feasts = [{ id: 3, status: "active", start_day: t, end_day: feastWeekEnd(t), created_at: new Date().toISOString(), mine: false, my_status: "accepted", claimed: false, goal: 600,
+      players: [{ name: evil, avatar: evil2, status: "accepted", xp: 40, me: false, creator: true }, { name: "Me", avatar: "mint", status: "accepted", xp: 10, me: true, creator: false }, { name: evil2, avatar: "mint", status: "invited", xp: 0 }] }];
+    social.shared = [{ id: 90, name: evil, day: t, category: "Class", difficulty: "Easy", mine: false, my_status: "invited", players: [{ name: evil2, avatar: evil, status: "accepted", owner: true, done: true }, { name: "Me", me: true, status: "invited" }] },
+      { id: 91, name: evil2, day: t, category: "Class", difficulty: "Easy", mine: false, my_status: "accepted", players: [{ name: evil, status: "accepted", owner: true, done: true }, { name: "Me", me: true, status: "accepted", done: false }] }];
+    localStorage.setItem("dailyquest.news", JSON.stringify({ snap: null, seen: 0, items: [{ t: Date.now(), text: evil }, { t: Date.now(), text: evil2 }] }));
+    const q2 = addQuest(state, { name: evil, category: "Class", difficulty: "Easy", date: t, dateType: "day" }, t); q2.sharedId = 91;
+    for (const tb of ["tavern", "today", "week"]) { tab = tb; todayMode = "quests"; render(); await w(60); }
+    toast("Tavern: " + evil, "tankard"); await w(30);
+    openShareInvite(q2.id); await w(60); closeSheet();
+    q('[data-action="friend-open"]') && q('[data-action="friend-open"]').click(); await w(60); closeSheet();
+    tab = "tavern"; render(); await w(60);
+    r.noCodeRan = window.__xss === 0;
+    r.noInjectedElements = !document.querySelector('#view img[src="x"], #view svg[onload], #toast img[src="x"]');
+    r.namesShownAsText = document.getElementById("view").textContent.includes('<img src=x onerror=');
+    return r;` });
+  allTrue(out);
+});

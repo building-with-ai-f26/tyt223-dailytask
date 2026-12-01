@@ -1175,6 +1175,19 @@
   <input type="file" id="icsFile" accept=".ics,text/calendar" hidden />
 
   <script>
+    // Refuse to run inside another website's frame (clickjacking: tricking clicks through an invisible app).
+    // GitHub Pages can't send the frame-ancestors header, and a CSP <meta> can't set it, so this check does it.
+    // Frames from this same site (the test and screenshot tools) still work.
+    (function () {
+      if (typeof window === "undefined" || !window.top || window.top === window.self) return;   // not in a frame (or no browser: tests)
+      let framedByStranger = false;
+      try { framedByStranger = window.top.location.origin !== location.origin; } catch (e) { framedByStranger = true; }   // reading another site's address throws
+      if (framedByStranger) {
+        // (no closing body tag in this string: the browser adds it, and tools look for the page's real one)
+        document.documentElement.innerHTML = '<p style="font:16px sans-serif;padding:24px;margin:0;background:#F5EBDD;color:#302820">DailyQuest can\'t run inside another website. <a href="' + location.href.replace(/"/g, "%22") + '" target="_top">Open DailyQuest</a></p>';
+        throw new Error("DailyQuest was framed by another site");
+      }
+    })();
     // ---------- Game numbers (change them here) ----------
     const XP_BY_DIFFICULTY = { Easy: 10, Medium: 25, Hard: 50 };
     const RECRUITING_BONUS = 10;   // Placeholder: the PRD says "more", with no amount.

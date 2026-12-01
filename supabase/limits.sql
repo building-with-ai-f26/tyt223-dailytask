@@ -29,3 +29,16 @@ revoke all on function private.cap_push_subscriptions() from public, anon, authe
 drop trigger if exists push_subscriptions_cap on public.push_subscriptions;
 create trigger push_subscriptions_cap before insert on public.push_subscriptions
   for each row execute function private.cap_push_subscriptions();
+
+-- 4. Believable hero-card numbers (added 2026-12-01, security round 3). Each player writes their own card, so
+--    someone could type level 99999 or a million weekly XP to top the Guest book and take the Tavern Champion
+--    crown. These bounds are far above any real player (15 hard quests a day for a week is under 7,000 XP)
+--    but stop absurd values. The game is still self-reported; see SECURITY.md.
+alter table public.profiles drop constraint if exists profiles_level_check;
+alter table public.profiles add constraint profiles_level_check check (level between 1 and 1000);
+alter table public.profiles drop constraint if exists profiles_streak_check;
+alter table public.profiles add constraint profiles_streak_check check (streak between 0 and 3660);
+alter table public.profiles drop constraint if exists profiles_week_xp_check;
+alter table public.profiles add constraint profiles_week_xp_check check (week_xp between 0 and 10000);
+alter table public.profiles drop constraint if exists profiles_last_week_xp_range;
+alter table public.profiles add constraint profiles_last_week_xp_range check (last_week_xp between 0 and 10000);

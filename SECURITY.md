@@ -109,6 +109,35 @@ The builder replaced competitive battles with a cooperative **Tavern Feast** (fr
 - **Tested in the database** (rolled-back transaction, both real accounts, 19 checks): strangers refused; a second feast refused while in one; a guest can't cancel the host's feast; the host can cancel only before a yes; the goal grows with the party (180 then 360); 400 XP counts as 150; claiming early refused; both players get the same 15 coins for 250/360 and 40 for a full table, once each; signed-out visitors refused.
 - The old battle functions are removed after the app update goes live (`feasts.sql`, last lines).
 
+### 12. Round 3: attacking the new features (Dec 1)
+Friends, feasts, shared quests, feedback, the reminder-device cap and Tavern news were attacked three ways. Database tests ran as real accounts inside transactions that were rolled back; nothing changed.
+
+**As an outsider with only the public key:** all 10 tables refused reads (`42501`), inserts, updates and deletes; all 16 sign-in-only functions refused (`permission denied for function`); the private helpers aren't reachable; all four server functions answered 401 without a login. Only `send_feedback` works signed out, on purpose (rate-limited).
+
+**As a signed-in attacker (a test account going after two others):**
+
+| Attack | Result |
+| --- | --- |
+| Read, overwrite or create another person's save | Only own row visible; 0 rows changed; insert refused |
+| Read or rename another hero card; move my card onto theirs | Only own card visible; 0 rows; refused |
+| Read the friendships table; accept or delete someone else's friendship | Refused; `false`; `false` |
+| Join, cancel, see or collect another person's feast | `not_invited`, `false`, not listed, `not_in_feast` |
+| Report feast XP from the future | Ignored (0) |
+| Share a quest through someone else's friendship | `not_friends` |
+| Add a reminder device to another account; point reminders at an `http://` attacker site | Refused (RLS, then the https rule) |
+| Upload a save over 1 MB; feedback over 1,000 characters; wildcard player search | Refused; `bad_message`; 0 results |
+| **Set my own card to level 99,999 and 999,999 weekly XP** | **Allowed** (finding R3-1) |
+
+**Hidden code in friend-supplied text:** names, avatars, shared-quest titles, feast players and Tavern news lines carrying `<img onerror>` and `<svg onload>` were rendered on every screen, the share sheet and a toast: no code ran and no element was injected (browser test "hidden code in friends' names…").
+
+**The browser:** the app could be framed by another website (clickjacking), because GitHub Pages can't send `frame-ancestors` and a CSP `<meta>` can't set it (finding R3-2).
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| R3-1 | Players write their own hero card, so absurd numbers could top the Guest book and take the Tavern Champion crown | `supabase/limits.sql` rule 4: level ≤ 1,000, streak ≤ 3,660, weekly XP ≤ 10,000 (far above any real player). The game stays self-reported, so smaller cheats remain possible; feast XP is also capped at 150 a day on the server |
+| R3-2 | Clickjacking: another site could frame the app | The app refuses to run inside another website's frame and offers a link to open it directly (tested with an attacker page on a different origin) |
+| R3-3 | **Shared web address.** The app lives at `building-with-ai-f26.github.io`, which about 40 other course projects share; browsers treat it as one site, so a malicious or hacked page in any of them could read DailyQuest's browser storage (the login session, the calendar link, the quests) | Not fixable in code: needs DailyQuest on its own address (a custom domain on GitHub Pages, about $12/year, or a separate GitHub Pages site). Listed under Remaining issues |
+
 ## What I fixed
 1. Added per-user rate limits to `fetch-calendar` (30/hour) and test notifications (5/hour), with friendly messages in the app; built the AI `suggest` function with a login requirement, 30/hour per user and a daily cap from the start.
 2. Removed user counts from the scheduled reminder run's reply.
@@ -123,6 +152,9 @@ The builder replaced competitive battles with a cooperative **Tavern Feast** (fr
 8. Build 3 feedback (Dec 1): a hard $3/month OpenAI budget, and at most 5 reminder devices per account (`supabase/limits.sql`, rule 3).
 
 ## Remaining issues
+- **Shared web address (R3-3, the biggest remaining risk).** Every project in the course's GitHub organisation is served from `building-with-ai-f26.github.io`, so their pages share DailyQuest's browser storage. Until DailyQuest moves to its own domain, a malicious or compromised classmate page could read a visitor's login session, calendar link and quests. Planned fix: a custom domain (part of the demo-day funding plan).
+- **The game is self-reported.** XP, levels and streaks are worked out in the player's browser; the database only rejects absurd values and caps feast XP at 150 a day. Fine for a personal planner with friendly rewards; a prize with real value would need the server to verify progress.
+- **`find_players` has no rate limit.** It only matches an exact 6-character code (about a billion possibilities) and returns a name, avatar and level, so guessing codes isn't practical.
 - **Leaked-password protection** (blocks passwords found in data breaches) is a Supabase Auth setting that may need a paid plan; the minimum password length is 8.
 - **The CSP allows inline scripts** (`unsafe-inline`), because the app is one HTML file with inline code. It still blocks scripts from unknown sites and sending data anywhere except the app's own services. Escaping all user text remains the main defense (tested).
 - **The scheduled run can be triggered by anyone with the public key.** It's harmless (no duplicate sends, no data returned) but uses free-tier function invocations; a shared secret could restrict it later.
