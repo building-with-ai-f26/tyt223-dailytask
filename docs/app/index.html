@@ -1837,7 +1837,21 @@
       }
       // The sample history already earned these, so they don't all pop up on the first tap.
       for (const a of ACHIEVEMENTS) if (a.test(s)) s.achievements[a.id] = addDays(today, -1);
+      s.sampleMaxId = s.nextId - 1;   // items up to this id are examples (stripSample)
       return s;
+    }
+    // Sample quests never go into an account: at login the example quests, goals and classes are removed and
+    // anything the player added is kept. With nothing of their own, the journal starts fresh (keeping avatar,
+    // theme and the starter rewards). Returns { state, own } where own says whether anything of theirs was left.
+    function stripSample(s) {
+      const max = s.sampleMaxId || 12;   // saves from before sampleMaxId: the sample used ids 1-12
+      const quests = s.quests.filter((q) => q.id > max), goals = s.goals.filter((g) => g.id > max);
+      const own = quests.length > 0 || goals.length > 0;
+      const out = own
+        ? Object.assign({}, s, { quests, goals, events: s.events.filter((e) => e.source !== "sample"), sample: false })
+        : Object.assign(newState(), { avatar: s.avatar, theme: s.theme, rewards: s.rewards, nextId: s.nextId, sample: false });
+      delete out.sampleMaxId;
+      return { state: out, own };
     }
     // XP needed to reach a level. Levels 1-5 take 100 XP each; after that each level needs 25 XP more than the one
     // before (user testing: levels came too easily). Nobody's current level drops: below 400 XP nothing changed.
@@ -3028,6 +3042,14 @@
     async function loginSync() {
       let cloud;
       try { cloud = await fetchCloud(); } catch (e) { account.sync = navigator.onLine === false ? "offline" : "error"; return; }
+      if (state.sample) {   // this browser shows the sample journal: keep only what the player added
+        const { state: clean, own } = stripSample(state);
+        state = Object.assign(newState(), clean);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* still usable this visit */ }
+        render();
+        if (cloud && !own) { applyCloud(cloud, "Loaded your quests from your account"); return; }
+        if (own) writeMeta(Object.assign(readMeta(), { pending: true }));
+      }
       const plan = syncPlan(cloud, readMeta(), account.user.id);
       if (!cloud) newAccountTour();   // no saved journal yet: a brand-new account
       if (plan === "upload") await pushNow();

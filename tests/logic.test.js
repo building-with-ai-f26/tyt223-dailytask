@@ -220,3 +220,18 @@ test("tour for a brand-new account: shown unless this device finished it in the 
   assert.equal(app.tourDueForNewAccount("seen:" + (now - 5 * 60 * 1000), now), false, "just took the tour as a guest");
   assert.equal(app.tourDueForNewAccount("seen:" + (now - 2 * 60 * 60 * 1000), now), true, "took it hours ago");
 });
+
+test("sample quests never go into an account: examples removed, the player's own quests kept", () => {
+  const s = app.sampleState(TODAY);
+  assert.equal(s.sampleMaxId, 12, "6 quests, 2 goals, 4 rewards");
+  const untouched = app.stripSample(s);
+  assert.equal(untouched.own, false);
+  assert.equal(untouched.state.quests.length + untouched.state.goals.length + untouched.state.events.length, 0, "nothing of the sample is uploaded");
+  assert.equal(untouched.state.sample, false);
+  assert.equal(untouched.state.rewards.length, 4, "starter rewards stay as suggestions");
+  const mine = app.addQuest(s, { name: "Book flights home", category: "Personal", difficulty: "Easy", date: TODAY, dateType: "day" }, TODAY);
+  const kept = app.stripSample(s);
+  assert.equal(kept.own, true);
+  assert.deepEqual(plain(kept.state.quests.map((q) => q.name)), ["Book flights home"]);
+  assert.ok(kept.state.quests[0].id === mine.id && !kept.state.events.some((e) => e.source === "sample"));
+});

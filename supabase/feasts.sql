@@ -16,6 +16,11 @@
 -- - The host can cancel while nobody has said yes.
 
 alter table public.battle_players add column if not exists joined_on date;
+-- A feast lasts 1-7 feast days (it used to be exactly 3: end_day = start_day + 2).
+alter table public.battles drop constraint if exists battles_check;
+alter table public.battles add constraint battles_check check (
+  (status = 'waiting' and start_day is null and end_day is null)
+  or (status = 'active' and start_day is not null and end_day between start_day and start_day + 6));
 
 -- 60 XP per person for each feast day from the day they joined (the host and the first yes: the first day).
 create or replace function private.feast_goal(p_battle bigint) returns int
