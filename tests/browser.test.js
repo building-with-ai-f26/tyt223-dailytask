@@ -164,7 +164,7 @@ window.supabase = { createClient() {
         const f = __db.feasts.find((x) => x.id === args.p_battle);
         if (!f || f.my_status !== "invited") return ok({ data: "not_invited" });
         f.my_status = args.p_accept ? "accepted" : "declined"; f.players.find((p) => p.me).status = f.my_status;
-        if (args.p_accept && f.status === "waiting") Object.assign(f, { status: "active", start_day: addDays(args.p_today, 1), end_day: addDays(args.p_today, 3) });
+        if (args.p_accept && f.status === "waiting") Object.assign(f, { status: "active", start_day: args.p_today, end_day: addDays(args.p_today, 2) });   // starts right away
         return ok({ data: args.p_accept ? "accepted" : "declined" });
       }
       if (name === "report_feast_xp") {   // like the database: add up the feast's days (each capped at 150), ignore days outside it
@@ -226,11 +226,11 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
     await loadSocial();
     r.inviteAtTheDoor = await until(() => text().includes("Ana invited you to a feast") && !document.getElementById("tavernDot").hidden);
     q('[data-action="feast-accept"][data-id="2"]').click();
-    r.tableIsSet = await until(() => text().includes("The table is set") && !q(".tav-hero"));
+    r.feastStartsNow = await until(() => text().includes("Day 1 of 3") && !q(".tav-hero"));
     q('[data-action="friend-open"]').click(); await w(50); q('#sheetOverlay [data-action="feast-new"]').click(); await w(80);
     r.oneFeastAtATime = sheet().hidden && /already in a feast/.test(q("#toast").textContent);
     // the first feast day: quests add dishes; Today shows the strip
-    state.dayOffset = 1; const t = getToday();
+    state.dayOffset = 0; const t = getToday();   // the first feast day is today
     __db.feasts[0].players[0].xp = 140;
     state.quests.push({ id: 9001, name: "Big quest", day: t, done: true, completedOn: t, xpEarned: 200, category: "Class", difficulty: "Hard" });
     await reportFeastXp(true); render();

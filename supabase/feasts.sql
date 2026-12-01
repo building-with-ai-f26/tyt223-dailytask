@@ -5,7 +5,8 @@
 -- Rules
 -- - One feast at a time per person (waiting invites count until they expire after 2 days).
 -- - Invite 1-5 accepted friends who leave "Open to feast invites" (profiles.duels_open) on.
--- - The first yes schedules it for tomorrow .. tomorrow + 2. Friends can still join until it starts.
+-- - The first yes starts it right away: today .. today + 2 (changed 2026-12-01; it used to start tomorrow).
+--   Friends who haven't answered can still join on the first day.
 -- - Each person's app reports XP per day; at most 150 a day counts (report_feast_xp).
 -- - The table's goal is 60 XP per person per day: 180 x the number of people who joined.
 -- - Rewards, the same for everyone, once it's over: full table 40 coins + a feast badge, at least half 15, otherwise 5.
@@ -46,10 +47,10 @@ begin
     return 'declined';
   end if;
   if b.status = 'waiting' and b.created_at <= now() - interval '2 days' then return 'expired'; end if;
-  if b.status = 'active' and p_today >= b.start_day then return 'too_late'; end if;
+  if b.status = 'active' and p_today > b.start_day then return 'too_late'; end if;
   if private.active_battles(me, p_today) >= 1 then return 'busy'; end if;
   update public.battle_players set status = 'accepted' where battle_id = p_battle and user_id = me;
-  update public.battles set status = 'active', start_day = p_today + 1, end_day = p_today + 3 where id = p_battle and status = 'waiting';
+  update public.battles set status = 'active', start_day = p_today, end_day = p_today + 2 where id = p_battle and status = 'waiting';
   return 'accepted';
 end $$;
 
