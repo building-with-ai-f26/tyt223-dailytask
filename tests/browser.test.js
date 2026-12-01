@@ -57,7 +57,7 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
     tab = "profile"; profileMode = "hero"; render(); await w(50);
     q("[data-action='stats-info']").click(); await w(50);
-    r.heroStatsExplained = /Craft/.test(q("#sheetOverlay").textContent) && /Ambition/.test(q("#sheetOverlay").textContent);
+    r.heroStatsExplained = /Scholar/.test(q("#sheetOverlay").textContent) && /Ambition/.test(q("#sheetOverlay").textContent);
     closeSheet(); tab = "today"; render(); await w(50);
     const box2 = q("#captureInput"); box2.value = "pay rent on dec 3"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
     r.previewIsChips = !!q("#preview .pv-chips") && q("#preview").textContent.includes("Dec 3") && q("#preview").textContent.includes(" XP") && !q("[data-pv='date']");
