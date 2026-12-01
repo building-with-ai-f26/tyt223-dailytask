@@ -422,13 +422,14 @@ test("Getting started: a fresh journal shows example quests and a checklist; fin
     q("#captureForm").requestSubmit(); await w(60);
     for (const t of ["pay rent", "call mom"]) { q("#captureInput").value = t; q("#captureInput").dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(60); }
     render(); await w(30);
-    r.questsStepDone = /1 of 5/.test(q("#view .onboard").textContent) && !q("#view .examples");
+    r.questsStepDone = q("#view .onboard .ob-seal").textContent.includes("1/5") && !q("#view .examples");
+    const list = q("#view .page").innerHTML; r.checklistAfterQuests = list.lastIndexOf('class="qcard') < list.indexOf('class="onboard');
     state.feeds = [{ id: "g1", name: "Google Calendar", url: "x" }]; state.onboard.reward = true; state.onboard.friend = true; state.onboard.installed = true;
     const coins = state.spendableXp; render(); await w(400);
     r.paysOnce = state.spendableXp === coins + 50 && state.onboard.paid === true && !q("#view .onboard");
     render(); await w(30);
     r.notTwice = state.spendableXp === coins + 50;
-    r.hideWorks = (() => { state.onboard = {}; render(); q('#view [data-action="onboard-hide"]').click(); return !q("#view .onboard") && state.onboard.hidden === true; })();
+    r.hideWorks = (() => { state.onboard = {}; obExpanded = true; render(); q('#view [data-action="onboard-hide"]').click(); obExpanded = false; return !q("#view .onboard") && state.onboard.hidden === true; })();
     return r;` });
   allTrue(out);
 });
@@ -526,7 +527,7 @@ test("deleting a reward or template can be undone; the full wipe is labelled pla
     localStorage.clear();
     await until(() => !!q("#captureInput"));
     const sample = q('[data-action="welcome-sample"]'); if (sample) sample.click();
-    await w(200); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();   // wait for the tour, then skip it
     tab = "shop"; render(); await w(30);
     const before = state.rewards.length, first = state.rewards[0].name;
     q('[data-action="delete-reward"]').click(); await w(30);
