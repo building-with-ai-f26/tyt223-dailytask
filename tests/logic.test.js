@@ -212,3 +212,11 @@ test("sample data has quests, routines, rewards and a week of classes", () => {
   assert.ok(s.rewards.length >= 4);
   assert.ok(s.events.length >= 7);
 });
+
+test("tour for a brand-new account: shown unless this device finished it in the last 30 minutes", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(app.tourDueForNewAccount("", now), true, "never seen on this device");
+  assert.equal(app.tourDueForNewAccount("seen", now), true, "seen before this change (no time): show it");
+  assert.equal(app.tourDueForNewAccount("seen:" + (now - 5 * 60 * 1000), now), false, "just took the tour as a guest");
+  assert.equal(app.tourDueForNewAccount("seen:" + (now - 2 * 60 * 60 * 1000), now), true, "took it hours ago");
+});

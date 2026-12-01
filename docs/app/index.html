@@ -2829,7 +2829,7 @@
       const steps = tourSteps();
       track(how === "done" ? "tour_finished" : "tour_skipped", { step: tourAt + 1, of: steps.length });
       tourAt = -1;
-      try { localStorage.setItem(TOUR_KEY, "seen"); } catch (e) { /* will show again next time; harmless */ }
+      try { localStorage.setItem(TOUR_KEY, "seen:" + Date.now()); } catch (e) { /* will show again next time; harmless */ }
       const el = $("tour"); if (el) el.remove();
       focusCapture();
     }
@@ -2882,8 +2882,20 @@
     }
     function maybeStartTour() {
       let seen = false;
-      try { seen = localStorage.getItem(TOUR_KEY) === "seen"; } catch (e) { seen = true; }
+      try { seen = /^seen/.test(localStorage.getItem(TOUR_KEY) || ""); } catch (e) { seen = true; }
       if (!seen) setTimeout(startTour, 350);
+    }
+    // A brand-new account gets the tour on its first login (even after confirming by email, or on a device that
+    // showed the tour before), unless this device finished it in the last 30 minutes. Pure: takes the stored value.
+    const TOUR_REPEAT_MS = 30 * 60 * 1000;
+    function tourDueForNewAccount(stored, now) {
+      const m = /^seen:(\d+)$/.exec(stored || "");
+      return !m || now - Number(m[1]) > TOUR_REPEAT_MS;
+    }
+    function newAccountTour() {
+      let stored = "";
+      try { stored = localStorage.getItem(TOUR_KEY) || ""; } catch (e) { /* show it */ }
+      if (tourDueForNewAccount(stored, Date.now())) setTimeout(() => { if (tourAt < 0) startTour(); }, 900);
     }
     // A gentle home-screen nudge on Today from the third day someone opens the app (user testing: hard to find).
     let visitDays = 0;
@@ -2998,6 +3010,7 @@
       let cloud;
       try { cloud = await fetchCloud(); } catch (e) { account.sync = navigator.onLine === false ? "offline" : "error"; return; }
       const plan = syncPlan(cloud, readMeta(), account.user.id);
+      if (!cloud) newAccountTour();   // no saved journal yet: a brand-new account
       if (plan === "upload") await pushNow();
       else if (plan === "download") applyCloud(cloud, "Loaded your quests from your account");
       else if (plan === "ask") openSyncChoice(cloud);
@@ -3139,8 +3152,7 @@
         } else if (authMode === "signup") {
           const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
           if (error) throw error;
-          track("signup", { method: "email" });
-          if (data.session) setTimeout(maybeStartTour, 900);   // people who sign up first also get the tour
+          track("signup", { method: "email" });   // the tour starts on the new account's first login (loginSync)
           if (!data.session) return openAuth("login", "Almost there: check your email and tap the link to confirm, then log in.", true);
         } else if (authMode === "reset") {
           const { error } = await auth.resetPasswordForEmail(email, { redirectTo: appUrl() });

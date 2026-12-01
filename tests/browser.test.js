@@ -24,7 +24,7 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     q('#tour [data-tour="back"]').click(); await w(60);
     r.tourBack = q("#tour h3").textContent === "Write a quest";
     q('#tour [data-tour="skip"]').click(); await w(60);
-    r.tourSkipped = !q("#tour") && localStorage.getItem("dailyquest.tour") === "seen";
+    r.tourSkipped = !q("#tour") && /^seen:\\d+$/.test(localStorage.getItem("dailyquest.tour") || "");
     r.sampleStartsAtLevel1 = state.lifetimeXp === 0 && levelOf(state.lifetimeXp) === 1;
     r.sampleBanner = !!q(".sample-banner [data-action='clear-sample']");
     r.addButtonLabelled = /Add/.test(q("#captureForm .addbtn").textContent);
@@ -62,6 +62,7 @@ test("the app opens with sample data; adding and finishing a quest works; every 
 // A pretend Supabase that plays the friends server: one other hero, Ana (code ANA234).
 const FAKE_FRIENDS = `
 window.__db = { me: null, friends: [], updates: [], inserts: [], rpcs: [] };
+localStorage.setItem("dailyquest.tour", "seen:" + Date.now());
 window.supabase = { createClient() {
   let cb = null; const session = { user: { id: "u1", email: "me@example.com", app_metadata: { provider: "email" } } };
   setTimeout(() => cb && cb("INITIAL_SESSION", session), 0);
@@ -130,6 +131,7 @@ test("Tavern: add a friend by code only; requests wait for acceptance; nothing p
 // A pretend Supabase with one friend (Ana) for feasts. Dates follow the app's own "today".
 const FAKE_FEASTS = `
 window.__db = { feasts: [], shared: [], rpcs: [], updates: [], reports: [] };
+if (!window.__newAccountTour) localStorage.setItem("dailyquest.tour", "seen:" + Date.now());
 window.supabase = { createClient() {
   let cb = null; const session = { user: { id: "u1", email: "me@example.com", app_metadata: { provider: "email" } } };
   setTimeout(() => cb && cb("INITIAL_SESSION", session), 0);
@@ -302,6 +304,16 @@ test("Shared quests: invite a friend to a quest, accept a friend's quest, see wh
     await refreshShared();
     r.staysDeleted = !state.quests.some((x) => x.sharedId === 60);
     r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
+    return r;` });
+  allTrue(out);
+});
+
+test("A brand-new account gets the tour on its first login (e.g. after confirming by email)", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: "window.__newAccountTour = true;\n" + FAKE_FEASTS, driver: `
+    const r = {};
+    r.loggedIn = await until(() => account.user);
+    r.tourStarts = await until(() => !!document.getElementById("tour") && /Step 1 of 5/i.test(document.getElementById("tour").textContent), 5000);
+    r.noAccountStepWhenLoggedIn = !/Save your journal/.test(document.getElementById("tour").textContent);
     return r;` });
   allTrue(out);
 });
