@@ -22,6 +22,7 @@ test("a new boss appears each Monday with HP between 8 and 40", () => {
 
 test("finished quests hit the boss (1/2/3 damage); beating it pays 40 coins once", () => {
   const s = app.newState();
+  s.lifetimeXp = 100;   // the boss opens at level 2
   app.ensureBoss(s, TODAY);
   const q = app.addQuest(s, { name: "Exam", category: "Class", difficulty: "Hard", date: TODAY, dateType: "day" }, TODAY);
   const r = app.completeQuest(s, q.id, TODAY);
@@ -80,4 +81,26 @@ test("shared quests: partners are friends who joined; everyone-finished needs 2+
   assert.equal(s1.allDone, true, "Ben hasn't joined, so he doesn't hold it up");
   assert.equal(app.sharedSummary({ players: [me, p({})] }).allDone, false, "Ana hasn't finished");
   assert.equal(app.sharedSummary({ players: [me, p({ status: "declined", done: true })] }).allDone, false, "alone doesn't count");
+});
+
+test("gradual reveal: boss at level 2, gear at 3, map at 4; the sample opens everything; used features stay open", () => {
+  const s = app.newState();
+  assert.deepEqual(["boss", "gear", "map"].map((f) => app.featureOpen(s, f)), [false, false, false], "a new hero starts with the core");
+  s.lifetimeXp = 100; assert.equal(app.featureOpen(s, "boss"), true);
+  s.lifetimeXp = 200; assert.equal(app.featureOpen(s, "gear"), true);
+  s.lifetimeXp = 300; assert.equal(app.featureOpen(s, "map"), true);
+  const sample = app.sampleState(TODAY);
+  assert.equal(app.featureOpen(sample, "map"), true, "demos see everything");
+  const vet = app.newState(); vet.bossesDefeated = 1; vet.gear.owned = ["slime"]; vet.landmarksClaimed = [5];
+  assert.deepEqual(["boss", "gear", "map"].map((f) => app.featureOpen(vet, f)), [true, true, true], "nobody loses what they already have");
+  assert.deepEqual(plain(app.featuresUnlocked(1, 3)), ["boss", "gear"]);
+});
+
+test("a locked boss isn't hit and pays nothing", () => {
+  const s = app.newState(); app.ensureBoss(s, TODAY);
+  const hp = s.boss.hp;
+  const q = app.addQuest(s, { name: "Exam", category: "Class", difficulty: "Hard", date: TODAY, dateType: "day" }, TODAY);
+  const r = app.completeQuest(s, q.id, TODAY);
+  assert.equal(r.boss, null);
+  assert.equal(s.boss.hp, hp);
 });

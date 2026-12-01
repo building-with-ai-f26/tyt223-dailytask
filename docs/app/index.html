@@ -390,6 +390,13 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    .locked-feature { position: relative; margin: 0 0 14px; }
+    .lf-preview { filter: blur(3px) grayscale(.35); opacity: .55; pointer-events: none; user-select: none; max-height: 280px; overflow: hidden; }
+    .lf-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: 92%;
+      background: var(--card); border: 2px solid var(--gold); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow); font: inherit; font-size: 15px; text-align: left; cursor: pointer; color: var(--ink); }
+    .nowrap { white-space: nowrap; }
+    .lf-badge small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .lf-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     #getApp:empty { display: none; }
     #getApp { margin-top: 8px; }
     .get-app { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 700; color: var(--accent-dark); background: #E3B95C; border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
@@ -1438,6 +1445,24 @@
       return state.boss;
     }
     // One finished quest strikes the boss. Returns { damage, hp, defeated, loot } or null if it's already beaten.
+    // ---------- Gradual reveal: some features open with levels ----------
+    // A locked feature still shows where it lives, blurred, with "Unlocks at Level N". The sample journal opens
+    // everything (demos), and anyone who already used a feature keeps it.
+    const FEATURE_LEVELS = { boss: 2, gear: 3, map: 4 };
+    const FEATURE_INFO = {
+      boss: { name: "Weekly Boss", where: "Week tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
+      gear: { name: "Adventurer gear", where: "Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer, plus streak shields that save your streak on a missed day." },
+      map: { name: "Adventure Map", where: "Profile", text: "Each day you clear every quest moves you one step along a storybook trail. Landmarks along the way pay coins and gear." },
+    };
+    function featureOpen(s, f) {
+      if (s.sample || levelOf(s.lifetimeXp) >= FEATURE_LEVELS[f]) return true;
+      if (f === "boss") return (s.bossesDefeated || 0) > 0;
+      if (f === "gear") return ((s.gear && s.gear.owned) || []).length > 0 || (s.shields || 0) > 0;
+      if (f === "map") return (s.landmarksClaimed || []).length > 0;
+      return false;
+    }
+    // Features that open when a hero goes from one level to another (for the level-up pop-up).
+    function featuresUnlocked(levelBefore, levelAfter) { return Object.keys(FEATURE_LEVELS).filter((f) => FEATURE_LEVELS[f] > levelBefore && FEATURE_LEVELS[f] <= levelAfter); }
     function hitBoss(state, difficulty, today) {
       const boss = ensureBoss(state, today);
       if (boss.defeated) return null;
@@ -1974,7 +1999,7 @@
       q.completedOn = today;
       q.completedHour = new Date().getHours();   // feasts count before-6-AM quests for the day before
       q.xpEarned = result.xp;
-      result.boss = hitBoss(state, q.difficulty, today);
+      result.boss = featureOpen(state, "boss") ? hitBoss(state, q.difficulty, today) : null;
       return result;
     }
     function goalWeekCount(goal, today) {
@@ -1992,7 +2017,7 @@
       const result = award(state, questXp(g) + (finishesWeek ? WEEKLY_GOAL_BONUS : 0), today, g.category);
       if (finishesWeek) state.weeklyGoalsDone += 1;
       g.log.push({ date: today, xp: result.xp, hour: new Date().getHours() });
-      result.boss = hitBoss(state, g.difficulty, today);
+      result.boss = featureOpen(state, "boss") ? hitBoss(state, g.difficulty, today) : null;
       return Object.assign(result, { finishesWeek });
     }
     function openToday(state, today) {
@@ -2516,7 +2541,13 @@
           ${b.defeated ? "" : `<div class="muted" style="font-size:12px;margin-top:6px">Defeat it by Sunday for a loot chest of ${BOSS_LOOT} coins.</div>`}
         </div></div>`;
     }
+    function lockedFeature(f, preview) {
+      const need = Math.max(0, levelStart(FEATURE_LEVELS[f]) - state.lifetimeXp);
+      return `<div class="locked-feature"><div class="lf-preview" aria-hidden="true" inert>${preview}</div>
+        <button class="lf-badge" data-action="locked-info" data-feature="${f}">${px("lock", 18)}<span><b>${FEATURE_INFO[f].name}</b> <span class="nowrap">unlocks at Level ${FEATURE_LEVELS[f]}</span><small>${need} XP to go · tap to learn more</small></span></button></div>`;
+    }
     function bossStrip(today) {
+      if (!featureOpen(state, "boss")) return "";   // Today stays calm until the boss unlocks
       const b = ensureBoss(state, today), info = bossInfo(b.id), hit = Date.now() - bossHitAt < 1200 ? " hit" : "";
       return `<button class="boss-strip${hit}" data-action="goto-week" aria-label="${esc(info.name)}: ${b.hp} of ${b.maxHp} health left. Open Week.">
         ${spriteSvg(info.sprite)}<span>${b.defeated ? "Boss defeated!" : esc(info.name.replace(/^The /, ""))}</span>
@@ -2543,7 +2574,7 @@
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
         ${calLine}
         ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
-        ${bossCard(today)}
+        ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
         ${chroniclePanel(today)}
         ${weekly.length ? `<h3>Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
@@ -2600,11 +2631,11 @@
             <button class="btn">Add</button>
           </form>
         </div>
-        <h3 style="margin-top:18px">Power-ups</h3>
+        ${featureOpen(state, "gear") ? `<h3 style="margin-top:18px">Power-ups</h3>
         <div class="shop">${shieldItem}</div>
         <h3 style="margin-top:18px">Adventurer gear</h3>
         <p class="muted" style="margin:-4px 0 10px">Dress up your adventurer. One pet, frame and title at a time.</p>
-        <div class="shop">${gearItems()}</div>
+        <div class="shop">${gearItems()}</div>` : `<h3 style="margin-top:18px">Power-ups &amp; adventurer gear</h3>${lockedFeature("gear", `<div class="shop">${shieldItem}${gearItems()}</div>`)}`}
         ${claims ? `<div class="panel"><h3>Claimed</h3>${claims}</div>` : ""}`;
     }
     function renderProfile(today) {
@@ -2659,7 +2690,7 @@
           </div>
         </div></div>`;
       return head + `
-        ${adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">')}
+        ${featureOpen(state, "map") ? adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">') : lockedFeature("map", adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">'))}
         <div class="panel"><h3>Badges</h3><p class="muted" style="margin:-4px 0 10px">Tap a badge to see what it means.</p><div class="badges">${badges}</div></div>
         <div class="panel"><h3>Achievements · ${earnedCount} of ${ACHIEVEMENTS.length}</h3><p class="muted" style="margin:-4px 0 10px">Each one pays ${ACHIEVEMENT_COINS} coins. Tap to see how to earn it.</p><div class="badges">${achievements}</div></div></div>`;
     }
@@ -2956,7 +2987,8 @@
           art: mascotSvg(newAvatars.length ? newAvatars[newAvatars.length - 1].id : state.avatar), title: "Level " + result.levelAfter + "!", button: "Awesome",
           body: (unlocked.length ? "Badge unlocked: " + unlocked.map((b) => px(b.icon, 20) + "<b>" + esc(b.name) + "</b>").join(", ") : "You're getting stronger.") +
             (newAvatars.length ? "<br>New avatar: <b>" + newAvatars.map((a) => esc(a.name)).join(", ") + "</b>. Pick it in Profile." : "") +
-            (themes.length ? "<br>New theme: <b>" + themes.map((t) => esc(t.name)).join(", ") + "</b>" : ""),
+            (themes.length ? "<br>New theme: <b>" + themes.map((t) => esc(t.name)).join(", ") + "</b>" : "") +
+            featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => "<br>Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")").join(""),
         });
       }
       if (result.boss && result.boss.defeated) {
@@ -2974,7 +3006,7 @@
       if (checkDayCleared(state, today)) {
         track("day_cleared");
         moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
-        for (const l of claimLandmarks(state)) {
+        for (const l of featureOpen(state, "map") ? claimLandmarks(state) : []) {
           track("landmark_reached", { landmark: l.name });
           moments.push({ art: px(l.icon, 96), title: "You reached " + l.name + "!", body: "Journey reward: <b>" + esc(l.label) + "</b>." + (/coins/.test(l.label) ? "" : " Equip it in the Shop."), button: "Onward" });
         }
@@ -4595,7 +4627,7 @@
       return head + friendsPage(today) + "</div>";
     }
     function sealedProfile(avatars, heroStats) {
-      const perks = [["crown", "Pick your adventurer avatar"], ["sword", "Grow hero stats and earn badges"], ["trophy", "Unlock achievements and keep streaks"],
+      const perks = [["sword", "Grow hero stats and earn badges"], ["trophy", "Unlock achievements and keep streaks"],
         ["clock", "Get quest reminders on your phone"], ["scroll", "Keep your quests on every device"]];
       const action = loginActions();
       return `<div class="page"><div class="board-head"><h2>Hero Profile</h2></div>
@@ -4606,10 +4638,10 @@
           <ul class="sealed-perks">${perks.map(([icon, text]) => `<li>${px(icon, 20)}${text}</li>`).join("")}</ul>
           ${action}
         </div>
+        <div class="panel"><h3>Your avatar</h3><p class="muted" style="margin:-4px 0 10px">Pick your adventurer. More unlock with level badges.</p><div class="avatars">${avatars}</div></div>
         ${installPanel()}
         <div class="sealed-preview" aria-hidden="true" inert>
-          <div class="panel" style="margin-top:0"><h3>Your avatar</h3><div class="avatars">${avatars}</div></div>
-          <div class="panel"><h3>Hero stats</h3><div class="hero-stats">${heroStats}</div></div>
+          <div class="panel" style="margin-top:0"><h3>Hero stats</h3><div class="hero-stats">${heroStats}</div></div>
         </div></div>`;
     }
 
@@ -4865,6 +4897,12 @@
     function addParsed(parsed, today, source) {
       const item = parsed.kind === "goal" ? addGoal(state, parsed) : addQuest(state, parsed, today);
       state.onboard = Object.assign({}, state.onboard, { added: ((state.onboard || {}).added || 0) + 1 });
+      // A guest's 5th quest: their journal only lives in this browser, so suggest an account once.
+      if (account.status === "out" && !state.sample && !state.guestNudged && state.quests.length + state.goals.length >= 5) {
+        state.guestNudged = true;
+        track("guest_nudge");
+        setTimeout(() => toast("Your quests only live in this browser. Create a free account so you don't lose your journal.", "scroll", { id: "signup-now", label: "Create account" }), 1200);
+      }
       track("quest_added", {
         source, kind: parsed.kind === "goal" ? (parsed.days ? "repeating" : "weekly_goal") : "quest",
         category: parsed.category, difficulty: parsed.difficulty, has_time: !!parsed.time, has_due_date: parsed.dateType === "due",
@@ -5113,6 +5151,17 @@
             getApp(btn.dataset.where || (btn.closest(".install-tip") ? "today" : "other"));
             return;
           case "feedback-open": openFeedback(); return;
+          case "locked-info": {
+            const f = btn.dataset.feature, info = FEATURE_INFO[f];
+            if (!info) return;
+            const need = Math.max(0, levelStart(FEATURE_LEVELS[f]) - state.lifetimeXp);
+            track("locked_feature_opened", { feature: f });
+            openSheet(`<div class="info">${px("lock", 44)}<h2>${info.name}</h2><p>${info.text}</p>
+              <p class="muted">Unlocks at <b>Level ${FEATURE_LEVELS[f]}</b>. You're Level ${levelOf(state.lifetimeXp)}: ${need} more XP, about ${Math.max(1, Math.ceil(need / 25))} medium ${need > 25 ? "quests" : "quest"}.</p>
+              <button class="btn" data-action="close-sheet">Back to my quests</button></div>`);
+            return;
+          }
+          case "signup-now": openAuth("signup"); return;
           case "try-example": {
             const box = input();
             box.value = btn.dataset.text;

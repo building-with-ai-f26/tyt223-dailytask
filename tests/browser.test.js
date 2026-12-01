@@ -493,3 +493,27 @@ test("Home screen: on a phone, the app offers Get the app in the header, a Today
     return r;` });
   allTrue(out);
 });
+
+test("Gradual reveal: a new journal shows locked previews (boss, gear, map) that explain how to unlock; levelling up announces them", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    tab = "today"; render(); await w(30); r.noBossStripOnToday = !q("#view .boss-strip");
+    tab = "week"; render(); await w(30); r.bossLocked = !!q('#view .lf-badge[data-feature="boss"]') && /Level 2/.test(q('#view .lf-badge[data-feature="boss"]').textContent);
+    tab = "shop"; render(); await w(30); r.gearLocked = !!q('#view .lf-badge[data-feature="gear"]') && !!q("#rewardForm");
+    tab = "profile"; profileMode = "journey"; render(); await w(30); r.mapLocked = !!q('#view .lf-badge[data-feature="map"]');
+    q('#view .lf-badge[data-feature="map"]').click(); await w(40);
+    r.explains = !sheet().hidden && /Adventure Map/.test(sheet().textContent) && /Level 4/.test(sheet().textContent); closeSheet();
+    // reach level 2 with a quest: the level-up announces the boss, and Week shows it for real
+    state.lifetimeXp = 95; const t = getToday(); const lq = addQuest(state, { name: "Big one", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t);
+    tab = "today"; render(); await w(30); q('.circle[data-id="' + lq.id + '"]').click();
+    r.announced = await until(() => /Unlocked: Weekly Boss/.test(document.getElementById("momentOverlay").textContent));
+    while (!document.getElementById("momentOverlay").hidden) { q('#momentOverlay [data-action="moment-next"]').click(); await w(30); }
+    tab = "week"; render(); await w(30); r.bossOpen = !q('#view .lf-badge[data-feature="boss"]') && !!q("#view .boss-art, #view .boss");
+    // the sample journal (for demos) has everything open
+    resetTo(sampleState(getToday())); tab = "week"; render(); await w(30);
+    r.sampleOpen = !q("#view .lf-badge");
+    return r;` });
+  allTrue(out);
+});
