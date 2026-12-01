@@ -4361,7 +4361,8 @@
         track("reminders_on");
         toast("Reminders on. See you at 8:00 AM!", "clock");
       } catch (e) {
-        toast("Couldn't turn on reminders. Please try again.");
+        // supabase/limits.sql allows reminders on at most 5 devices per account
+        toast(/device_limit/.test((e && e.message) || "") ? "Reminders are already on for 5 devices. Turn them off on one first." : "Couldn't turn on reminders. Please try again.");
       } finally { pushInfo.busy = false; render(); }
     }
     // Removes this device's reminders (also used at logout, so the next person doesn't get them).
