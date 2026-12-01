@@ -1194,6 +1194,36 @@
     .field select { -webkit-appearance: none; appearance: none; padding-right: 32px;
       background-image: linear-gradient(45deg, transparent 50%, #6F5A48 50%), linear-gradient(135deg, #6F5A48 50%, transparent 50%);
       background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+    /* ===== Round 4 polish (Dec 1) ===== */
+    .nowrap { white-space: nowrap; }
+    /* Welcome: one sample button with a working/student switch */
+    .kind-switch { display: flex; gap: 0; margin: -2px auto 2px; border: 1px solid var(--border-strong); border-radius: 99px; overflow: hidden; width: max-content; }
+    .kind-switch button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; min-height: 34px; }
+    .kind-switch button[aria-checked="true"] { background: var(--accent); color: #FFF8EC; }
+    /* Phones: sheets rise from the bottom, within thumb reach (celebrations stay centred) */
+    @media (max-width: 520px) {
+      #sheetOverlay { align-items: flex-end; padding: 0; }
+      #sheetOverlay .sheet { max-width: none; border-radius: 18px 18px 0 0; max-height: 90vh; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); animation: sheetUp .26s cubic-bezier(.2, .9, .3, 1); }
+    }
+    @keyframes sheetUp { from { transform: translateY(48px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { #sheetOverlay .sheet { animation: none; } }
+    /* A one-time swipe tip, and the overdue catch-up bar */
+    .swipe-hint, .overdue-bar { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 8px 10px; margin: 0 0 10px; border-radius: 8px; }
+    .swipe-hint { background: var(--accent-soft); color: var(--ink); }
+    .swipe-hint span, .overdue-bar span { flex: 1; }
+    .overdue-bar { background: #F8E3DB; color: #7A2E22; }
+    .overdue-bar .linkbtn { color: #7A2E22; font-weight: 700; }
+    /* Desktop: template chips wrap instead of being cut off at the edge */
+    @media (min-width: 1024px) { .chips { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; } }
+    /* Room below the page so the corner sprig never touches the bottom tabs */
+    @media (max-width: 1023px) { body { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); } }
+    /* The analytics note is a quiet footnote, not a paragraph */
+    .analytics-note { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 34em; margin: 22px auto 0; line-height: 1.45; }
+    /* Shop: locked rewards show a thin savings line instead of a heavy dashed box */
+    .save-up { display: grid; gap: 5px; justify-items: center; width: 100%; }
+    .save-bar { width: 80%; height: 5px; border-radius: 4px; background: var(--gold-soft); overflow: hidden; }
+    .save-bar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+    .save-up span { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
   </style>
 </head>
 <body>
@@ -2185,6 +2215,19 @@
     function rescheduleTarget(choice, today) {
       return choice === "today" ? today : choice === "tomorrow" ? addDays(today, 1) : choice === "next-week" ? addDays(weekDays(today)[0], 7) : null;
     }
+    // Moves every overdue quest on today's list to tomorrow; returns what it changed so Undo can put it back.
+    function moveOverdue(state, today) {
+      const moved = [];
+      for (const q of state.quests) {
+        if (q.day !== today || !isOverdue(q, today)) continue;
+        moved.push({ id: q.id, day: q.day, dueDate: q.dueDate });
+        rescheduleQuest(state, q.id, addDays(today, 1), today);
+      }
+      return moved;
+    }
+    function restoreMoves(state, moved) {
+      for (const m of moved || []) { const q = state.quests.find((x) => x.id === m.id); if (q && !q.done) { q.day = m.day; q.dueDate = m.dueDate; } }
+    }
     function rescheduleQuest(state, id, day, today) {
       const q = state.quests.find((x) => x.id === id);
       if (!q || q.done || !day) return false;
@@ -2505,7 +2548,11 @@
       const doneRoutines = state.goals.filter((g) => g.days && g.log.some((l) => l.date === today));
       const weekly = state.goals.filter((g) => !g.days);
       const cardFor = (e) => e.kind === "quest" ? questCard(e.item, today) : goalCard(e.item, today);
-      const list = entries.map(cardFor).join("") + (extra || "");   // the checklist follows the quests, never splits them
+      const overdueN = entries.filter((e) => e.kind === "quest" && isOverdue(e.item, today)).length;
+      const overdueBar = overdueN >= 2 ? `<div class="overdue-bar">${px("calendar", 16)}<span>${overdueN} overdue quests</span><button class="linkbtn" data-action="move-overdue">Move all to tomorrow</button></div>` : "";
+      const hint = entries.some((e) => e.kind === "quest") && swipeHintDue()
+        ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to finish it, <b>left</b> to move it to tomorrow.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
+      const list = hint + overdueBar + entries.map(cardFor).join("") + (extra || "");   // the checklist follows the quests, never splits them
       const fresh = !state.sample && state.quests.length + state.goals.length === 0;
       const empty = entries.length || fresh ? "" : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
       const completed = done.length + doneRoutines.length
@@ -2667,7 +2714,7 @@
           <h2>Today's Quests${todayMode === "quests" ? ` (${total})` : ""}</h2>
         </div>
         ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + renderTodayList(today, state.sample ? "" : checklistCard() || installTip()) + feastStrip(today) + bossStrip(today) : renderSchedule(today)}</div>
-        <p class="muted" style="text-align:center;margin-top:18px">This demo records visits, clicks and session replays with PostHog to improve DailyQuest. The text you type is hidden from recordings.</p>`;
+        <p class="analytics-note">This demo records visits, clicks and session replays with PostHog to improve DailyQuest. The text you type is hidden from recordings.</p>`;
     }
     let bossHitAt = 0;
     function bossCard(today) {
@@ -2750,7 +2797,9 @@
           <div class="art">${px(rewardArt(r), 44)}</div>
           <div class="title">${esc(r.name)}</div>
           <div class="price">${px("coin", 18)}${r.cost}</div>
-          <button class="btn" data-action="claim" data-id="${r.id}" ${short2 > 0 ? "disabled" : ""}>${short2 > 0 ? px("lock", 14) + short2 + " more" : "Claim"}</button>
+          ${short2 > 0
+            ? `<div class="save-up" aria-label="${short2} more coins to claim"><div class="save-bar"><i style="width:${Math.max(4, Math.round((state.spendableXp / r.cost) * 100))}%"></i></div><span>${px("lock", 12)}${short2} more coins</span></div>`
+            : `<button class="btn" data-action="claim" data-id="${r.id}">Claim</button>`}
         </div>`;
       }).join("");
       const claims = state.claims.slice().reverse().map((c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(c.name)}</span><span class="muted">${px("coin", 13)}${c.cost} · ${nice(c.date, { month: "short", day: "numeric" })}</span></div>`).join("");
@@ -3413,8 +3462,10 @@
         <p>Plan your week once, then open the app each day to see exactly what to do, and earn rewards for finishing it.</p>
         <div class="sheet-actions" style="flex-direction:column">
           ${account.status !== "off" ? '<button class="btn" data-action="welcome-signup">Create free account</button>' : ""}
-          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample" data-kind="work">Explore a sample: I'm working</button>
-          <button class="btn soft" data-action="welcome-sample" data-kind="student">Explore a sample: I'm a student</button>
+          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore a sample journal</button>
+          <div class="kind-switch" role="radiogroup" aria-label="Sample journal for">
+            <button type="button" role="radio" aria-checked="${welcomeKind === "work"}" data-action="sample-kind" data-kind="work">I'm working</button><button type="button" role="radio" aria-checked="${welcomeKind === "student"}" data-action="sample-kind" data-kind="student">I'm a student</button>
+          </div>
           <button class="btn soft" data-action="welcome-fresh">Start fresh with my own quests</button>
           ${account.status !== "off" ? '<button class="textlink" data-action="auth-open" data-mode="login">I already have an account: log in</button>' : ""}
         </div>
@@ -3888,8 +3939,8 @@
       }).join("");
       const NOTES = [
         [32, 140, -6, "the pines", "whisper..."],
-        [104, 222, -4, "cross at the", "old bridge"],
-        [304, 106, 6, "here be", "dragons!"],
+        [116, 229, -4, "cross at the", "old bridge"],
+        [310, 124, 6, "here be", "dragons!"],
         [196, 52, -3, "the peaks are", "cold at dawn"],
       ];
       const notes = NOTES.map(([x, y, rot, a, b], i) => `<g class="${i === 1 && nextIdx < 2 || i === 2 && nextIdx < 5 || i === 3 && nextIdx < 4 ? "far" : ""}" transform="rotate(${rot} ${x} ${y})"><text class="note" data-map-text x="${x}" y="${y}" text-anchor="middle">${a}</text><text class="note" data-map-text x="${x}" y="${y + 11}" text-anchor="middle">${b}</text></g>`).join("");
@@ -4824,7 +4875,7 @@
         : '<div class="toolbar"><button class="btn" data-action="auth-open" data-mode="login">Log in</button><button class="btn soft" data-action="auth-open" data-mode="signup">Create free account</button></div>';
     }
     function renderTavern(today) {
-      const head = `<div class="page"><div class="board-head"><h2>The Tavern</h2></div>`;
+      const head = `<div class="board-head"><h2>The Tavern</h2></div><div class="page">`;   // heading on the page, like the other tabs
       if (account.status === "off") return head + `<div class="panel" style="margin-top:0"><p class="muted">Friends need accounts, which aren't set up in this copy of DailyQuest.</p></div></div>`;
       if (!account.user) {
         const perks = [["star", "Add your friends and cheer each other on"], ["trophy", "See who earns the most XP each week"], ["pancake", "Gather friends for weekly tavern feasts"], ["shield", "Friends see your level and XP, never your quests"]];
@@ -5033,6 +5084,7 @@
       if (mode !== "swiping") return;
       const blockTap = () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 350); };   // the finger lifting is not a tap
       const done = Math.abs(dx) > card.offsetWidth * 0.33;
+      if (done) swipeHintDone();   // they've found it: no need for the tip
       const cleanUp = () => { if (under) under.remove(); };
       if (!done) {
         card.classList.remove("swiping"); card.classList.add("snap"); card.style.transform = "";
@@ -5127,7 +5179,7 @@
       const where = parsed.kind === "goal" ? (parsed.days ? repeatLabel(parsed) : "the Week tab") : relative(item.day, today);
       const later = parsed.kind === "goal" || item.day > today;   // user testing: quests for later days seemed to vanish
       $("confirmLine").hidden = false;
-      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> ${later && parsed.kind === "quest" ? "for" : "to"} ${esc(where)}${later ? ' · it\'s in <b>Week</b> <button class="linkbtn" data-action="goto-week">View</button>' : ""} <button class="linkbtn" data-action="undo-add">Undo</button>`;
+      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> ${later && parsed.kind === "quest" ? "for" : "to"} ${esc(where)}${later ? ' · <span class="nowrap">it\'s in <b>Week</b> <button class="linkbtn" data-action="goto-week">View</button></span>' : ""} <button class="linkbtn" data-action="undo-add">Undo</button>`;
     }
     function closeTemplate() { $("templateForm").hidden = true; $("templateForm").innerHTML = ""; activeTemplate = null; focusCapture(); }
     function openTemplate(t) {
@@ -5215,6 +5267,13 @@
 
     let state, tab = "today", todayMode = "quests", profileMode = "journey", lastAdded = null, activeTemplate = null, editing = null, firstVisit = false;
     let undoDelete = null;   // the last deleted reward or template, for the toast's Undo
+    let welcomeKind = "work", undoOverdue = null;   // the welcome sheet's sample switch; the last bulk move, for Undo
+    const SWIPE_HINT_KEY = "dailyquest.swipeHint";
+    function swipeHintDue() {
+      if (!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || tourAt >= 0) return false;
+      try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
+    }
+    function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -5323,12 +5382,18 @@
           }
           case "badge-info": openBadgeInfo(Number(btn.dataset.level)); return;
           case "ach-info": openAchievementInfo(btn.dataset.ach); return;
-          case "welcome-sample":
-            track("welcome_choice", { choice: "sample", kind: btn.dataset.kind || "work" });
-            if (btn.dataset.kind && btn.dataset.kind !== (state.sampleKind || "work")) resetTo(sampleState(dateStr(new Date()), btn.dataset.kind));
+          case "sample-kind":
+            welcomeKind = btn.dataset.kind === "student" ? "student" : "work";
+            btn.parentElement.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
+            return;
+          case "welcome-sample": {
+            const kind = btn.dataset.kind || welcomeKind;
+            track("welcome_choice", { choice: "sample", kind });
+            if (kind !== (state.sampleKind || "work")) resetTo(sampleState(dateStr(new Date()), kind));
             closeSheet();
             maybeStartTour();
             break;
+          }
           case "welcome-fresh":
             track("welcome_choice", { choice: "fresh" });
             resetTo(newState());
@@ -5369,6 +5434,17 @@
             getApp(btn.dataset.where || (btn.closest(".install-tip") ? "today" : "other"));
             return;
           case "feedback-open": openFeedback(); return;
+          case "swipe-hint-ok": swipeHintDone(); render(); return;
+          case "move-overdue": {
+            const moved = moveOverdue(state, getToday());
+            if (!moved.length) return;
+            undoOverdue = moved;
+            track("overdue_moved", { count: moved.length });
+            save(); render();
+            toast(`Moved ${moved.length} overdue quests to tomorrow`, "calendar", { id: "undo-overdue", label: "Undo" });
+            return;
+          }
+          case "undo-overdue": restoreMoves(state, undoOverdue); undoOverdue = null; $("toast").hidden = true; save(); render(); return;
           case "pv-open": {
             pvOpen = true;
             updatePreview();

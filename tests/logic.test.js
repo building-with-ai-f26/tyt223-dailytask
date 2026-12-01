@@ -260,3 +260,18 @@ test("tavern news: only real changes since last time become news, and the first 
     ["Ana is now your friend", "Ana added 50 XP to your feast", "Ben joined your feast", "Ana finished “Study group”"], "my own XP isn't news");
   assert.deepEqual(plain(app.tavernNewsDiff(after, after)), [], "nothing changed");
 });
+
+test("move all overdue to tomorrow, and Undo puts every quest back as it was", () => {
+  const s = app.newState();
+  const a = quest(s, { name: "Late report" }); a.dueDate = "2026-11-23";
+  const b = quest(s, { name: "Late invoice" }); b.dueDate = "2026-11-24";
+  const c = quest(s, { name: "On time" });
+  const moved = app.moveOverdue(s, TODAY);
+  assert.equal(moved.length, 2);
+  assert.equal(a.day, "2026-11-26"); assert.equal(b.day, "2026-11-26");
+  assert.equal(app.isOverdue(a, "2026-11-26"), false, "a moved quest gets a fresh due day");
+  assert.equal(c.day, TODAY, "quests that aren't overdue stay");
+  app.restoreMoves(s, moved);
+  assert.equal(a.day, TODAY); assert.equal(a.dueDate, "2026-11-23");
+  assert.equal(b.dueDate, "2026-11-24");
+});

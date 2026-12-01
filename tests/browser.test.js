@@ -547,3 +547,30 @@ test("deleting a reward or template can be undone; the full wipe is labelled pla
     return r;` });
   allTrue(out);
 });
+
+test("round 4: one sample button with a working/student switch; map labels never overlap", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    localStorage.clear();
+    await until(() => !!q('[data-action="welcome-sample"]'));
+    r.oneSampleButton = document.querySelectorAll('[data-action="welcome-sample"]').length === 1;
+    q('[data-action="sample-kind"][data-kind="student"]').click();
+    r.switchChecked = q('[data-action="sample-kind"][data-kind="student"]').getAttribute("aria-checked") === "true";
+    q('[data-action="welcome-sample"]').click();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();
+    r.studentSample = state.sampleKind === "student" && state.quests.some((x) => /Corporate Finance/.test(x.name));
+    tab = "profile"; profileMode = "journey"; render(); await w(300);
+    const els = [...document.querySelectorAll("[data-map-text]")].filter((t) => t.getBoundingClientRect().width > 0);
+    const boxes = els.map((t) => t.getBoundingClientRect());
+    let hits = 0;
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      if (els[i].parentNode === els[j].parentNode) continue;   // two lines of the same margin note
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits++;
+    }
+    r.mapLabels = boxes.length > 8;
+    r.noOverlaps = hits === 0;
+    if (!r.noOverlaps) r.overlapCount = "x" + hits;
+    return r;` });
+  allTrue(out);
+});
