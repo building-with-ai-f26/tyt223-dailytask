@@ -1157,10 +1157,8 @@
     #miniHud .mh-bar div { height: 100%; background: linear-gradient(180deg, #E2C17F, var(--gold) 55%, #A9802F); }
     #miniHud .mh-n { display: inline-flex; align-items: center; gap: 4px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
     @media (min-width: 1024px) { #miniHud { display: none; } }
-    /* Phones, Today tab: the compact header replaces the big one, and the heading is a slim label */
+    /* Phones, Today tab: a slimmer heading (the full header stays; the compact one slides in on scroll) */
     @media (max-width: 1023px) {
-      body.today-compact #player { display: none; }
-      body.today-compact #miniHud { position: sticky; transform: none; }
       body.today-compact .board-head { margin: 10px 0 4px; }
       body.today-compact .board-head h2 { font-size: 24px; }
       body.today-compact .board-head::after { display: none; }
@@ -2968,7 +2966,7 @@
     // A pixel coin flies from the finished quest to whichever coin counter is on screen.
     function flyCoin(fromEl) {
       const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const target = $("miniHud") && ($("miniHud").classList.contains("show") || (tab === "today" && phoneLayout())) ? $("mhCoins") : $("coinLine");
+      const target = $("miniHud") && $("miniHud").classList.contains("show") ? $("mhCoins") : $("coinLine");
       if (calm || !fromEl || !target || !fromEl.getBoundingClientRect || !document.body.animate) return;
       const a = fromEl.getBoundingClientRect(), b = target.getBoundingClientRect();
       const c = document.createElement("span");
@@ -3009,8 +3007,7 @@
       if (bannerTheme !== state.theme) { $("banner").innerHTML = landscapeSvg(state.theme); bannerTheme = state.theme; }
       renderPlayer();
       document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-      document.body.classList.toggle("today-compact", tab === "today");   // phones: Today opens on the compact header, so quests show sooner
-      if (tab === "today" && phoneLayout()) $("miniHud").setAttribute("aria-hidden", "false");
+      document.body.classList.toggle("today-compact", tab === "today");   // phones: a slimmer Today heading
       $("quickAdd").hidden = tab !== "today";
       renderChips();
       $("view").innerHTML = tab === "today" ? renderToday(today) : tab === "week" ? renderWeek(today) : tab === "shop" ? `<div class="page">${renderShop()}</div>` : tab === "tavern" ? renderTavern(today) : renderProfile(today);
