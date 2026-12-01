@@ -36,6 +36,15 @@
         ],
         "createdAt": "2026-11-16T05:40:43.298Z",
         "reason": "user confirmed: asked for aged-paper edging; the remaining match is an inset warm-brown vignette on parchment panels, not a glow accent"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/privacy.html"
+        ],
+        "createdAt": "2026-12-01T18:56:21.782Z",
+        "reason": "Builder's documented brand: PRODUCT.md Brand Commitments specify the parchment quest-journal palette, shared with the app and Product Page"
       }
     ]
   }
