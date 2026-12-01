@@ -1196,6 +1196,7 @@
       background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
     /* ===== Round 4 polish (Dec 1) ===== */
     .nowrap { white-space: nowrap; }
+    .boss-how { font-size: 13px; }
     /* Welcome: one sample button with a working/student switch */
     .kind-switch { display: flex; gap: 0; margin: -2px auto 2px; border: 1px solid var(--border-strong); border-radius: 99px; overflow: hidden; width: max-content; }
     .kind-switch button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; min-height: 34px; }
@@ -2726,8 +2727,7 @@
           <div class="boss-name">${esc(info.name)}</div>
           <div class="boss-sub">${b.defeated ? `Defeated! You earned ${BOSS_LOOT} coins of loot.` : `Weekly boss · flees ${daysLeft ? "in " + daysLeft + " day" + (daysLeft === 1 ? "" : "s") : "tonight"}`}</div>
           <div class="hp" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="${b.maxHp}" aria-valuenow="${b.hp}"><div style="width:${(b.hp / b.maxHp) * 100}%"></div></div>
-          <div class="hp-text"><span>Easy hits 1 · Medium 2 · Hard 3</span><span class="hp-num"><b>${b.hp}</b> / ${b.maxHp} HP</span></div>
-          ${b.defeated ? "" : `<div class="muted" style="font-size:12px;margin-top:6px">Defeat it by Sunday for a loot chest of ${BOSS_LOOT} coins.</div>`}
+          <div class="hp-text"><button class="linkbtn boss-how" data-action="boss-how">How it works</button><span class="hp-num"><b>${b.hp}</b> / ${b.maxHp} HP</span></div>
         </div></div>`;
     }
     function lockedFeature(f, preview) {
@@ -3088,7 +3088,8 @@
       if (rollOver(state, today)) save();
       if (state.theme === "classic") document.documentElement.removeAttribute("data-theme");
       else document.documentElement.setAttribute("data-theme", state.theme);
-      if (bannerTheme !== state.theme) { $("banner").innerHTML = landscapeSvg(state.theme); bannerTheme = state.theme; }
+      const lit = Math.min(CASTLE_WINDOWS, doneTodayCount(today)), flag = castleFlagLevel(currentStreak(state, today)), bannerKey = state.theme + "|" + lit + "|" + flag;
+      if (bannerTheme !== bannerKey) { $("banner").innerHTML = landscapeSvg(state.theme, lit, flag); bannerTheme = bannerKey; }
       renderPlayer();
       document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       document.body.classList.toggle("today-compact", tab === "today");   // phones: a slimmer Today heading
@@ -3168,8 +3169,13 @@
       sunset:  { halo: "#8A5A40", mtn: "#7A4E36", snow: "#E7D3BE", hillTop: "#6B4330", hill: "#553424", tree: "#3E251A", treeDark: "#331E15", trunk: "#2A1810", ground: "#4A2B1F" },
       forest:  { halo: "#5C5784", mtn: "#4E4A76", snow: "#D3D0E2", hillTop: "#45416A", hill: "#373456", tree: "#2A2744", treeDark: "#221F38", trunk: "#1B192D", ground: "#2E2B4A" },
     };
-    let bannerTheme = null;
-    function landscapeSvg(theme) {
+    let bannerTheme = null;   // theme|windows lit|flag level of the drawn banner
+    function doneTodayCount(today) { return state.quests.filter((q) => q.done && q.completedOn === today).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === today).length, 0); }
+    // The castle shows today's progress: one window lights per quest finished today (up to 6), and the
+    // flag climbs its pole as the streak grows (top at 7 days).
+    const CASTLE_WINDOWS = 6;
+    function castleFlagLevel(streak) { return streak >= 7 ? 4 : streak >= 5 ? 3 : streak >= 3 ? 2 : streak >= 1 ? 1 : 0; }
+    function landscapeSvg(theme, lit = CASTLE_WINDOWS, flag = 4) {
       const P = LANDSCAPE_PALETTES[theme] || LANDSCAPE_PALETTES.classic;
       const W = 240, H = 24, grid = [];
       const set = (x, y, c) => { if (x >= 0 && x < W && y >= 0 && y < H) grid[y * W + x] = c; };
@@ -3191,8 +3197,11 @@
       box(cx - 5, base - 7, 11, 7, "#2B2622"); box(cx - 7, base - 10, 3, 10, "#221E1A"); box(cx + 5, base - 10, 3, 10, "#221E1A");
       [cx - 5, cx - 3, cx - 1, cx + 1, cx + 3].forEach((x) => set(x, base - 8, "#2B2622"));
       set(cx - 7, base - 11, "#221E1A"); set(cx - 5, base - 11, "#221E1A"); set(cx + 5, base - 11, "#221E1A"); set(cx + 7, base - 11, "#221E1A");
-      set(cx - 6, base - 7, "#E9CF95"); set(cx + 6, base - 7, "#E9CF95"); set(cx - 3, base - 5, "#E9CF95"); set(cx + 3, base - 5, "#E9CF95");
-      box(cx - 1, base - 3, 2, 3, "#C69A50"); box(cx + 6, base - 15, 1, 4, "#14110E"); box(cx + 7, base - 15, 3, 2, "#C0615B");
+      [[cx - 6, base - 7], [cx + 6, base - 7], [cx - 3, base - 5], [cx + 3, base - 5], [cx - 6, base - 4], [cx + 6, base - 4]]
+        .forEach(([x, y], i) => set(x, y, i < lit ? "#F3D489" : "#3E362E"));   // lit windows = quests finished today
+      box(cx - 1, base - 3, 2, 3, "#C69A50");
+      box(cx + 6, base - 17, 1, 6, "#14110E");   // flag pole
+      box(cx + 7, base - 13 - flag, 3, 2, "#C0615B");   // the flag climbs with the streak
       [7, 21, 28, 34, 64, 82, 88, 101, 136, 143, 160, 178, 194, 216, 222, 236].forEach((tx) => {   // pine trees
         const top = hill(tx);
         for (let i = 0; i < 4; i++) for (let d = -i; d <= i; d++) set(tx + d, top - 6 + i, i === 3 ? P.treeDark : P.tree);
@@ -3313,7 +3322,7 @@
       { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>send the report friday 5pm</i>. DailyQuest works out the date, time and type for you." },
       { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
       { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone you can also swipe a quest right.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
-      { sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>." },
+      { sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>. The castle lights a window for each quest you finish today, and its flag rises with your streak." },
       { sel: ".tabs nav", title: "Find your way", body: "<b>Week</b> holds quests for later days. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
       { title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
     ];
@@ -5435,6 +5444,14 @@
             return;
           case "feedback-open": openFeedback(); return;
           case "swipe-hint-ok": swipeHintDone(); render(); return;
+          case "boss-how": {
+            const info = bossInfo(ensureBoss(state, getToday()).id);
+            openSheet(`<div class="info"><div class="boss-art" style="margin:0 auto 8px;width:72px">${spriteSvg(info.sprite)}</div><h2>${esc(info.name)}</h2>
+              <p>Every quest you finish hits the weekly boss: <b>Easy 1</b>, <b>Medium 2</b>, <b>Hard 3</b>.</p>
+              <p>Beat it by Sunday night for a loot chest of <b>${BOSS_LOOT} coins</b>. A new boss arrives every Monday.</p>
+              <button class="btn" data-action="close-sheet">Back to my quests</button></div>`);
+            return;
+          }
           case "move-overdue": {
             const moved = moveOverdue(state, getToday());
             if (!moved.length) return;

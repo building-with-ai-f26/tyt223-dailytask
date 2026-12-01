@@ -275,3 +275,12 @@ test("move all overdue to tomorrow, and Undo puts every quest back as it was", (
   assert.equal(a.day, TODAY); assert.equal(a.dueDate, "2026-11-23");
   assert.equal(b.dueDate, "2026-11-24");
 });
+
+test("the header castle lights one window per quest finished today, and the flag climbs with the streak", () => {
+  const lit = (n) => (app.landscapeSvg("classic", n, 0).match(/fill="#F3D489"/g) || []).length;
+  assert.equal(lit(0), 0);
+  assert.equal(lit(3), 3);
+  assert.equal(lit(6), 6);
+  assert.deepEqual([0, 1, 3, 5, 7, 30].map(app.castleFlagLevel), [0, 1, 2, 3, 4, 4]);
+  assert.notEqual(app.landscapeSvg("classic", 0, 0), app.landscapeSvg("classic", 0, 4), "the flag moves");
+});
