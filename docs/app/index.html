@@ -636,7 +636,8 @@
     .hp { height: 12px; border-radius: 3px; background: #E9DCC5; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); overflow: hidden; }
     .hp div { height: 100%; background: linear-gradient(180deg, #D46A55, #A8402F); transition: width .5s cubic-bezier(.2, .9, .3, 1);
       background-image: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255, 255, 255, .18) 9px 10px), linear-gradient(180deg, #D46A55, #A8402F); }
-    .hp-text { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; color: var(--muted); }
+    .hp-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 12px; margin-top: 4px; color: var(--muted); }
+    .hp-text span { white-space: nowrap; }
     .hp-text b { font-family: "Jersey 10", var(--sans, sans-serif); font-size: 16px; color: var(--danger); font-weight: 400; }
     .boss-strip { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px;
       background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; }
@@ -2353,7 +2354,9 @@
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
       const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
-      return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + weeklyLink + feedbackLink();
+      const later = state.quests.filter((q) => !q.done && q.day > today && q.day <= addDays(today, 7)).length;
+      const laterLink = later ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("calendar", 14)}${later} more ${later === 1 ? "quest" : "quests"} later this week · see Week</button></div>` : "";
+      return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + laterLink + weeklyLink + feedbackLink();
     }
     // A brand-new journal shows three example quests to tap (they fill the quest box, nothing is added yet).
     const EXAMPLE_QUESTS = ["problem set due friday 5pm", "coffee chat with Sam thursday 3pm", "gym 3 times a week"];
@@ -2509,7 +2512,7 @@
           <div class="boss-name">${esc(info.name)}</div>
           <div class="boss-sub">${b.defeated ? `Defeated! You earned ${BOSS_LOOT} coins of loot.` : `Weekly boss · flees ${daysLeft ? "in " + daysLeft + " day" + (daysLeft === 1 ? "" : "s") : "tonight"}`}</div>
           <div class="hp" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="${b.maxHp}" aria-valuenow="${b.hp}"><div style="width:${(b.hp / b.maxHp) * 100}%"></div></div>
-          <div class="hp-text"><span>Easy hits 1 · Medium 2 · Hard 3</span><span><b>${b.hp}</b> / ${b.maxHp} HP</span></div>
+          <div class="hp-text"><span>Easy hits 1 · Medium 2 · Hard 3</span><span class="hp-num"><b>${b.hp}</b> / ${b.maxHp} HP</span></div>
           ${b.defeated ? "" : `<div class="muted" style="font-size:12px;margin-top:6px">Defeat it by Sunday for a loot chest of ${BOSS_LOOT} coins.</div>`}
         </div></div>`;
     }
@@ -2539,11 +2542,11 @@
         <button class="linkbtn" data-action="mode" data-mode="schedule">${feeds.length ? "Manage calendars" : "Connect a calendar"}</button></div>`;
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
         ${calLine}
+        ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
         ${bossCard(today)}
         ${chroniclePanel(today)}
         ${weekly.length ? `<h3>Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
-        ${upcoming.length ? `<h3 style="margin-top:14px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
         ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
         <div class="panel"><h3>${totals.completed} done · ${totals.xp} XP · ${totals.claimed} rewards</h3>
           <div class="scroll"><table><tr><th>Day</th><th>Open</th><th>Done</th><th>XP</th><th>Rewards</th></tr>${rows}</table></div>
@@ -2587,13 +2590,9 @@
           <button class="btn" data-action="buy-shield" ${shieldShort > 0 || shieldFull ? "disabled" : ""}>${shieldFull ? "Fully stocked" : shieldShort > 0 ? px("lock", 14) + shieldShort + " more" : "Buy"}</button>
         </div>`;
       return `<div class="board-head"><h2>Reward Shop</h2><div class="counters">${px("coin", 18)}${state.spendableXp} coins</div></div>
-        <h3>Power-ups</h3>
-        <div class="shop">${shieldItem}</div>
-        <h3 style="margin-top:18px">Adventurer gear</h3>
-        <p class="muted" style="margin:-4px 0 10px">Dress up your adventurer. One pet, frame and title at a time.</p>
-        <div class="shop">${gearItems()}</div>
-        <h3 style="margin-top:18px">Your rewards</h3>
-        <div class="shop">${items}</div>
+        <h3>Your rewards</h3>
+        <p class="muted" style="margin:-4px 0 10px">Treat yourself for real: set a price in coins, then claim it when you've earned it.</p>
+        ${items ? `<div class="shop">${items}</div>` : ""}
         <div class="panel"><h3>Stock the shop</h3>
           <form id="rewardForm" style="display:flex;flex-wrap:wrap;gap:8px">
             <input style="flex:2 1 170px;width:auto" id="rName" placeholder="e.g. Boba run" required maxlength="80" aria-label="Reward name" />
@@ -2601,6 +2600,11 @@
             <button class="btn">Add</button>
           </form>
         </div>
+        <h3 style="margin-top:18px">Power-ups</h3>
+        <div class="shop">${shieldItem}</div>
+        <h3 style="margin-top:18px">Adventurer gear</h3>
+        <p class="muted" style="margin:-4px 0 10px">Dress up your adventurer. One pet, frame and title at a time.</p>
+        <div class="shop">${gearItems()}</div>
         ${claims ? `<div class="panel"><h3>Claimed</h3>${claims}</div>` : ""}`;
     }
     function renderProfile(today) {
@@ -2969,7 +2973,7 @@
       }
       if (checkDayCleared(state, today)) {
         track("day_cleared");
-        moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. Go enjoy your evening.", button: "Victory" });
+        moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
         for (const l of claimLandmarks(state)) {
           track("landmark_reached", { landmark: l.name });
           moments.push({ art: px(l.icon, 96), title: "You reached " + l.name + "!", body: "Journey reward: <b>" + esc(l.label) + "</b>." + (/coins/.test(l.label) ? "" : " Equip it in the Shop."), button: "Onward" });
@@ -4836,7 +4840,7 @@
       const leveled = result.levelAfter > result.levelBefore;
       renderPlayer(leveled ? "100%" : undefined);
       if (leveled) { buzz([30, 40, 60]); chime("level"); } else { buzz(18); chime("done"); }
-      const notes = [];
+      const notes = [`+${result.xp} XP and ${result.xp} coins`];   // coins match XP; extras are listed after
       if (result.chest) { notes.push(`Daily chest: +${result.chest} coins`); track("daily_chest", { coins: result.chest }); }
       if (result.shieldUsed) { notes.push("Your streak shield saved your streak"); track("shield_used"); }
       if (result.bonus) notes.push("Streak bonus included");
@@ -4848,7 +4852,7 @@
         if (strip) { strip.querySelector(".hp div").style.width = (result.boss.hp / state.boss.maxHp) * 100 + "%"; strip.classList.remove("hit"); void strip.offsetWidth; strip.classList.add("hit"); }
       }
       if (note) notes.push(note);
-      toast(notes.length ? notes.join(" · ") : "Quest complete!", result.chest ? "chest" : result.shieldUsed ? "shield" : note ? "trophy" : result.bonus ? "flame" : "check",
+      toast(notes.join(" · "), result.chest ? "chest" : result.shieldUsed ? "shield" : note ? "trophy" : result.bonus ? "flame" : "check",
         { id: "undo-complete", label: "Undo" });
       save();
       const token = completionToken;
