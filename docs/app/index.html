@@ -1085,6 +1085,79 @@
     .hud-badge { width: 24px; height: 24px; padding: 0; border: 0; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #FFFDF7, #E6D2A8); box-shadow: 0 0 0 1.5px #C69A50, 0 0 0 3px var(--leather-dark); transition: transform .15s; }
     .hud-badge:hover { transform: translateY(-1px); }
     .hud-badge .px { margin: 0; }
+    /* ===== Critique round 1 (Dec 1): calmer everyday screens; ornament kept for special moments ===== */
+    /* Quest cards: plain parchment with one warm rule. Torn edges and gold corners stay on sheets, celebrations, the header, map and tavern. */
+    .page .qcard::before {
+      border: 1px solid #E5D5B7; border-radius: 10px; filter: none;
+      background: linear-gradient(170deg, #FFFCF6 0%, #FAF1E2 100%);
+      box-shadow: 0 1px 2px rgba(48, 40, 32, .06), 0 3px 8px rgba(48, 40, 32, .04);
+    }
+    .page .qcard:hover::before { border-color: #D2B888; }
+    .page .qcard.overdue::before { border-color: #E2B7A7; background: linear-gradient(170deg, #FFF6F0 0%, #FBEAE0 100%); }
+    .page .qcard { padding: 12px 14px; margin-bottom: 8px; }
+    /* Quest titles in the clean sans: they're the content people came to read. Handwriting stays for the quest box and flavour lines. */
+    .qname { font-family: var(--sans); font-weight: 600; font-size: 17px; line-height: 1.3; letter-spacing: 0; }
+    .featured .qname { font-family: var(--serif); font-size: 21px; }
+    .event .qname { font-size: 16px; }
+    /* Phones: XP sits on the title row (right), the reschedule icon under it, so each card is two lines, not three */
+    @media (max-width: 520px) {
+      .page .qcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
+      .page .qcard .circle { grid-column: 1; grid-row: 1 / span 2; }
+      .page .qcard .qbody { grid-column: 2; grid-row: 1 / span 2; }
+      .page .qcard .reward { grid-column: 3; grid-row: 1; margin: 2px 0 0; font-size: 16px; justify-self: end; white-space: nowrap; }
+      .page .qcard .resched-btn { grid-column: 3; grid-row: 2; justify-self: end; padding: 4px; }
+      .page .qcard .resched-row { grid-column: 1 / -1; grid-row: 3; }
+      .page .tl-row .qcard .qbody { flex-basis: auto; }
+    }
+    /* Shop: the same calm cards for rewards and gear */
+    .shop .item::before { filter: none !important; }
+    /* Headings use lining digits, so "0 done" can't read as "o done" */
+    h1, h2, h3, .board-head, .counters, .xptext { font-variant-numeric: lining-nums; }
+    p, li, .muted { text-wrap: pretty; }
+    h1, h2, h3 { text-wrap: balance; }
+    /* A tighter Today heading */
+    .board-head { margin: 14px 0 6px; }
+    /* The header's coins and streak never jump under the level */
+    .player-top { flex-wrap: nowrap; }
+    .player-top > div:first-child { min-width: 0; }
+    /* Quest box placeholder: 5.5:1 (was 3.5:1) */
+    #captureInput::placeholder { color: #7A6450; }
+    /* "+ Add" matches the quest box's corners */
+    .addbtn { border-radius: 12px; }
+    /* Bottom tabs: a solid backing so the page doesn't peek between the ribbons */
+    .tabs { background: linear-gradient(180deg, rgba(245, 235, 221, 0) 0, rgba(245, 235, 221, .98) 14px); }
+    /* Room for the corner sprig so it never sits on a button */
+    .page { padding-bottom: 54px; }
+    @media (max-width: 480px) { .page { padding-bottom: 54px; } }
+    /* Tavern picture a little smaller on phones so friends' news shows sooner */
+    @media (max-width: 520px) { .tav-art.pixel { max-width: 300px; margin-left: auto; margin-right: auto; } }
+    .tav-hero .tav-cta { display: inline-block; margin-top: 8px; padding: 7px 16px; border-radius: 10px; background: var(--accent); color: #FFF8EC; font-family: var(--sans); font-weight: 700; font-size: 14px; }
+    .auth-msg.notice { color: #6B4A12; }
+    /* Quest preview: what DailyQuest understood, as one line of tappable chips */
+    .pv-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pv-chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--border-strong); border-radius: 99px; padding: 5px 11px; cursor: pointer; }
+    .pv-chip:hover { border-color: var(--accent); }
+    .pv-chip.title { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-chip.soft { color: var(--muted); border-style: dashed; }
+    .pv-xp { font-family: var(--display); font-size: 18px; color: var(--gold-ink); margin-left: 2px; }
+    /* A compact header slides in on phones once the big one scrolls away */
+    #miniHud { position: fixed; left: 0; right: 0; top: 0; z-index: 25; display: flex; align-items: center; gap: 10px; padding: 8px 14px calc(8px) 12px;
+      background: linear-gradient(var(--leather), var(--leather-dark)); color: #F4E7CC; border-bottom: 1px solid rgba(226, 193, 127, .55);
+      box-shadow: 0 4px 14px rgba(27, 56, 48, .25); transform: translateY(-110%); transition: transform .28s cubic-bezier(.2, .9, .3, 1); }
+    #miniHud.show { transform: none; }
+    #miniHud .mh-face { width: 30px; height: 30px; border-radius: 50%; background: #FFF8EC; box-shadow: 0 0 0 2px var(--gold); display: grid; place-items: center; flex: none; }
+    #miniHud .mh-face svg { width: 22px; height: 22px; }
+    #miniHud .mh-lv { font-family: var(--display); font-size: 19px; color: #F1DCA8; white-space: nowrap; }
+    #miniHud .mh-bar { flex: 1; min-width: 40px; height: 7px; border-radius: 1px; background: rgba(0, 0, 0, .35); border: 1px solid #C69A50; overflow: hidden; }
+    #miniHud .mh-bar div { height: 100%; background: linear-gradient(180deg, #E2C17F, var(--gold) 55%, #A9802F); }
+    #miniHud .mh-n { display: inline-flex; align-items: center; gap: 4px; font-family: var(--display); font-size: 18px; white-space: nowrap; }
+    @media (min-width: 1024px) { #miniHud { display: none; } }
+    @media (prefers-reduced-motion: reduce) { #miniHud { transition: none; } }
+    /* Finishing a quest: a coin flies into the counter */
+    .fly-coin { position: fixed; z-index: 60; pointer-events: none; }
+    .onboard.slim .ob-next { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+    .onboard.slim .ob-next span { flex: 1; font-size: 15px; }
+    .ob-all { font-size: 13px; }
   </style>
 </head>
 <body>
@@ -1153,6 +1226,7 @@
       <div id="getApp"></div>
     </div>
   </header>
+  <div id="miniHud" aria-hidden="true"></div>
 
   <main class="wrap">
     <section class="quick" id="quickAdd">
@@ -2375,7 +2449,8 @@
       const weekly = state.goals.filter((g) => !g.days);
       const cardFor = (e) => e.kind === "quest" ? questCard(e.item, today) : goalCard(e.item, today);
       const list = entries.map(cardFor).join("");
-      const empty = entries.length ? "" : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
+      const fresh = !state.sample && state.quests.length + state.goals.length === 0;
+      const empty = entries.length || fresh ? "" : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
       const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
@@ -2404,9 +2479,11 @@
         { id: "install", label: "Add DailyQuest to your home screen", done: !!ob.installed || !!installed, action: "get-app", button: "Add" },
       ];
     }
+    let obExpanded = false;
     function checklistCard() {
       const ob = state.onboard || {};
       if (state.sample || ob.hidden || ob.paid) return "";
+      if (state.quests.length + state.goals.length === 0 && !(ob.added > 0)) return "";   // an empty journal starts with the example quests instead
       const friends = (social.friends || []).filter((x) => x.status === "accepted" || (x.status === "pending" && !x.incoming)).length;
       const steps = onboardSteps(state, friends, isInstalled()), n = steps.filter((s) => s.done).length;
       if (n === steps.length) {
@@ -2417,10 +2494,14 @@
         setTimeout(() => { buzz([30, 40, 60]); chime("level"); toast(`Getting started complete! +${ONBOARD_COINS} coins`, "chest"); renderPlayer(); }, 300);
         return "";
       }
-      return `<section class="onboard" aria-label="Getting started">
+      const next = steps.find((s) => !s.done);
+      return `<section class="onboard ${obExpanded ? "" : "slim"}" aria-label="Getting started">
         <div class="ob-head"><b>Getting started</b><span class="muted">${n} of ${steps.length} · finish for +${ONBOARD_COINS} coins</span><button class="linkbtn" data-action="onboard-hide">Hide</button></div>
         <div class="ob-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${n}" aria-label="Getting started progress"><div style="width:${(n / steps.length) * 100}%"></div></div>
-        <ul class="ob-list">${steps.map((s) => `<li class="${s.done ? "done" : ""}"><span class="ob-check" aria-hidden="true">${s.done ? px("check", 14) : ""}</span><span class="ob-label">${s.label}${s.done ? '<span class="sr-only"> (done)</span>' : ""}</span>${s.done ? "" : `<button class="btn sm soft" data-action="${s.action}">${s.button}</button>`}</li>`).join("")}</ul>
+        ${obExpanded
+          ? `<ul class="ob-list">${steps.map((s) => `<li class="${s.done ? "done" : ""}"><span class="ob-check" aria-hidden="true">${s.done ? px("check", 14) : ""}</span><span class="ob-label">${s.label}${s.done ? '<span class="sr-only"> (done)</span>' : ""}</span>${s.done ? "" : `<button class="btn sm soft" data-action="${s.action}">${s.button}</button>`}</li>`).join("")}</ul>
+            <button class="linkbtn ob-all" data-action="ob-toggle">Show less</button>`
+          : `<div class="ob-next"><span>Next: ${next.label}</span><button class="btn sm soft" data-action="${next.action}">${next.button}</button><button class="linkbtn ob-all" data-action="ob-toggle">All steps</button></div>`}
       </section>`;
     }
 
@@ -2591,7 +2672,7 @@
         const label = g.slot === "title" ? "Title" : g.slot === "frame" ? g.name : g.name;
         if (g.exclusive && !owned) return `<div class="item locked"><div class="gear-art"><span class="title-demo">${esc(g.name)}</span></div><div class="title">Journey reward</div><div class="muted item-note">${esc(g.exclusive)}</div><button class="btn" disabled>${px("lock", 14)} Not for sale</button></div>`;
         const button = owned ? `<button class="btn ${on ? "soft" : ""}" data-action="equip-gear" data-gear="${g.id}">${on ? "Take off" : "Equip"}</button>`
-          : `<button class="btn" data-action="buy-gear" data-gear="${g.id}" ${short2 > 0 ? "disabled" : ""}>${short2 > 0 ? px("lock", 14) + short2 + " more" : "Buy"}</button>`;
+          : `<button class="btn soft" data-action="buy-gear" data-gear="${g.id}" ${short2 > 0 ? "disabled" : ""}>${short2 > 0 ? px("lock", 14) + short2 + " more" : "Buy"}</button>`;
         return `<div class="item ${!owned && short2 > 0 ? "locked" : ""} ${on ? "equipped" : ""}">
           <div class="gear-art">${art}</div>
           <div class="title">${esc(label)}</div>
@@ -2618,7 +2699,7 @@
           <div class="title">Streak shield</div>
           <div class="muted item-note">Saves your streak if you miss one day. You have ${state.shields} of ${SHIELD_MAX}.</div>
           <div class="price">${px("coin", 18)}${SHIELD_PRICE}</div>
-          <button class="btn" data-action="buy-shield" ${shieldShort > 0 || shieldFull ? "disabled" : ""}>${shieldFull ? "Fully stocked" : shieldShort > 0 ? px("lock", 14) + shieldShort + " more" : "Buy"}</button>
+          <button class="btn soft" data-action="buy-shield" ${shieldShort > 0 || shieldFull ? "disabled" : ""}>${shieldFull ? "Fully stocked" : shieldShort > 0 ? px("lock", 14) + shieldShort + " more" : "Buy"}</button>
         </div>`;
       return `<div class="board-head"><h2>Reward Shop</h2><div class="counters">${px("coin", 18)}${state.spendableXp} coins</div></div>
         <h3>Your rewards</h3>
@@ -2670,30 +2751,31 @@
         ${acct || ""}
         ${installPanel()}
         <div class="panel" ${acct ? "" : 'style="margin-top:0"'}><label class="field" style="margin-top:0">Theme<select id="themeSelect">${themes}</select></label></div>
-        <div class="panel"><h3>Your data</h3>
-          <p class="muted" style="margin:-4px 0 10px">Clear the sample quests and start with your own. This deletes everything saved in this browser${account.user ? " and in your account" : ""}.</p>
-          <button class="btn danger" data-action="reset-empty">Start fresh</button>
-        </div>
         <div class="panel"><h3>Sound</h3>
           <label class="feed-toggle" style="white-space:normal"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Play a short chime when you finish a quest or level up</label>
           <p class="muted" style="margin:8px 0 0">Phones that support it also give a light buzz.</p>
         </div>
-        <div class="panel"><h3>Feedback &amp; privacy</h3>
-          <p class="muted" style="margin:-4px 0 10px">Tell the builder what's working, what's confusing, or what you'd add.</p>
-          <div class="toolbar" style="margin:0"><button class="btn soft" data-action="feedback-open">Send feedback</button><a class="btn soft" href="../privacy.html" target="_blank" rel="noopener">Privacy notice</a></div>
+        <div class="panel"><h3>Help, feedback &amp; privacy</h3>
+          <p class="muted" style="margin:-4px 0 10px">Take the tour again, or tell the builder what's working, what's confusing, or what you'd add.</p>
+          <div class="toolbar" style="margin:0"><button class="btn soft" data-action="tour-start">Show me around again</button><button class="btn soft" data-action="feedback-open">Send feedback</button><a class="btn soft" href="../privacy.html" target="_blank" rel="noopener">Privacy notice</a></div>
         </div>
-        <div class="panel"><h3>Demo tools</h3>
+        ${demoMode() ? `<div class="panel"><h3>Demo tools</h3>
           <div class="toolbar" style="margin:0">
-            <button class="btn soft" data-action="tour-start">Show me around again</button>
             <button class="btn soft" data-action="next-day">Simulate next day</button>
             <button class="btn soft" data-action="reset-sample">Reload sample data</button>
           </div>
+        </div>` : ""}
+        <div class="panel danger-zone"><h3>Start over</h3>
+          <p class="muted" style="margin:-4px 0 10px">Delete every quest, reward and setting saved in this browser${account.user ? " and in your account" : ""}, and start an empty journal.</p>
+          <button class="btn danger" data-action="reset-empty">Start fresh</button>
         </div></div>`;
       return head + `
         ${featureOpen(state, "map") ? adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">') : lockedFeature("map", adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">'))}
         <div class="panel"><h3>Badges</h3><p class="muted" style="margin:-4px 0 10px">Tap a badge to see what it means.</p><div class="badges">${badges}</div></div>
         <div class="panel"><h3>Achievements · ${earnedCount} of ${ACHIEVEMENTS.length}</h3><p class="muted" style="margin:-4px 0 10px">Each one pays ${ACHIEVEMENT_COINS} coins. Tap to see how to earn it.</p><div class="badges">${achievements}</div></div></div>`;
     }
+    // Demo tools show for the sample journal, on the builder's computer, or with ?demo in the address.
+    function demoMode() { return state.sample || /^(localhost|127.0.0.1)$/.test(location.hostname) || /[?&]demo/.test(location.search); }
     function allTemplates() { return BUILT_IN_TEMPLATES.concat(state.templates); }
     function renderChips() {
       $("chips").innerHTML = allTemplates().map((t, i) =>
@@ -2702,7 +2784,25 @@
         '<button class="chip new" data-action="manage-templates">+ My template</button>';
     }
     // The preview shows how DailyQuest read the typed text, as fields the user can correct before saving.
+    // Closed: one line of chips for what DailyQuest understood (tap one to change it). Open: the full set of fields.
+    let pvOpen = false;
+    function previewChips(p, today) {
+      const day = p.date ? nice(p.date, { weekday: "short", month: "short", day: "numeric" }) : "";
+      const when = p.kind === "goal" ? repeatLabel(p) : p.dateType === "none" ? "No date" : p.dateType === "due" ? "Due " + day : (p.date === today ? "Today" : day);
+      const chip = (field, html, cls) => `<button type="button" class="pv-chip ${cls || ""}" data-action="pv-open" data-field="${field}">${html}</button>`;
+      return `<div class="pv-chips" role="group" aria-label="What DailyQuest understood (tap to change)">
+          ${chip("name", esc(p.name || "New quest"), "title")}
+          ${chip(p.kind === "goal" ? "repeat" : "dateType", px("calendar", 13) + esc(when))}
+          ${p.time ? chip("time", px("clock", 13) + esc(fmtTime(p.time))) : chip("time", "+ time", "soft")}
+          ${chip("category", px(CATEGORY[p.category].icon, 13) + esc(p.category))}
+          ${chip("difficulty", "★".repeat(STARS[p.difficulty]) + " " + esc(p.difficulty))}
+          ${p.kind === "quest" && repeatValue(p) !== "none" ? chip("repeat", px("repeat", 13) + esc(repeatLabel(p))) : ""}
+          <span class="pv-xp">+${questXp(p)} XP</span>
+        </div>
+        <div class="pv-foot muted">Tap a part to change it · <b>+ Add</b> or Enter saves</div>`;
+    }
     function previewHtml(p, today) {
+      if (!pvOpen) return previewChips(p, today);
       const opt = (list, cur) => list.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
       const rv = repeatValue(p);
       const repeatOpts = [["none", "Does not repeat"], ["daily", "Every day"], ["weekdays", "Every weekday"]]
@@ -2710,7 +2810,7 @@
       if (rv === "custom") repeatOpts.push(["custom", repeatLabel(p)]);
       return `<div class="pv-grid">
           <label class="pv pv-name"><span>Title</span><input data-pv="name" value="${esc(p.name)}" maxlength="160" /></label>
-          ${p.kind === "quest" ? `<label class="pv"><span>When</span><select data-pv="dateType">${opt([["none", "No date"], ["day", "Do on"], ["due", "Due by"]], p.dateType)}</select></label>
+          ${p.kind === "quest" ? `<label class="pv"><span>When</span><select data-pv="dateType">${opt([["none", "No date"], ["day", "On a day"], ["due", "Due by"]], p.dateType)}</select></label>
           ${p.dateType === "none" ? '<div class="pv"><span>&nbsp;</span><span class="pv-note">Stays on Today until it\'s done</span></div>' : `<label class="pv"><span>Date</span><input type="date" data-pv="date" value="${esc(p.date || "")}" min="${today}" /></label>`}` : ""}
           <label class="pv"><span>Time</span><input type="time" data-pv="time" value="${esc(p.time || "")}" /></label>
           <label class="pv"><span>Type</span><select data-pv="category">${opt(Object.keys(CATEGORY).map((c) => [c, c]), p.category)}</select></label>
@@ -2728,7 +2828,7 @@
     }
     function updatePreview() {
       const value = input().value;
-      if (!value.trim()) pvOverrides = {};
+      if (!value.trim()) { pvOverrides = {}; pvOpen = false; }
       $("preview").hidden = !value.trim();
       $("preview").innerHTML = value.trim() ? previewHtml(currentEntry(), getToday()) : "";
     }
@@ -2810,6 +2910,41 @@
       const el = $("getApp");
       if (el) el.innerHTML = wantsInstall() ? `<button class="get-app" data-action="get-app" data-where="header">${px("star", 14)} Get the app</button>` : "";
     }
+    function renderMiniHud(level, into, span) {
+      const el = $("miniHud");
+      if (!el) return;
+      el.innerHTML = `<span class="mh-face">${mascotSvg(state.avatar)}</span><span class="mh-lv">Lv ${level}</span>
+        <span class="mh-bar"><div style="width:${(into / span) * 100}%"></div></span>
+        <span class="mh-n" id="mhCoins">${px("coin", 16)}${state.spendableXp}</span><span class="mh-n">${px("flame", 16)}${currentStreak(state, getToday())}</span>`;
+    }
+    // Shows the compact header on phones once the big one has scrolled out of view.
+    function watchHud() {
+      if (!("IntersectionObserver" in window) || !$("player") || !$("miniHud")) return;
+      new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top < 0; $("miniHud").classList.toggle("show", show); $("miniHud").setAttribute("aria-hidden", String(!show)); }, { threshold: 0 }).observe($("player"));
+    }
+    // Counts a number up in place (coins after a quest); instant with reduced motion.
+    function countUp(el, from, to, prefix) {
+      if (!el || from === to) return;
+      const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (calm || to < from) { el.innerHTML = prefix + to; return; }
+      const t0 = performance.now(), dur = 700;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); el.innerHTML = prefix + v; if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+    // A pixel coin flies from the finished quest to whichever coin counter is on screen.
+    function flyCoin(fromEl) {
+      const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const target = $("miniHud") && $("miniHud").classList.contains("show") ? $("mhCoins") : $("coinLine");
+      if (calm || !fromEl || !target || !fromEl.getBoundingClientRect || !document.body.animate) return;
+      const a = fromEl.getBoundingClientRect(), b = target.getBoundingClientRect();
+      const c = document.createElement("span");
+      c.className = "fly-coin"; c.innerHTML = px("coin", 22);
+      c.style.left = a.left + a.width / 2 - 11 + "px"; c.style.top = a.top + a.height / 2 - 11 + "px";
+      document.body.appendChild(c);
+      const dx = b.left + 10 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      c.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 40}px) scale(1.2)`, opacity: 1, offset: 0.5 }, { transform: `translate(${dx}px, ${dy}px) scale(.6)`, opacity: .2 }],
+        { duration: 650, easing: "cubic-bezier(.3,.7,.4,1)" }).onfinish = () => c.remove();
+    }
     function renderPlayer(forceWidth) {
       renderGetApp();
       const today = getToday();
@@ -2825,6 +2960,7 @@
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
       $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
       $("barLine").textContent = into + " / " + span + " XP to level " + (level + 1);
+      renderMiniHud(level, into, span);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
     function focusCapture() {
@@ -3005,7 +3141,9 @@
       }
       if (checkDayCleared(state, today)) {
         track("day_cleared");
-        moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
+        // The full celebration is for a real day's work (3+ finished today); a single small quest doesn't need a pop-up.
+        const doneToday = state.quests.filter((q) => q.done && q.completedOn === today).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === today).length, 0);
+        if (doneToday >= 3) moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
         for (const l of featureOpen(state, "map") ? claimLandmarks(state) : []) {
           track("landmark_reached", { landmark: l.name });
           moments.push({ art: px(l.icon, 96), title: "You reached " + l.name + "!", body: "Journey reward: <b>" + esc(l.label) + "</b>." + (/coins/.test(l.label) ? "" : " Equip it in the Shop."), button: "Onward" });
@@ -3440,6 +3578,7 @@
       if (!el) return;
       el.textContent = text;
       el.classList.toggle("ok", Boolean(ok));
+      el.classList.toggle("notice", /^Lots of people/.test(text || ""));   // not the user's fault: not alarm red
     }
     async function submitAuth() {
       const email = $("authEmail") ? $("authEmail").value.trim() : "";
@@ -3867,7 +4006,7 @@
       const older = Object.keys(all).filter((k) => k < monday).sort().reverse().slice(0, 6);
       const seal = (k) => `<span class="chron-seal" aria-hidden="true">${new Date(k + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>`;
       const page = (k, c) => `<div class="chron-page">${seal(k)}<p class="chron-entry">${esc(c.entry)}</p>${c.focus ? `<p class="chron-focus">${px("compass", 14)}<b>Next week:</b> ${esc(c.focus)}</p>` : ""}</div>`;
-      const action = !account.user ? '<p class="muted" style="margin:0">Log in and your journal will write a short chronicle of your week.</p>'
+      const action = !account.user ? '<p class="muted" style="margin:0 0 10px">Log in and your journal will write a short chronicle of your week.</p><button class="btn soft sm" data-action="auth-open" data-mode="login">Log in</button>'
         : chronicleBusy ? '<p class="muted" style="margin:0">The quill is writing…</p>'
         : `<button class="${mine ? "linkbtn" : "btn soft"}" data-action="chronicle-write">${mine ? "Rewrite this week's chronicle" : "✦ Write this week's chronicle"}</button>`;
       return `<div class="panel chronicle"><h3>Chronicle of the Week</h3>
@@ -4431,7 +4570,7 @@
       return `<button class="tav-hero" data-action="feast-new" ${friends.length ? "" : "disabled"} aria-label="Gather your friends for a three-day feast">${pixelTavern()}
         <b>Gather your friends</b>
         <span>Feast together until Monday 6:00 AM. Every quest you finish brings food to the table.</span>
-        <span class="hand">${friends.length ? "Tap the tavern to send invitations" : "Add a friend below, then gather here"}</span></button>`;
+        ${friends.length ? '<span class="tav-cta">Start a feast</span>' : '<span class="hand">Add a friend below, then gather here</span>'}</button>`;
     }
     function feastCard(f, phase, today) {
       const players = f.players || [], t = feastTable(players, f);
@@ -4870,7 +5009,12 @@
       if (stampMs) { card.classList.add("stamped"); card.insertAdjacentHTML("beforeend", '<span class="stamp" aria-hidden="true">DONE</span>'); }
       if (leaves && card) setTimeout(() => card.classList.add("leaving"), stampMs);
       const leveled = result.levelAfter > result.levelBefore;
+      const coinsBefore = Number((($("coinLine") || {}).textContent || "0").replace(/\D/g, "")) || 0;
       renderPlayer(leveled ? "100%" : undefined);
+      flyCoin(btn);
+      setTimeout(() => { countUp($("coinLine"), coinsBefore, state.spendableXp, px("coin", 18)); countUp($("mhCoins"), coinsBefore, state.spendableXp, px("coin", 16)); }, 380);
+      if ($("coinLine")) $("coinLine").innerHTML = px("coin", 18) + coinsBefore;
+      if ($("mhCoins")) $("mhCoins").innerHTML = px("coin", 16) + coinsBefore;
       if (leveled) { buzz([30, 40, 60]); chime("level"); } else { buzz(18); chime("done"); }
       const notes = [`+${result.xp} XP and ${result.xp} coins`];   // coins match XP; extras are listed after
       if (result.chest) { notes.push(`Daily chest: +${result.chest} coins`); track("daily_chest", { coins: result.chest }); }
@@ -5151,6 +5295,14 @@
             getApp(btn.dataset.where || (btn.closest(".install-tip") ? "today" : "other"));
             return;
           case "feedback-open": openFeedback(); return;
+          case "pv-open": {
+            pvOpen = true;
+            updatePreview();
+            const field = document.querySelector(`#preview [data-pv="${btn.dataset.field}"]`) || document.querySelector("#preview [data-pv]");
+            if (field) field.focus();
+            return;
+          }
+          case "ob-toggle": obExpanded = !obExpanded; break;
           case "locked-info": {
             const f = btn.dataset.feature, info = FEATURE_INFO[f];
             if (!info) return;
@@ -5434,6 +5586,7 @@
       }, { passive: false });
 
       visitDays = countVisit();
+      watchHud();
       render();
       backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
       if (firstVisit && !backFromLogin) { openWelcome(); try { sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* fine */ } }

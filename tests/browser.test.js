@@ -60,11 +60,13 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     r.heroStatsExplained = /Scholar/.test(q("#sheetOverlay").textContent) && /Networker/.test(q("#sheetOverlay").textContent);
     closeSheet(); tab = "today"; render(); await w(50);
     const box2 = q("#captureInput"); box2.value = "pay rent on dec 3"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
+    r.previewIsChips = !!q("#preview .pv-chips") && q("#preview").textContent.includes("Dec 3") && q("#preview").textContent.includes(" XP") && !q("[data-pv='date']");
+    q('#preview [data-action="pv-open"][data-field="dateType"]').click(); await w(50);   // tapping a chip opens the fields
     const dateField = q("[data-pv='date']"); dateField.value = "2026-12-04"; dateField.dispatchEvent(new Event("change", { bubbles: true })); await w(50);
     r.datePickerNotRedrawn = q("[data-pv='date']") === dateField;
     box2.value = ""; box2.dispatchEvent(new Event("input", { bubbles: true }));   // a new quest: clearing the box resets manual edits
     box2.value = "buy a birthday gift"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
-    r.noDateByDefault = q("[data-pv='dateType']").value === "none" && !q("[data-pv='date']");
+    r.noDateByDefault = /No date/.test(q("#preview .pv-chips").textContent) && !q("[data-pv='date']");
     box2.value = "submit memo next friday"; box2.dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(80);
     r.viewInWeekOffered = !!q("#confirmLine [data-action='goto-week']");
     r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
@@ -414,7 +416,7 @@ test("Getting started: a fresh journal shows example quests and a checklist; fin
     const s = q('[data-action="welcome-fresh"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
     tab = "today"; todayMode = "quests"; render(); await w(30);
     r.examplesShown = document.querySelectorAll("#view .examples .chip.example").length === 3;
-    r.checklistShown = !!q("#view .onboard") && /0 of 5/.test(q("#view .onboard").textContent);
+    r.checklistWaitsForFirstQuest = !q("#view .onboard") && !/All clear/.test(q("#view").textContent);
     q('#view [data-action="try-example"]').click(); await w(80);
     r.exampleFillsBox = q("#captureInput").value === "problem set due friday 5pm" && !!q("#preview:not([hidden]), .preview");
     q("#captureForm").requestSubmit(); await w(60);
