@@ -390,6 +390,12 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    #getApp:empty { display: none; }
+    #getApp { margin-top: 8px; }
+    .get-app { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 700; color: var(--accent-dark); background: #E3B95C; border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+    .get-app:focus-visible { outline: 2px solid #FFF8EC; outline-offset: 2px; }
+    .install-warn { background: #FCEFD2; border: 1px solid #E3B95C; border-radius: 10px; padding: 8px 10px; font-size: 14px; margin: 10px 0 0; }
+    #installAsk .app-icon { width: 72px; height: 72px; border-radius: 16px; display: block; margin: 0 auto 8px; }
     a.btn { text-decoration: none; display: inline-flex; align-items: center; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .examples { text-align: center; margin: 4px 0 14px; }
@@ -1136,6 +1142,7 @@
       <div class="xpbar"><div id="barFill" style="width:0"></div></div>
       <div class="xptext" id="barLine"></div>
       <div class="hud-badges" id="hudBadges"></div>
+      <div id="getApp"></div>
     </div>
   </header>
 
@@ -2359,20 +2366,21 @@
     // ---------- Getting started (Today, for a real journal) ----------
     // Four first steps; each is checked from what the player actually did. Finishing all four pays ONBOARD_COINS once.
     const ONBOARD_COINS = 50;
-    function onboardSteps(s, friendCount) {
+    function onboardSteps(s, friendCount, installed) {
       const ob = s.onboard || {};
       return [
         { id: "quests", label: "Add 3 quests", done: (ob.added || 0) >= 3 || s.quests.length + s.goals.length >= 3, action: "onboard-quests", button: "Add one" },
         { id: "calendar", label: "Connect your calendar", done: (s.feeds || []).length > 0, action: "onboard-calendar", button: "Connect" },
         { id: "reward", label: "Set a reward for yourself", done: !!ob.reward, action: "onboard-reward", button: "Set one" },
         { id: "friend", label: "Invite a friend", done: !!ob.friend || friendCount > 0, action: "onboard-friend", button: "Invite" },
+        { id: "install", label: "Add DailyQuest to your home screen", done: !!ob.installed || !!installed, action: "get-app", button: "Add" },
       ];
     }
     function checklistCard() {
       const ob = state.onboard || {};
       if (state.sample || ob.hidden || ob.paid) return "";
       const friends = (social.friends || []).filter((x) => x.status === "accepted" || (x.status === "pending" && !x.incoming)).length;
-      const steps = onboardSteps(state, friends), n = steps.filter((s) => s.done).length;
+      const steps = onboardSteps(state, friends, isInstalled()), n = steps.filter((s) => s.done).length;
       if (n === steps.length) {
         state.onboard = Object.assign({}, ob, { paid: true });
         state.spendableXp += ONBOARD_COINS;
@@ -2763,7 +2771,12 @@
       if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
       fetch("/api/health").then((r) => r.json()).then((d) => { aiReady = Boolean(d.ai); }).catch(() => {});
     }
+    function renderGetApp() {
+      const el = $("getApp");
+      if (el) el.innerHTML = wantsInstall() ? `<button class="get-app" data-action="get-app" data-where="header">${px("star", 14)} Get the app</button>` : "";
+    }
     function renderPlayer(forceWidth) {
+      renderGetApp();
       const today = getToday();
       const level = levelOf(state.lifetimeXp);
       const into = state.lifetimeXp - levelStart(level), span = levelStart(level + 1) - levelStart(level);
@@ -2947,6 +2960,13 @@
         moments.push({ art: `<div class="boss-art" style="margin:0 auto">${spriteSvg(bossInfo(state.boss.id).sprite)}</div>`, title: "Boss defeated!",
           body: `<b>${esc(result.boss.name)}</b> is vanquished. Loot chest: ${px("coin", 18)}<b>+${result.boss.loot} coins</b>. A new boss appears Monday.`, button: "Claim loot" });
       }
+      // The first finished quest is a good moment to suggest the home screen (once, phones only).
+      if (wantsInstall() && !state.installAsked && state.quests.filter((q) => q.done).length + state.goals.reduce((n, g) => n + g.log.length, 0) === 1) {
+        state.installAsked = true;
+        track("install_asked", { source: "first-quest" });
+        moments.push({ art: `<img class="app-icon" src="icons/apple-touch-icon.png" alt="" style="width:72px;height:72px;margin:0 auto 6px;display:block;border-radius:16px" />`, title: "Nice, your first quest!",
+          body: `Keep DailyQuest one tap away. ${INSTALL_WHY}<br><button class="btn" style="margin-top:12px" data-action="get-app" data-where="first-quest">${installPrompt ? "Install DailyQuest" : "Add to home screen"}</button>`, button: "Later" });
+      }
       if (checkDayCleared(state, today)) {
         track("day_cleared");
         moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. Go enjoy your evening.", button: "Victory" });
@@ -3022,6 +3042,7 @@
       try { localStorage.setItem(TOUR_KEY, "seen:" + Date.now()); } catch (e) { /* will show again next time; harmless */ }
       const el = $("tour"); if (el) el.remove();
       focusCapture();
+      if (installAfterTour) { installAfterTour = false; setTimeout(() => askInstall("signup"), 400); }
     }
     function showTourStep() {
       const steps = tourSteps(), step = steps[tourAt];
@@ -3086,7 +3107,10 @@
       let stored = "";
       try { stored = localStorage.getItem(TOUR_KEY) || ""; } catch (e) { /* show it */ }
       if (tourDueForNewAccount(stored, Date.now())) setTimeout(() => { if (tourAt < 0) startTour(); }, 900);
+      else setTimeout(() => { if (installAfterTour && tourAt < 0) { installAfterTour = false; askInstall("signup"); } }, 1200);   // no tour: ask straight away
     }
+    // After the first sign-up, the home-screen pop-up follows the tour (or comes straight away when there's no tour).
+    let installAfterTour = false;
     // A gentle home-screen nudge on Today from the third day someone opens the app (user testing: hard to find).
     let visitDays = 0;
     function countVisit() {
@@ -3096,12 +3120,42 @@
         return v.days;
       } catch (e) { return 0; }
     }
+    // Home-screen nudges (phones only, never once installed): a card on Today from the 2nd visit ("Not now" snoozes
+    // it 3 days), a "Get the app" button in the header, a moment after the first finished quest, a pop-up after the
+    // first sign-up, and a Getting-started step. All of them go through getApp().
+    const INSTALL_SNOOZE_KEY = "dailyquest.installTip", INSTALL_SNOOZE_MS = 3 * 86400000;
+    const INSTALL_WHY = "Opens full-screen like an app, works offline, and sends your 8 AM quest reminders.";
+    function isPhone() { return isIphone() || isAndroid(); }
+    function wantsInstall() { return isPhone() && !isInstalled(); }
     function installTip() {
-      let dismissed = false;
-      try { dismissed = localStorage.getItem("dailyquest.installTip") === "dismissed"; } catch (e) { dismissed = true; }
-      if (visitDays < 3 || dismissed || isInstalled()) return "";
-      return `<div class="sample-banner">${px("star", 18)}<span><b>Make it an app.</b> Add DailyQuest to your home screen: it opens full-screen and can remind you about quests.</span>
-        <button class="btn sm" data-action="install-help">Show me how</button><button class="linkbtn" data-action="install-tip-dismiss">Not now</button></div>`;
+      let snoozed = 0;
+      try { const v = localStorage.getItem(INSTALL_SNOOZE_KEY); snoozed = v === "dismissed" ? 0 : Number(v) || 0; } catch (e) { snoozed = Date.now(); }
+      if (!wantsInstall() || visitDays < 2 || Date.now() - snoozed < INSTALL_SNOOZE_MS) return "";
+      return `<div class="sample-banner install-tip">${px("star", 18)}<span><b>Make it an app.</b> ${INSTALL_WHY}</span>
+        <button class="btn sm" data-action="get-app">${installPrompt ? "Install" : "Show me how"}</button><button class="linkbtn" data-action="install-tip-dismiss">Not now</button></div>`;
+    }
+    function getApp(where) {
+      track("get_app", { where: where || "unknown", native: !!installPrompt });
+      if (installPrompt) {
+        installPrompt.prompt();
+        installPrompt.userChoice.then((c) => { track("app_install_prompt", { outcome: c.outcome }); installPrompt = null; render(); });
+        return;
+      }
+      openInstallHelp();
+    }
+    // A brand-new account, or the first finished quest: ask once, with the reason.
+    function askInstall(source) {
+      if (!wantsInstall() || state.installAsked || modalOpen()) return;
+      state.installAsked = true;
+      save();
+      track("install_asked", { source });
+      openSheet(`<div class="info" id="installAsk"><img class="app-icon" src="icons/apple-touch-icon.png" alt="" />
+        <h2>Put DailyQuest on your home screen</h2>
+        <p>${INSTALL_WHY}</p>
+        <div class="sheet-actions" style="flex-direction:column">
+          <button class="btn" data-action="get-app" data-where="ask-${esc(source)}">${installPrompt ? "Install DailyQuest" : "Show me how (10 seconds)"}</button>
+          <button class="textlink" data-action="close-sheet">Maybe later</button>
+        </div></div>`);
     }
     // Sample journal: a clear way out, right on Today.
     function sampleBanner() {
@@ -3227,7 +3281,7 @@
         if (own) writeMeta(Object.assign(readMeta(), { pending: true }));
       }
       const plan = syncPlan(cloud, readMeta(), account.user.id);
-      if (!cloud) newAccountTour();   // no saved journal yet: a brand-new account
+      if (!cloud) { newAccountTour(); installAfterTour = true; }   // no saved journal yet: a brand-new account
       if (plan === "upload") await pushNow();
       else if (plan === "download") applyCloud(cloud, "Loaded your quests from your account");
       else if (plan === "ask") openSyncChoice(cloud);
@@ -4574,6 +4628,11 @@
     }
     // The pop-up: steps for the device in hand first, the other phones folded underneath.
     function openInstallHelp() {
+      // Apps like Instagram or LinkedIn open links in their own browser, which can't add to the home screen.
+      const inApp = /Instagram|FBAN|FBAV|LinkedInApp|Snapchat|TikTok|Twitter|Line\//i.test(navigator.userAgent);
+      const iosOther = isIphone() && /CriOS|FxiOS|EdgiOS/i.test(navigator.userAgent);
+      const warning = inApp ? `<p class="install-warn">${px("scroll", 14)} You're in another app's browser, which can't install. Tap the <b>⋯</b> or <b>Share</b> menu and choose <b>Open in ${isIphone() ? "Safari" : "Chrome"}</b>, then follow the steps.</p>`
+        : iosOther ? `<p class="install-warn">${px("scroll", 14)} For the smoothest install on iPhone, open this page in <b>Safari</b>.</p>` : "";
       const iphone = `<ol class="install-steps"><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button ${SHARE_ICON} (at the bottom, or next to the address)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>. DailyQuest appears on your home screen</li></ol>`;
       const android = `<ol class="install-steps"><li>Open this page in <b>Chrome</b></li><li>Tap the <b>⋮</b> menu (top right)</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b></li><li>Tap <b>Install</b> or <b>Add</b></li></ol>`;
       const link = `<div class="install-link"><input id="installUrl" readonly value="${esc(LIVE_APP_URL)}" aria-label="DailyQuest link" /><button type="button" class="btn soft" data-action="copy-app-link">Copy</button></div>`;
@@ -4587,7 +4646,8 @@
       openSheet(`<div class="install-sheet">
         <img class="app-icon" src="icons/apple-touch-icon.png" alt="" />
         <h2>Add DailyQuest to your home screen</h2>
-        <p class="muted" style="margin:0;text-align:center">Takes 10 seconds. It opens full-screen like an app and works offline.</p>
+        <p class="muted" style="margin:0;text-align:center">Takes 10 seconds. ${INSTALL_WHY}</p>
+        ${warning}
         ${main}
         ${others ? "<details>" + others + "</details>" : ""}
         <h3>Then turn on reminders</h3>
@@ -5043,6 +5103,11 @@
               .then(({ error }) => authMessage(error ? friendlyAuthError(error) : "We emailed you a link to set a new password.", !error));
             return;
           case "install-help": openInstallHelp(); track("install_tip", { action: "open" }); return;
+          case "get-app":
+            if (!$("momentOverlay").hidden) { moments.length = 0; $("momentOverlay").hidden = true; }
+            if (!$("sheetOverlay").hidden && !btn.closest(".install-sheet")) closeSheet();
+            getApp(btn.dataset.where || (btn.closest(".install-tip") ? "today" : "other"));
+            return;
           case "feedback-open": openFeedback(); return;
           case "try-example": {
             const box = input();
@@ -5070,7 +5135,7 @@
             return;
           case "welcome-continue": track("welcome_back", { action: "continue" }); closeSheet(); return;
           case "install-tip-dismiss":
-            try { localStorage.setItem("dailyquest.installTip", "dismissed"); } catch (e) { /* shows again next visit */ }
+            try { localStorage.setItem(INSTALL_SNOOZE_KEY, String(Date.now())); } catch (e) { /* shows again next visit */ }
             track("install_tip", { action: "dismiss" });
             break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
@@ -5324,9 +5389,12 @@
       if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
         navigator.serviceWorker.register("sw.js").catch(() => { /* the app still works online */ });
       }
-      window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; if (tab === "profile") render(); });
-      window.addEventListener("appinstalled", () => { installPrompt = null; track("app_installed"); });
-      if (isInstalled()) track("opened_as_app");
+      window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; render(); });   // buttons now say "Install"
+      window.addEventListener("appinstalled", () => { installPrompt = null; state.onboard = Object.assign({}, state.onboard, { installed: true }); save(); track("app_installed"); render(); });
+      if (isInstalled()) {
+        track("opened_as_app");
+        if (!(state.onboard || {}).installed) { state.onboard = Object.assign({}, state.onboard, { installed: true }); save(); render(); }
+      }
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud(); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
       setInterval(() => refreshDueFeeds(FEED_BACKGROUND_AGE), 15 * 60 * 1000);
       window.addEventListener("online", () => { if (account.user && readMeta().pending) pushNow(); });

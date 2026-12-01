@@ -239,12 +239,12 @@ test("sample quests never go into an account: examples removed, the player's own
 test("getting started: steps check off from what the player did", () => {
   const s = app.newState();
   let steps = plain(app.onboardSteps(s, 0));
-  assert.deepEqual(steps.map((x) => x.done), [false, false, false, false]);
+  assert.deepEqual(steps.map((x) => x.done), [false, false, false, false, false]);
   ["a", "b", "c"].forEach((n) => app.addQuest(s, { name: n, category: "Personal", difficulty: "Easy", date: TODAY, dateType: "day" }, TODAY));
   s.feeds = [{ id: "g1", name: "Google Calendar" }];
   s.onboard = { reward: true };
-  steps = plain(app.onboardSteps(s, 1));
-  assert.deepEqual(steps.map((x) => x.done), [true, true, true, true], "3 quests, a calendar, a reward, a friend");
+  steps = plain(app.onboardSteps(s, 1, true));
+  assert.deepEqual(steps.map((x) => x.done), [true, true, true, true, true], "3 quests, a calendar, a reward, a friend, on the home screen");
 });
 
 test("tavern news: only real changes since last time become news, and the first look is just a baseline", () => {

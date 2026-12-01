@@ -414,14 +414,14 @@ test("Getting started: a fresh journal shows example quests and a checklist; fin
     const s = q('[data-action="welcome-fresh"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
     tab = "today"; todayMode = "quests"; render(); await w(30);
     r.examplesShown = document.querySelectorAll("#view .examples .chip.example").length === 3;
-    r.checklistShown = !!q("#view .onboard") && /0 of 4/.test(q("#view .onboard").textContent);
+    r.checklistShown = !!q("#view .onboard") && /0 of 5/.test(q("#view .onboard").textContent);
     q('#view [data-action="try-example"]').click(); await w(80);
     r.exampleFillsBox = q("#captureInput").value === "problem set due friday 5pm" && !!q("#preview:not([hidden]), .preview");
     q("#captureForm").requestSubmit(); await w(60);
     for (const t of ["pay rent", "call mom"]) { q("#captureInput").value = t; q("#captureInput").dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(60); }
     render(); await w(30);
-    r.questsStepDone = /1 of 4/.test(q("#view .onboard").textContent) && !q("#view .examples");
-    state.feeds = [{ id: "g1", name: "Google Calendar", url: "x" }]; state.onboard.reward = true; state.onboard.friend = true;
+    r.questsStepDone = /1 of 5/.test(q("#view .onboard").textContent) && !q("#view .examples");
+    state.feeds = [{ id: "g1", name: "Google Calendar", url: "x" }]; state.onboard.reward = true; state.onboard.friend = true; state.onboard.installed = true;
     const coins = state.spendableXp; render(); await w(400);
     r.paysOnce = state.spendableXp === coins + 50 && state.onboard.paid === true && !q("#view .onboard");
     render(); await w(30);
@@ -454,6 +454,42 @@ test("Security: hidden code in friends' names, quest titles and Tavern news is s
     r.noCodeRan = window.__xss === 0;
     r.noInjectedElements = !document.querySelector('#view img[src="x"], #view svg[onload], #toast img[src="x"]');
     r.namesShownAsText = document.getElementById("view").textContent.includes('<img src=x onerror=');
+    return r;` });
+  allTrue(out);
+});
+
+test("Home screen: on a phone, the app offers Get the app in the header, a Today card from the 2nd visit, a moment after the first quest, and a pop-up after sign-up", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    r.nothingOnDesktop = !q("#getApp .get-app");
+    isIphone = () => true;   // pretend to be an iPhone (no native install prompt there)
+    installPrompt = null; window.addEventListener("beforeinstallprompt", () => setTimeout(() => { installPrompt = null; }, 0));
+    visitDays = 1; state.onboard = { hidden: true }; tab = "today"; todayMode = "quests"; render(); await w(30);
+    r.headerButton = !!q("#getApp .get-app") && /Get the app/.test(q("#getApp").textContent);
+    r.noCardOnFirstVisit = !q(".install-tip");
+    visitDays = 2; render(); await w(30);
+    r.cardOnSecondVisit = !!q(".install-tip") && /8 AM quest reminders/.test(q(".install-tip").textContent);
+    q('.install-tip [data-action="install-tip-dismiss"]').click(); await w(30);
+    r.notNowSnoozes = !q(".install-tip");
+    q("#getApp .get-app").click(); await w(60);
+    r.headerOpensGuide = !sheet().hidden && /Add DailyQuest to your home screen/.test(sheet().textContent) && /On your iPhone/.test(sheet().textContent);
+    closeSheet();
+    // the first finished quest brings a celebration with the offer, once
+    const t = getToday(); const fq = addQuest(state, { name: "First one", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t); render(); await w(30);
+    q('.circle[data-id="' + fq.id + '"]').click();
+    r.firstQuestMoment = await until(() => !document.getElementById("momentOverlay").hidden && /your first quest/.test(document.getElementById("momentOverlay").textContent));
+    q('#momentOverlay [data-action="get-app"]').click(); await w(60);
+    r.momentButtonOpensGuide = document.getElementById("momentOverlay").hidden && /Add DailyQuest to your home screen/.test(sheet().textContent);
+    closeSheet();
+    // after sign-up (asked once)
+    state.installAsked = false; askInstall("signup"); await w(30);
+    r.signupPopup = !sheet().hidden && /Put DailyQuest on your home screen/.test(sheet().textContent);
+    closeSheet(); askInstall("signup"); await w(30);
+    r.askedOnlyOnce = sheet().hidden;
+    // installed: everything disappears
+    isInstalled = () => true; render(); await w(30);
+    r.goneWhenInstalled = !q("#getApp .get-app") && !q(".install-tip");
     return r;` });
   allTrue(out);
 });
