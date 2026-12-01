@@ -332,3 +332,31 @@ test("A brand-new account gets the tour on its first login (e.g. after confirmin
     return r;` });
   allTrue(out);
 });
+
+// A pretend Supabase where nobody is logged in.
+const FAKE_SIGNED_OUT = `
+localStorage.setItem("dailyquest.tour", "seen:" + Date.now());
+window.supabase = { createClient() { let cb = null; setTimeout(() => cb && cb("INITIAL_SESSION", null), 0);
+  const ok = (d) => Promise.resolve(Object.assign({ error: null }, d || {}));
+  return { auth: { onAuthStateChange(f) { cb = f; return { data: { subscription: { unsubscribe() {} } } }; } },
+    from() { return { select() { return { eq() { return { maybeSingle() { return ok({ data: null }); } }; } }; } }; }, rpc() { return ok({ data: [] }); } }; } };`;
+
+test("Signed-out visitors get a pop-up each visit: the full welcome first, then Welcome back with Log in", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    r.signedOut = await until(() => account.status === "out");
+    r.firstVisitWelcome = !sheet().hidden && /Welcome to DailyQuest/.test(sheet().textContent) && !/Welcome back/.test(sheet().textContent);
+    // a later visit (new browser session) from someone who used the app before
+    closeSheet(); firstVisit = false; sessionStorage.removeItem("dailyquest.welcomed");
+    await onAuthChange("INITIAL_SESSION", null); await w(30);
+    r.welcomeBack = !sheet().hidden && /Welcome back/.test(sheet().textContent) && !!q('#welcomeSheet [data-mode="login"]') && !q('[data-action="welcome-fresh"]');
+    q('#welcomeSheet [data-action="welcome-continue"]').click(); await w(30);
+    r.continueCloses = sheet().hidden;
+    await onAuthChange("INITIAL_SESSION", null); await w(30);
+    r.oncePerSession = sheet().hidden;
+    sessionStorage.removeItem("dailyquest.welcomed"); await onAuthChange("INITIAL_SESSION", null); await w(30);
+    q('#welcomeSheet [data-mode="login"]').click(); await w(50);
+    r.logInOpensForm = !!q("#authForm");
+    return r;` });
+  allTrue(out);
+});

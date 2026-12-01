@@ -2981,6 +2981,24 @@
         </div>
         <p class="muted" style="margin-top:10px">A quick tour shows you around after you choose.</p></div>`);
     }
+    // Signed-out visitors get a pop-up on every visit (once per browser session): first visits see the full welcome,
+    // returning ones a "Welcome back" with Log in first. Not after an email link, and not over another pop-up.
+    const WELCOMED_KEY = "dailyquest.welcomed";
+    let backFromLogin = false;
+    function maybeWelcomeBack() {
+      let seen = false;
+      try { seen = sessionStorage.getItem(WELCOMED_KEY) === "1"; sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* show it */ }
+      if (seen || firstVisit || backFromLogin || modalOpen() || tourAt >= 0) return;
+      track("welcome_back", { action: "shown" });
+      openSheet(`<div class="info" id="welcomeSheet">${mascotSvg(state.avatar)}
+        <h2>Welcome back</h2>
+        <p>Log in to pick up your quests on any device, or keep going on this one.</p>
+        <div class="sheet-actions" style="flex-direction:column">
+          <button class="btn" data-action="auth-open" data-mode="login">Log in</button>
+          <button class="btn soft" data-action="auth-open" data-mode="signup">Create free account</button>
+          <button class="textlink" data-action="welcome-continue">Continue without an account</button>
+        </div></div>`);
+    }
     // ---------- Accounts (optional, Supabase: email + password) ----------
     // The project URL and publishable ("anon") key are meant to be public. Row Level Security (supabase/schema.sql)
     // lets each signed-in user read and write only their own save. Never put the secret / service_role key here.
@@ -3037,6 +3055,7 @@
         account.status = "out";
         if (wasIn || event === "SIGNED_OUT") clearAfterLogout();
         refreshAccountUi();
+        if (event === "INITIAL_SESSION") maybeWelcomeBack();   // opened the app signed out
         return;
       }
       if (account.user && account.user.id === user.id) { account.user = user; return; }   // token refresh, same person
@@ -4829,6 +4848,7 @@
               .then(({ error }) => authMessage(error ? friendlyAuthError(error) : "We emailed you a link to set a new password.", !error));
             return;
           case "install-help": openInstallHelp(); track("install_tip", { action: "open" }); return;
+          case "welcome-continue": track("welcome_back", { action: "continue" }); closeSheet(); return;
           case "install-tip-dismiss":
             try { localStorage.setItem("dailyquest.installTip", "dismissed"); } catch (e) { /* shows again next visit */ }
             track("install_tip", { action: "dismiss" });
@@ -5074,8 +5094,8 @@
 
       visitDays = countVisit();
       render();
-      const backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
-      if (firstVisit && !backFromLogin) openWelcome();
+      backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
+      if (firstVisit && !backFromLogin) { openWelcome(); try { sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* fine */ } }
       initAccounts();
       // Home-screen app: keep a copy for offline use (needs https or localhost; skipped when opened as a file).
       if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
