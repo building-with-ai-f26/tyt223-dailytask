@@ -383,3 +383,50 @@ test("Feedback: anyone can send a note from Today; only the mood and source go t
     return r;` });
   allTrue(out);
 });
+
+test("Accessibility basics on every tab: buttons and links have names, images have alt text, fields have labels", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const problems = [];
+    const nameOf = (el) => (el.getAttribute("aria-label") || el.textContent || el.getAttribute("title") || [...el.querySelectorAll("img")].map((i) => i.alt).join("")).trim();
+    const check = (where) => {
+      for (const el of document.querySelectorAll("button, a[href]")) if (el.offsetParent !== null && !nameOf(el)) problems.push(where + ": unnamed " + el.tagName + " " + (el.className || "") + " " + (el.dataset.action || ""));
+      for (const el of document.querySelectorAll("img")) if (!el.hasAttribute("alt")) problems.push(where + ": img without alt " + el.className);
+      for (const el of document.querySelectorAll("input:not([type=hidden]), select, textarea")) {
+        if (el.offsetParent === null) continue;
+        const labelled = el.closest("label") || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || (el.id && document.querySelector('label[for="' + el.id + '"]'));
+        if (!labelled) problems.push(where + ": unlabelled " + el.tagName + " #" + el.id + " " + (el.getAttribute("placeholder") || ""));
+      }
+    };
+    const s = q('[data-action="welcome-sample"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    for (const t of ["today", "week", "tavern", "shop", "profile"]) { tab = t; render(); await w(40); check(t); }
+    todayMode = "schedule"; tab = "today"; render(); await w(40); check("schedule"); todayMode = "quests";
+    for (const m of ["journey", "hero", "settings"]) { tab = "profile"; profileMode = m; render(); await w(40); check("profile/" + m); }
+    openFeedback(); await w(30); check("feedback form"); closeSheet();
+    r.problems = problems.slice(0, 15);
+    r.ok = problems.length === 0;
+    return r;` });
+  assert.deepEqual(out.problems, [], "accessibility problems: " + JSON.stringify(out.problems));
+});
+
+test("Getting started: a fresh journal shows example quests and a checklist; finishing it pays 50 coins once", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const s = q('[data-action="welcome-fresh"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    tab = "today"; todayMode = "quests"; render(); await w(30);
+    r.examplesShown = document.querySelectorAll("#view .examples .chip.example").length === 3;
+    r.checklistShown = !!q("#view .onboard") && /0 of 4/.test(q("#view .onboard").textContent);
+    q('#view [data-action="try-example"]').click(); await w(80);
+    r.exampleFillsBox = q("#captureInput").value === "problem set due friday 5pm" && !!q("#preview:not([hidden]), .preview");
+    q("#captureForm").requestSubmit(); await w(60);
+    for (const t of ["pay rent", "call mom"]) { q("#captureInput").value = t; q("#captureInput").dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(60); }
+    render(); await w(30);
+    r.questsStepDone = /1 of 4/.test(q("#view .onboard").textContent) && !q("#view .examples");
+    state.feeds = [{ id: "g1", name: "Google Calendar", url: "x" }]; state.onboard.reward = true; state.onboard.friend = true;
+    const coins = state.spendableXp; render(); await w(400);
+    r.paysOnce = state.spendableXp === coins + 50 && state.onboard.paid === true && !q("#view .onboard");
+    render(); await w(30);
+    r.notTwice = state.spendableXp === coins + 50;
+    r.hideWorks = (() => { state.onboard = {}; render(); q('#view [data-action="onboard-hide"]').click(); return !q("#view .onboard") && state.onboard.hidden === true; })();
+    return r;` });
+  allTrue(out);
+});

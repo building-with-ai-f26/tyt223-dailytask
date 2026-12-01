@@ -44,7 +44,7 @@
       --accent-2: #839B82;      /* sage */
       --accent-soft: #E4EBE1;
       --gold: #C69A50;          /* antique gold: XP, levels, rewards only */
-      --gold-ink: #8A6424;      /* gold for text, passes contrast */
+      --gold-ink: #805C1F;      /* gold for text: 4.9:1 even on gold-soft (was #8A6424, 4.4:1 there) */
       --gold-soft: #F4E7CC;
       --brown: #805B43;
       --danger: #A8402F;
@@ -92,7 +92,7 @@
     button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
     input, select { background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 11px; min-width: 0; width: 100%; font-size: 15px; caret-color: var(--accent); transition: border-color .15s, box-shadow .15s; }
-    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .counters, .reward, .price, .stat b, td, .pill { font-variant-numeric: tabular-nums; }
 
     /* Pixel icons */
@@ -390,6 +390,29 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .examples { text-align: center; margin: 4px 0 14px; }
+    .examples p { margin: 0 0 8px; }
+    .examples .chip { margin: 4px; }
+    .onboard { border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(#FFF8EC, #F6EBD6); padding: 12px 14px; margin: 0 0 14px; }
+    .ob-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .ob-head b { font-family: var(--serif); font-weight: 600; font-size: 18px; }
+    .ob-head .muted { flex: 1; font-size: 13px; }
+    .ob-bar { height: 8px; border-radius: 8px; background: var(--gold-soft); margin: 8px 0 6px; overflow: hidden; }
+    .ob-bar div { height: 100%; background: var(--gold); border-radius: 8px; transition: width .4s; }
+    .ob-list { list-style: none; margin: 0; padding: 0; }
+    .ob-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--border); }
+    .ob-list li:first-child { border-top: 0; }
+    .ob-check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border-strong); display: grid; place-items: center; flex: none; background: var(--card); }
+    .ob-list li.done .ob-check { border-color: var(--accent); background: var(--accent-soft); }
+    .ob-list li.done .ob-label { color: var(--muted); text-decoration: line-through; }
+    .ob-label { flex: 1; font-size: 15px; }
+    .news { list-style: none; margin: 0; padding: 0; }
+    .news li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px dashed var(--border); font-size: 15px; }
+    .news li:first-child { border-top: 0; }
+    .news .muted { font-size: 13px; white-space: nowrap; }
+    @media (prefers-reduced-motion: reduce) { .ob-bar div { transition: none; } }
     .feedback-link { text-align: center; margin: 14px 0 4px; font-size: 14px; }
     .mood-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
     .mood-row .chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -2310,7 +2333,63 @@
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
       const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
-      return empty + list + completed + weeklyLink + feedbackLink();
+      return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + weeklyLink + feedbackLink();
+    }
+    // A brand-new journal shows three example quests to tap (they fill the quest box, nothing is added yet).
+    const EXAMPLE_QUESTS = ["problem set due friday 5pm", "coffee chat with Sam thursday 3pm", "gym 3 times a week"];
+    function emptyJournal() {
+      if (state.sample || state.quests.length + state.goals.length > 0) return "";
+      return `<div class="examples" aria-label="Example quests"><p class="muted">Not sure what to write? Tap one to try it:</p>
+        ${EXAMPLE_QUESTS.map((t) => `<button class="chip example" data-action="try-example" data-text="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
+    }
+
+    // ---------- Getting started (Today, for a real journal) ----------
+    // Four first steps; each is checked from what the player actually did. Finishing all four pays ONBOARD_COINS once.
+    const ONBOARD_COINS = 50;
+    function onboardSteps(s, friendCount) {
+      const ob = s.onboard || {};
+      return [
+        { id: "quests", label: "Add 3 quests", done: (ob.added || 0) >= 3 || s.quests.length + s.goals.length >= 3, action: "onboard-quests", button: "Add one" },
+        { id: "calendar", label: "Connect your calendar", done: (s.feeds || []).length > 0, action: "onboard-calendar", button: "Connect" },
+        { id: "reward", label: "Set a reward for yourself", done: !!ob.reward, action: "onboard-reward", button: "Set one" },
+        { id: "friend", label: "Invite a friend", done: !!ob.friend || friendCount > 0, action: "onboard-friend", button: "Invite" },
+      ];
+    }
+    function checklistCard() {
+      const ob = state.onboard || {};
+      if (state.sample || ob.hidden || ob.paid) return "";
+      const friends = (social.friends || []).filter((x) => x.status === "accepted" || (x.status === "pending" && !x.incoming)).length;
+      const steps = onboardSteps(state, friends), n = steps.filter((s) => s.done).length;
+      if (n === steps.length) {
+        state.onboard = Object.assign({}, ob, { paid: true });
+        state.spendableXp += ONBOARD_COINS;
+        save();
+        track("onboarding_complete");
+        setTimeout(() => { buzz([30, 40, 60]); chime("level"); toast(`Getting started complete! +${ONBOARD_COINS} coins`, "chest"); renderPlayer(); }, 300);
+        return "";
+      }
+      return `<section class="onboard" aria-label="Getting started">
+        <div class="ob-head"><b>Getting started</b><span class="muted">${n} of ${steps.length} · finish for +${ONBOARD_COINS} coins</span><button class="linkbtn" data-action="onboard-hide">Hide</button></div>
+        <div class="ob-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${n}" aria-label="Getting started progress"><div style="width:${(n / steps.length) * 100}%"></div></div>
+        <ul class="ob-list">${steps.map((s) => `<li class="${s.done ? "done" : ""}"><span class="ob-check" aria-hidden="true">${s.done ? px("check", 14) : ""}</span><span class="ob-label">${s.label}${s.done ? '<span class="sr-only"> (done)</span>' : ""}</span>${s.done ? "" : `<button class="btn sm soft" data-action="${s.action}">${s.button}</button>`}</li>`).join("")}</ul>
+      </section>`;
+    }
+
+    // ---------- Feel: a light buzz on phones, and an optional chime (Settings, off by default) ----------
+    function buzz(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* not supported */ } }
+    let audioCtx = null;
+    function chime(kind) {
+      if (!state.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const notes = kind === "level" ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
+        notes.forEach((f, i) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.09;
+          o.type = "triangle"; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+          o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + 0.4);
+        });
+      } catch (e) { /* no audio */ }
     }
     // ---------- Feedback (supabase/feedback.sql): a short note to the builder, from anyone ----------
     // Only the mood and where they heard about the app go to PostHog; the text goes to the private feedback table.
@@ -2396,7 +2475,7 @@
       return `<div class="board-head">
           <h2>Today's Quests${todayMode === "quests" ? ` (${total})` : ""}</h2>
         </div>
-        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + installTip() + renderTodayList(today) + feastStrip(today) + bossStrip(today) : renderSchedule(today)}</div>
+        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : checklistCard() || installTip()) + renderTodayList(today) + feastStrip(today) + bossStrip(today) : renderSchedule(today)}</div>
         <p class="muted" style="text-align:center;margin-top:18px">This demo records visits, clicks and session replays with PostHog to improve DailyQuest. The text you type is hidden from recordings.</p>`;
     }
     let bossHitAt = 0;
@@ -2539,9 +2618,13 @@
           <p class="muted" style="margin:-4px 0 10px">Clear the sample quests and start with your own. This deletes everything saved in this browser${account.user ? " and in your account" : ""}.</p>
           <button class="btn danger" data-action="reset-empty">Start fresh</button>
         </div>
-        <div class="panel"><h3>Feedback</h3>
+        <div class="panel"><h3>Sound</h3>
+          <label class="feed-toggle" style="white-space:normal"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Play a short chime when you finish a quest or level up</label>
+          <p class="muted" style="margin:8px 0 0">Phones that support it also give a light buzz.</p>
+        </div>
+        <div class="panel"><h3>Feedback &amp; privacy</h3>
           <p class="muted" style="margin:-4px 0 10px">Tell the builder what's working, what's confusing, or what you'd add.</p>
-          <button class="btn soft" data-action="feedback-open">Send feedback</button>
+          <div class="toolbar" style="margin:0"><button class="btn soft" data-action="feedback-open">Send feedback</button><a class="btn soft" href="../privacy.html" target="_blank" rel="noopener">Privacy notice</a></div>
         </div>
         <div class="panel"><h3>Demo tools</h3>
           <div class="toolbar" style="margin:0">
@@ -3229,7 +3312,7 @@
       const link = (m, label) => `<button type="button" class="textlink" data-action="auth-mode" data-mode="${m}">${label}</button>`;
       const links = {
         login: link("reset", "Forgot password?") + link("signup", "New here? Create an account"),
-        signup: link("login", "Already have an account? Log in"),
+        signup: link("login", "Already have an account? Log in") + '<a class="textlink" href="../privacy.html" target="_blank" rel="noopener">How your data is used</a>',
         reset: link("login", "Back to log in"),
         newpass: "",
         change: `<button type="button" class="textlink" data-action="forgot-current">Forgot your current password?</button>`,
@@ -3701,11 +3784,60 @@
     resetSocial();
     function avatarId(a) { return AVATARS.some((x) => x.id === a) ? a : "mint"; }
     function face(avatar, big) { return `<span class="face${big ? " big" : ""}">${mascotSvg(avatarId(avatar))}</span>`; }
-    function rerenderFriends() { updateTavernDot(); if (tab === "tavern" && $("sheetOverlay").hidden) render(); }
+    function rerenderFriends() { updateTavernNews(); updateTavernDot(); if (tab === "tavern" && $("sheetOverlay").hidden) render(); }
+
+    // ---------- Tavern news: what friends did since this device last looked (kept on this device only) ----------
+    const NEWS_KEY = "dailyquest.news";
+    function readNews() { try { return JSON.parse(localStorage.getItem(NEWS_KEY)) || { snap: null, items: [], seen: 0 }; } catch (e) { return { snap: null, items: [], seen: 0 }; } }
+    function writeNews(n) { try { localStorage.setItem(NEWS_KEY, JSON.stringify(n)); } catch (e) { /* this visit only */ } }
+    // What we compare: friends (id -> status/name), feasts I'm in (other players' XP), shared quests I joined (who finished).
+    function socialSnapshot(sc) {
+      const snap = { friends: {}, feasts: {}, shared: {} };
+      for (const f of sc.friends || []) snap.friends[f.id] = { status: f.status, name: f.name };
+      for (const f of sc.feasts || []) if (f.my_status === "accepted") snap.feasts[f.id] = Object.fromEntries((f.players || []).filter((p) => !p.me && p.status === "accepted").map((p) => [p.name, Number(p.xp) || 0]));
+      for (const q of sc.shared || []) if (q.my_status === "accepted") snap.shared[q.id] = { name: q.name, done: Object.fromEntries((q.players || []).filter((p) => !p.me && p.status === "accepted").map((p) => [p.name, !!p.done])) };
+      return snap;
+    }
+    // Pure: the news lines between two snapshots. With no earlier snapshot there's nothing to compare, so no news.
+    function tavernNewsDiff(prev, now) {
+      if (!prev) return [];
+      const out = [];
+      for (const [id, f] of Object.entries(now.friends)) { const was = prev.friends[id]; if (f.status === "accepted" && was && was.status !== "accepted") out.push(f.name + " is now your friend"); }
+      for (const [id, players] of Object.entries(now.feasts)) {
+        const was = prev.feasts[id]; if (!was) continue;
+        for (const [name, xp] of Object.entries(players)) {
+          if (!(name in was)) out.push(name + " joined your feast");
+          else if (xp > was[name]) out.push(name + " added " + (xp - was[name]) + " XP to your feast");
+        }
+      }
+      for (const [id, q] of Object.entries(now.shared)) {
+        const was = prev.shared[id]; if (!was) continue;
+        for (const [name, done] of Object.entries(q.done)) if (done && !(was.done || {})[name]) out.push(name + " finished “" + q.name + "”");
+      }
+      return out;
+    }
+    function updateTavernNews() {
+      if (!account.user || !social.loaded) return;
+      const news = readNews(), now = socialSnapshot(social), fresh = tavernNewsDiff(news.snap, now);
+      news.snap = now;
+      if (fresh.length) {
+        const t = Date.now();
+        news.items = fresh.map((text) => ({ t, text })).concat(news.items || []).slice(0, 12);
+        if (tab !== "tavern") toast("Tavern: " + fresh[0] + (fresh.length > 1 ? " (+" + (fresh.length - 1) + " more)" : ""), "tankard");
+      }
+      writeNews(news);
+    }
+    function unseenNews() { const n = readNews(); return (n.items || []).filter((i) => i.t > (n.seen || 0)).length; }
+    function newsPanel() {
+      const n = readNews(), items = (n.items || []).slice(0, 6);
+      if (!items.length) return "";
+      n.seen = Date.now(); writeNews(n);
+      return `<div class="panel"><h3>Tavern news</h3><ul class="news">${items.map((i) => `<li><span>${esc(i.text)}</span><span class="muted">${esc(ago(i.t))}</span></li>`).join("")}</ul></div>`;
+    }
     // A red dot on the Tavern tab while a friend request or feast invitation waits, or a feast reward is ready.
     function tavernNeedsYou() {
       const today = feastToday();
-      return (social.friends || []).some((x) => x.status === "pending" && x.incoming) || (social.shared || []).some((s) => s.my_status === "invited") ||
+      return (social.friends || []).some((x) => x.status === "pending" && x.incoming) || (social.shared || []).some((s) => s.my_status === "invited") || unseenNews() > 0 ||
         (social.feasts || []).some((f) => { const p = feastPhase(f, today); return (f.my_status === "invited" && feastJoinable(f, today)) || (f.my_status === "accepted" && p === "over" && !f.claimed); });
     }
     function updateTavernDot() { const dot = $("tavernDot"); if (dot) dot.hidden = !tavernNeedsYou(); }
@@ -3795,6 +3927,7 @@
       const res = await account.client.rpc("my_shared_quests");
       if (res.error) return;
       social.shared = res.data || [];
+      updateTavernNews();
       updateTavernDot();
       syncSharedQuests();
     }
@@ -3956,6 +4089,7 @@
           btn.disabled = true;
           const { data, error } = await account.client.rpc("request_friend", { target_code: btn.dataset.code });
           if (error) { btn.disabled = false; socialFail(); return; }
+          if (data === "sent" || data === "accepted") { state.onboard = Object.assign({}, state.onboard, { friend: true }); save(); }
           if (data === "sent") track("friend_request_sent");
           if (data === "accepted") track("friend_added");
           if (!$("sheetOverlay").hidden) closeSheet();
@@ -4365,7 +4499,9 @@
       const add = `<div class="panel"><h3>Add a friend</h3>
         <p class="muted" style="margin:-4px 0 10px">Enter their friend code. They'll get a request and need to accept it.</p>
         <form id="friendSearch" class="friend-search"><input id="friendQuery" maxlength="6" placeholder="e.g. 4VXBLZ" value="${esc(social.query)}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Friend code" /><button class="btn soft" type="submit">Find</button></form>${results}</div>`;
-      return feastTop(today) + requests + card + board_ + add;
+      const page = feastTop(today) + requests + newsPanel() + card + board_ + add;
+      setTimeout(updateTavernDot, 0);   // news just shown counts as seen
+      return page;
     }
 
     function loginActions() {
@@ -4626,6 +4762,7 @@
       if (leaves && card) setTimeout(() => card.classList.add("leaving"), stampMs);
       const leveled = result.levelAfter > result.levelBefore;
       renderPlayer(leveled ? "100%" : undefined);
+      if (leveled) { buzz([30, 40, 60]); chime("level"); } else { buzz(18); chime("done"); }
       const notes = [];
       if (result.chest) { notes.push(`Daily chest: +${result.chest} coins`); track("daily_chest", { coins: result.chest }); }
       if (result.shieldUsed) { notes.push("Your streak shield saved your streak"); track("shield_used"); }
@@ -4650,6 +4787,7 @@
     }
     function addParsed(parsed, today, source) {
       const item = parsed.kind === "goal" ? addGoal(state, parsed) : addQuest(state, parsed, today);
+      state.onboard = Object.assign({}, state.onboard, { added: ((state.onboard || {}).added || 0) + 1 });
       track("quest_added", {
         source, kind: parsed.kind === "goal" ? (parsed.days ? "repeating" : "weekly_goal") : "quest",
         category: parsed.category, difficulty: parsed.difficulty, has_time: !!parsed.time, has_due_date: parsed.dateType === "due",
@@ -4893,6 +5031,26 @@
             return;
           case "install-help": openInstallHelp(); track("install_tip", { action: "open" }); return;
           case "feedback-open": openFeedback(); return;
+          case "try-example": {
+            const box = input();
+            box.value = btn.dataset.text;
+            box.dispatchEvent(new Event("input", { bubbles: true }));
+            box.focus();
+            track("example_tried");
+            return;
+          }
+          case "onboard-hide": state.onboard = Object.assign({}, state.onboard, { hidden: true }); track("onboarding_hidden"); break;
+          case "onboard-quests": tab = "today"; todayMode = "quests"; render(); focusCapture(); return;
+          case "onboard-calendar":
+            if (!account.user) { openAuth("signup", "Create a free account to connect your calendar."); return; }
+            tab = "today"; todayMode = "schedule"; render();
+            { const add = document.querySelector('#view [data-action="feed-add"]'); if (add) add.click(); }
+            return;
+          case "onboard-reward":
+            tab = "shop"; render();
+            { const f = $("rewardForm"); if (f) { f.scrollIntoView({ block: "center" }); $("rName").focus(); } }
+            return;
+          case "onboard-friend": tab = "tavern"; render(); return;
           case "feedback-mood":
             feedbackMood = feedbackMood === btn.dataset.mood ? null : btn.dataset.mood;
             document.querySelectorAll('[data-action="feedback-mood"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mood === feedbackMood)));
@@ -5044,6 +5202,7 @@
           return;
         } else if (e.target.id === "rewardForm") {
           addReward(state, $("rName").value.trim(), Number($("rCost").value));
+          state.onboard = Object.assign({}, state.onboard, { reward: true });
         }
         save();
         render();
@@ -5080,6 +5239,7 @@
         if (e.target.dataset && e.target.dataset.social === "feasts") { setFeastsOpen(e.target.checked); return; }
         if (e.target.name === "ffriend") { updateFeastSend(); return; }
         if (e.target.name === "sfriend") { updateShareSend(); return; }
+        if (e.target.dataset && e.target.dataset.setting === "sound") { state.sound = e.target.checked; save(); if (state.sound) chime("done"); return; }
         if (e.target.dataset && e.target.dataset.feedQuests) { setFeedQuests(e.target.dataset.feedQuests, e.target.checked); return; }
         if (e.target.id === "themeSelect") { state.theme = e.target.value; save(); render(); }
         if (e.target.id === "eRepeat") $("eDays").hidden = e.target.value !== "days";

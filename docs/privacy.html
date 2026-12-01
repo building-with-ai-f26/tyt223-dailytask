@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy · DailyQuest</title>
+  <meta name="description" content="What DailyQuest stores, who can see it, and the choices you have." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English&family=Figtree:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg: #F5EBDD; --card: #FFF8EC; --text: #302820; --body: #3D3228; --muted: #6F5A48; --border: #DDC9AD; --accent: #254A40; --gold: #C69A50; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Figtree", "Segoe UI", sans-serif; font-weight: 500; font-size: 17px; line-height: 1.6; color: var(--text); background: var(--bg); }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+    h1, h2 { font-family: "IM Fell English", Georgia, serif; font-weight: 400; }
+    h1 { font-size: clamp(36px, 6vw, 48px); line-height: 1.1; margin: 0 0 8px; }
+    h2 { font-size: 24px; margin: 32px 0 8px; }
+    p, li { color: var(--body); max-width: 68ch; }
+    ul { padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    li::marker { color: var(--gold); }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 24px 28px; }
+    .meta { color: var(--muted); font-size: 15px; }
+    @media (max-width: 560px) { .card { padding: 20px 18px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="meta"><a href="app/">← Back to DailyQuest</a></p>
+    <h1>Privacy notice</h1>
+    <p class="meta">DailyQuest is a student project built by Sabrina Tang for Building with AI at NYU Stern. Last updated December 1, 2026.</p>
+
+    <div class="card">
+      <h2 style="margin-top:0">The short version</h2>
+      <ul>
+        <li>You can use DailyQuest without an account. Your quests then stay in this browser only.</li>
+        <li>With an account, your journal is saved so that <b>only you</b> can read it.</li>
+        <li>Friends see your name, avatar, level, streak and weekly XP, <b>never your quests</b>, unless you invite them to a specific quest.</li>
+        <li>No ads, and your data is never sold.</li>
+      </ul>
+
+      <h2>What is stored, and where</h2>
+      <ul>
+        <li><b>In your browser:</b> your quests, goals, rewards and settings. Logging out clears this copy.</li>
+        <li><b>In your account</b> (Supabase, a hosted database protected so each person can reach only their own data): your email address and password (managed by Supabase Auth), and a copy of your journal so it works on your phone and laptop.</li>
+        <li><b>Connected calendars:</b> the private calendar link you paste is saved in your account and used only to download that calendar's events. You can remove it any time (Today → Schedule → Remove).</li>
+        <li><b>Reminders:</b> if you turn them on, your device's notification address and time zone are saved so reminders arrive at the right time. Reminder messages include quest names.</li>
+        <li><b>Friends and the Tavern:</b> your hero card (name, avatar, level, streak, weekly XP) and your friend code. Feasts store how much XP each person added.</li>
+        <li><b>Shared quests:</b> when you invite friends to a quest, that quest's name, day, type and difficulty are shared with the friends you picked.</li>
+        <li><b>Feedback:</b> notes you send with "Send feedback" (and your account, if you're signed in) are stored so the builder can read them.</li>
+      </ul>
+
+      <h2>AI features</h2>
+      <p>AI features are for signed-in users and send text to OpenAI to produce a result: typing suggestions send the start of the quest you're typing and recent quest names; Paste notes sends the text you paste; the weekly chronicle sends this week's counts and a few finished quest names. Please don't paste passwords or private details.</p>
+
+      <h2>Analytics</h2>
+      <p>DailyQuest uses PostHog to count visits and clicks and to record session replays, so the builder can see where people get stuck. <b>Text you type is hidden from recordings</b>, and analytics events never include quest names, reward names, emails or friend codes.</p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li>Use the app without an account, or log out to remove the copy in this browser.</li>
+        <li>Delete everything in your journal with Profile → Settings → Start fresh.</li>
+        <li>Turn off reminders, disconnect calendars, leave shared quests and remove friends at any time.</li>
+        <li>To delete your account entirely, send a request with "Send feedback" while signed in, and it will be deleted.</li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>The app runs on GitHub Pages and a free Supabase backend with row-level security on every table; secret keys stay on the server. The security review is public: <a href="https://github.com/building-with-ai-f26/tyt223-dailytask/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    </div>
+  </main>
+</body>
+</html>
