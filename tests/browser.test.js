@@ -40,6 +40,11 @@ test("the app opens with sample data; adding and finishing a quest works; every 
       q('[data-tab="' + t + '"]').click(); await w(80);
       r["tab_" + t] = q('[data-tab="' + t + '"]').classList.contains("active") && q("#view").textContent.trim().length > 20;
     }
+    // Week points to calendar settings (testers looked for them there)
+    tab = "week"; render(); await w(50);
+    q('#view .week-cal [data-mode="schedule"]').click(); await w(50);
+    r.weekLinksToCalendars = tab === "today" && todayMode === "schedule" && !!q('#view [data-action="import-ics"]');
+    todayMode = "quests"; render();
     r.tavernWithoutAccounts = (q('[data-tab="tavern"]').click(), await w(50), q("#view").textContent.includes("Friends need accounts"));
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
     tab = "profile"; profileMode = "hero"; render(); await w(50);

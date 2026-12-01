@@ -390,6 +390,8 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    .week-cal { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; color: var(--muted); margin: 0 0 12px; }
+    .week-cal span { flex: 1; min-width: 180px; }
     /* Less on Today at first glance (user testing: "crowded"): template chips appear while you write a quest. */
     #quickAdd:not(:focus-within) #chips { display: none; }
     .strip-gap { margin-top: 14px; }
@@ -2391,7 +2393,12 @@
         const planned = holidayNames.concat(s.planned.map((q) => esc(q.name))).join("<br>") || '<span class="muted">—</span>';
         return `<tr class="${d === today ? "today" : ""}"><td>${short(d)}</td><td>${planned}</td><td>${s.completed}</td><td>${s.xp}</td><td>${s.claimed}</td></tr>`;
       }).join("");
+      // Calendars are managed on Today -> Schedule; testers looked for them here, so point the way.
+      const feeds = state.feeds || [];
+      const calLine = `<div class="week-cal">${px("calendar", 16)}<span>${feeds.length ? "Calendars: " + feeds.map((x) => esc(x.name)).join(", ") : "Bring in your classes and deadlines from your calendar"}</span>
+        <button class="linkbtn" data-action="mode" data-mode="schedule">${feeds.length ? "Manage calendars" : "Connect a calendar"}</button></div>`;
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
+        ${calLine}
         ${bossCard(today)}
         ${chroniclePanel(today)}
         ${weekly.length ? `<h3>Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
