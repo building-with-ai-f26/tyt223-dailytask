@@ -390,6 +390,10 @@
     @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
     .sample-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
     .sample-banner span { flex: 1; min-width: 160px; }
+    .feedback-link { text-align: center; margin: 14px 0 4px; font-size: 14px; }
+    .mood-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+    .mood-row .chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #fbText { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; resize: vertical; }
     .week-cal { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; color: var(--muted); margin: 0 0 12px; }
     .week-cal span { flex: 1; min-width: 180px; }
     /* Less on Today at first glance (user testing: "crowded"): template chips appear while you write a quest. */
@@ -2306,7 +2310,43 @@
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
       const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
-      return empty + list + completed + weeklyLink;
+      return empty + list + completed + weeklyLink + feedbackLink();
+    }
+    // ---------- Feedback (supabase/feedback.sql): a short note to the builder, from anyone ----------
+    // Only the mood and where they heard about the app go to PostHog; the text goes to the private feedback table.
+    function feedbackLink() {
+      return account.status === "off" || account.status === "unavailable" ? ""
+        : `<div class="feedback-link"><button class="linkbtn" data-action="feedback-open">${px("scroll", 14)} Ideas or something confusing? Send feedback</button></div>`;
+    }
+    let feedbackMood = null;
+    function openFeedback() {
+      feedbackMood = null;
+      const moods = [["love", "Love it"], ["ok", "It's OK"], ["confused", "Confusing"]];
+      openSheet(`<h2>Send feedback</h2>
+        <form id="feedbackForm">
+          <div class="mood-row" role="group" aria-label="How does DailyQuest feel?">${moods.map(([v, l]) => `<button type="button" class="chip" data-action="feedback-mood" data-mood="${v}" aria-pressed="false">${l}</button>`).join("")}</div>
+          <label class="field">What's working, what's confusing, what would you add?<textarea id="fbText" required maxlength="1000" rows="5" placeholder="e.g. I couldn't find where my calendar went"></textarea></label>
+          <label class="field">How did you hear about DailyQuest? (optional)<select id="fbHeard"><option value="">Choose one</option><option value="friend">A friend</option><option value="class">Class or pod</option><option value="demo">Demo day</option><option value="other">Somewhere else</option></select></label>
+          <p class="muted" style="margin:0 0 10px">Only the builder reads this. Please don't include passwords or private details.</p>
+          <div class="sheet-actions"><button class="btn">Send</button><button type="button" class="btn soft" data-action="close-sheet">Cancel</button></div>
+        </form>`);
+      $("fbText").focus();
+    }
+    async function submitFeedback() {
+      const text = $("fbText").value.trim(), heard = $("fbHeard").value || null;
+      if (!text) { toast("Write a few words first", "scroll"); return; }
+      if (!account.client) { toast("Can't reach the server right now. Try again in a moment.", "scroll"); return; }
+      const btn = document.querySelector("#feedbackForm .btn:not(.soft)");
+      btn.disabled = true;
+      const { data, error } = await account.client.rpc("send_feedback", { p_message: text.slice(0, 1000), p_mood: feedbackMood, p_heard: heard });
+      if (error || data !== "sent") {
+        btn.disabled = false;
+        toast(data === "too_many" ? "Thanks! That's plenty for today. Try again tomorrow." : "Couldn't send it. Try again in a moment.", "scroll");
+        return;
+      }
+      track("feedback_sent", { mood: feedbackMood || "none", heard: heard || "none", length: text.length });
+      closeSheet();
+      toast("Thank you! Your feedback was sent.", "check");
     }
     function renderSchedule(today) {
       const dow = parseDate(today).getDay();
@@ -2498,6 +2538,10 @@
         <div class="panel"><h3>Your data</h3>
           <p class="muted" style="margin:-4px 0 10px">Clear the sample quests and start with your own. This deletes everything saved in this browser${account.user ? " and in your account" : ""}.</p>
           <button class="btn danger" data-action="reset-empty">Start fresh</button>
+        </div>
+        <div class="panel"><h3>Feedback</h3>
+          <p class="muted" style="margin:-4px 0 10px">Tell the builder what's working, what's confusing, or what you'd add.</p>
+          <button class="btn soft" data-action="feedback-open">Send feedback</button>
         </div>
         <div class="panel"><h3>Demo tools</h3>
           <div class="toolbar" style="margin:0">
@@ -4848,6 +4892,11 @@
               .then(({ error }) => authMessage(error ? friendlyAuthError(error) : "We emailed you a link to set a new password.", !error));
             return;
           case "install-help": openInstallHelp(); track("install_tip", { action: "open" }); return;
+          case "feedback-open": openFeedback(); return;
+          case "feedback-mood":
+            feedbackMood = feedbackMood === btn.dataset.mood ? null : btn.dataset.mood;
+            document.querySelectorAll('[data-action="feedback-mood"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mood === feedbackMood)));
+            return;
           case "welcome-continue": track("welcome_back", { action: "continue" }); closeSheet(); return;
           case "install-tip-dismiss":
             try { localStorage.setItem("dailyquest.installTip", "dismissed"); } catch (e) { /* shows again next visit */ }
@@ -4968,6 +5017,7 @@
         if (e.target.id === "friendSearch") { findByCode(); return; }
         if (e.target.id === "feastForm") { submitFeast(); return; }
         if (e.target.id === "shareForm") { submitShare(); return; }
+        if (e.target.id === "feedbackForm") { submitFeedback(); return; }
         const today = getToday();
         lastCompletion = null;
         if (e.target.id === "captureForm") {

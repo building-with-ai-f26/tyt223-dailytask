@@ -339,7 +339,8 @@ localStorage.setItem("dailyquest.tour", "seen:" + Date.now());
 window.supabase = { createClient() { let cb = null; setTimeout(() => cb && cb("INITIAL_SESSION", null), 0);
   const ok = (d) => Promise.resolve(Object.assign({ error: null }, d || {}));
   return { auth: { onAuthStateChange(f) { cb = f; return { data: { subscription: { unsubscribe() {} } } }; } },
-    from() { return { select() { return { eq() { return { maybeSingle() { return ok({ data: null }); } }; } }; } }; }, rpc() { return ok({ data: [] }); } }; } };`;
+    from() { return { select() { return { eq() { return { maybeSingle() { return ok({ data: null }); } }; } }; } }; },
+    rpc(name, args) { (window.__rpcs = window.__rpcs || []).push({ name, args }); return ok({ data: name === "send_feedback" ? "sent" : [] }); } }; } };`;
 
 test("Signed-out visitors get a pop-up each visit: the full welcome first, then Welcome back with Log in", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
@@ -357,6 +358,28 @@ test("Signed-out visitors get a pop-up each visit: the full welcome first, then 
     sessionStorage.removeItem("dailyquest.welcomed"); await onAuthChange("INITIAL_SESSION", null); await w(30);
     q('#welcomeSheet [data-mode="login"]').click(); await w(50);
     r.logInOpensForm = !!q("#authForm");
+    return r;` });
+  allTrue(out);
+});
+
+test("Feedback: anyone can send a note from Today; only the mood and source go to analytics", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    await until(() => account.status === "out"); closeSheet(); tab = "today"; todayMode = "quests"; render(); await w(30);
+    const tracked = []; const realTrack = track; track = (e, p) => { tracked.push([e, p]); };
+    q('#view .feedback-link [data-action="feedback-open"]').click(); await w(30);
+    r.formOpens = !sheet().hidden && !!q("#feedbackForm");
+    q('[data-action="feedback-mood"][data-mood="confused"]').click();
+    r.moodPicked = q('[data-mood="confused"]').getAttribute("aria-pressed") === "true";
+    q("#fbText").value = "I couldn't find where my calendar went"; q("#fbHeard").value = "demo";
+    q("#feedbackForm").requestSubmit();
+    r.sent = await until(() => (window.__rpcs || []).some((c) => c.name === "send_feedback"));
+    const call = window.__rpcs.find((c) => c.name === "send_feedback").args;
+    r.sendsTheNote = call.p_message === "I couldn't find where my calendar went" && call.p_mood === "confused" && call.p_heard === "demo";
+    r.closesAndThanks = await until(() => sheet().hidden && /Thank you/.test(q("#toast").textContent));
+    const ev = tracked.find(([e]) => e === "feedback_sent");
+    r.noTextInAnalytics = !!ev && !JSON.stringify(ev[1]).includes("calendar") && ev[1].mood === "confused";
+    track = realTrack;
     return r;` });
   allTrue(out);
 });
