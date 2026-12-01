@@ -86,3 +86,27 @@ test("templates fill the blank; the preview's edits override the guess", () => {
   const o = plain(app.applyOverrides(app.parseEntry("read", TODAY), { repeat: "x2", difficulty: "Hard" }));
   assert.deepEqual([o.kind, o.target, o.difficulty], ["goal", 2, "Hard"]);
 });
+
+test("everyone, not just students: work words get a category, and people see the friendly names", () => {
+  assert.equal(parse("send the Q3 report friday").category, "Class");
+  assert.equal(parse("prep slides for client meeting").category, "Class");
+  assert.equal(parse("coffee with my mentor").category, "Recruiting");
+  assert.equal(parse("Jamie's birthday drinks saturday").category, "Events");
+  assert.equal(parse("problem set due friday").category, "Class");   // school words still work
+  assert.equal(app.catLabel("Class"), "Work & Study");
+  assert.equal(app.catLabel("Recruiting"), "Growth");
+  assert.equal(app.catLabel("Events"), "Social");
+  assert.equal(app.catLabel("Personal"), "Personal");
+});
+
+test("two sample journals (working and student) share one shape, so stripping samples still works", () => {
+  const work = app.sampleState(TODAY, "work"), student = app.sampleState(TODAY, "student"), dflt = app.sampleState(TODAY);
+  assert.equal(work.sampleKind, "work");
+  assert.equal(student.sampleKind, "student");
+  assert.equal(dflt.sampleKind, "work");
+  assert.ok(work.quests.some((q) => /client meeting/.test(q.name)));
+  assert.ok(student.quests.some((q) => /Corporate Finance/.test(q.name)));
+  assert.equal(work.sampleMaxId, student.sampleMaxId);
+  assert.equal(work.quests.length, 6);
+  assert.equal(work.goals.length, 2);
+});

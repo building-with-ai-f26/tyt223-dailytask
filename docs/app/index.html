@@ -1341,6 +1341,9 @@
       Personal: { icon: "house", slug: "personal" },
     };
     const STARS = { Easy: 1, Medium: 2, Hard: 3 };
+    const CATEGORY_LABELS = { Class: "Work & Study", Recruiting: "Growth", Events: "Social", Personal: "Personal" };
+    function catLabel(c) { return CATEGORY_LABELS[c] || c; }
+    function categoryOptions(current) { return Object.keys(CATEGORY).map((c) => `<option value="${esc(c)}" ${c === current ? "selected" : ""}>${esc(catLabel(c))}</option>`).join(""); }
     function starsHtml(difficulty) {
       const filled = STARS[difficulty];
       return "★".repeat(filled) + `<span class="off">${"★".repeat(3 - filled)}</span>`;
@@ -1375,15 +1378,15 @@
     const CHEST_MIN = 5, CHEST_MAX = 20;   // daily loot chest coin range
     const STAT_XP_PER_LEVEL = 50;   // hero stat level size
     const HERO_STATS = [
-      { category: "Class", name: "Scholar" },
-      { category: "Recruiting", name: "Networker" },
+      { category: "Class", name: "Craft" },
+      { category: "Recruiting", name: "Ambition" },
       { category: "Events", name: "Social" },
       { category: "Personal", name: "Vitality" },
     ];
     const ACHIEVEMENTS = [
       { id: "first-quest", icon: "check", name: "First Quest", desc: "Complete your first quest.", test: (s) => totalDone(s) >= 1 },
-      { id: "bookworm", icon: "book", name: "Bookworm", desc: "Complete 5 Class quests.", test: (s) => s.catCount.Class >= 5 },
-      { id: "networker", icon: "briefcase", name: "Networker", desc: "Complete 5 Recruiting quests.", test: (s) => s.catCount.Recruiting >= 5 },
+      { id: "bookworm", icon: "book", name: "Bookworm", desc: "Complete 5 Work & Study quests.", test: (s) => s.catCount.Class >= 5 },
+      { id: "networker", icon: "briefcase", name: "Networker", desc: "Complete 5 Growth quests.", test: (s) => s.catCount.Recruiting >= 5 },
       { id: "well-rounded", icon: "star", name: "Well-Rounded", desc: "Complete a quest in all four categories.", test: (s) => HERO_STATS.every((h) => s.catCount[h.category] >= 1) },
       { id: "goal-getter", icon: "medal", name: "Goal Getter", desc: "Finish a weekly goal.", test: (s) => s.weeklyGoalsDone >= 1 },
       { id: "unstoppable", icon: "trophy", name: "Unstoppable", desc: "Clear every quest on 3 different days.", test: (s) => s.daysCleared >= 3 },
@@ -1414,9 +1417,9 @@
     const PALETTE = { K: "#3a2f26", Y: "#e3b95c", R: "#bf5a4b", P: "#e2a0aa", G: "#8fcf96" };
     const MASCOT = ["...Y..Y..Y...", "...YYYYYYY...", "...YRYYYRY...", "...KKKKKKK...", "..KGGGGGGGK..", ".KGGGGGGGGGK.", ".KGKGGGGGKGK.", ".KGKGGGGGKGK.", ".KPGGKKKGGPK.", ".KGGGGGGGGGK.", "KGGGGGGGGGGGK", ".KKKKKKKKKKK."];
     const BOSSES = [
-      { id: "wyrm", name: "The Midterm Wyrm", sprite: ["..K.......K..", ".KGK.....KGK.", ".KGGKKKKKGGK.", "..KGGGGGGGK..", ".KGGYGGGYGGK.", ".KGGKGGGKGGK.", "KGGGGGGGGGGGK", "KGGTGGGGGTGGK", "KGGGWKWKWGGGK", ".KGGGGGGGGGK.", "..KTGTGTGTK..", "...KKKKKKK...", "............."] },
-      { id: "kraken", name: "The Case-Study Kraken", sprite: ["....KKKKK....", "...KLLLLLK...", "..KLLLLLLLK..", "..KLWKLWKLK..", "..KLLLLLLLK..", "..KLLRRRLLK..", "...KLLLLLK...", ".KLKLKLKLKLK.", "KLK.KLKLK.KLK", "KK..KLKLK..KK", "...KLK.KLK...", "...KK...KK...", "............."] },
-      { id: "hydra", name: "The Recruiting Hydra", sprite: [".KK...K...KK.", "KBBK.KBK.KBBK", "KWBK.KWK.KBWK", "KBBK.KBK.KBBK", ".KBK.KBK.KBK.", "..KBKKBKKBK..", "..KBBBBBBBK..", ".KBBDBBBDBBK.", ".KBBBBBBBBBK.", ".KBDBBBBBDBK.", "..KBBBBBBBK..", "...KK...KK...", "............."] },
+      { id: "wyrm", name: "The Procrastination Wyrm", sprite: ["..K.......K..", ".KGK.....KGK.", ".KGGKKKKKGGK.", "..KGGGGGGGK..", ".KGGYGGGYGGK.", ".KGGKGGGKGGK.", "KGGGGGGGGGGGK", "KGGTGGGGGTGGK", "KGGGWKWKWGGGK", ".KGGGGGGGGGK.", "..KTGTGTGTK..", "...KKKKKKK...", "............."] },
+      { id: "kraken", name: "The Inbox Kraken", sprite: ["....KKKKK....", "...KLLLLLK...", "..KLLLLLLLK..", "..KLWKLWKLK..", "..KLLLLLLLK..", "..KLLRRRLLK..", "...KLLLLLK...", ".KLKLKLKLKLK.", "KLK.KLKLK.KLK", "KK..KLKLK..KK", "...KLK.KLK...", "...KK...KK...", "............."] },
+      { id: "hydra", name: "The To-Do Hydra", sprite: [".KK...K...KK.", "KBBK.KBK.KBBK", "KWBK.KWK.KBWK", "KBBK.KBK.KBBK", ".KBK.KBK.KBK.", "..KBKKBKKBK..", "..KBBBBBBBK..", ".KBBDBBBDBBK.", ".KBBBBBBBBBK.", ".KBDBBBBBDBK.", "..KBBBBBBBK..", "...KK...KK...", "............."] },
       { id: "golem", name: "The Deadline Golem", sprite: ["...KKKKKKK...", "..KSSSSSSSK..", "..KSOOSOOSK..", "..KSSSSSSSK..", "..KSMMMMMSK..", "KKKKSSSSSKKKK", "KSSKSSSSSKSSK", "KSSKSMSMSKSSK", "KSSKSSSSSKSSK", "KKKKSSSSSKKKK", "...KSSKSSK...", "...KSSKSSK...", "...KKKKKKK..."] },
     ];
     // Adventurer gear: bought with coins, one of each slot equipped. Prices are placeholders to tune.
@@ -1612,10 +1615,12 @@
     const START_RE = new RegExp("^(" + datePat(FULL_DAY_PAT, false) + ")\\s+", "i");
     const END_RE = new RegExp("\\s(" + datePat(FULL_DAY_PAT, false) + ")$", "i");
     const TIME_RE = /(?:\b(?:at|@)\s*|@\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\w)|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b/i;
+    // Stored category names stay Class / Recruiting / Events / Personal (saves and the database use them); people
+    // see Work & Study / Growth / Social / Personal (catLabel). Rules cover school and work words.
     const CATEGORY_RULES = [
-      ["Recruiting", /\b(recruit\w*|coffee chat|thank[- ]?you|interview\w*|network\w*|resume|cv|cover letter|linkedin|job|application|apply|superday|informational|alum\w*)\b/i],
-      ["Class", /\b(class|homework|hw|p-?set|problem set|exam|midterm|final|quiz|assignment|lecture|reading|study|studying|paper|essay|brightspace|group project|case)\b/i],
-      ["Events", /\b(event|mixer|party|rsvp|gala|trek|concert|dinner|brunch|happy hour|club|conference|meetup|museum)\b/i],
+      ["Recruiting", /\b(recruit\w*|coffee chat|thank[- ]?you|interview\w*|network\w*|resume|cv|cover letter|linkedin|job|application|apply|superday|informational|alum\w*|mentor\w*|course|certificat\w*|workshop|promotion|portfolio)\b/i],
+      ["Class", /\b(class|homework|hw|p-?set|problem set|exam|midterm|final|quiz|assignment|lecture|reading|study|studying|paper|essay|brightspace|group project|case|report|meeting|1:1|one[- ]on[- ]one|deck|slides|presentation|client|invoice|standup|stand-up|sprint|proposal|budget|spreadsheet|deadline|project)\b/i],
+      ["Events", /\b(event|mixer|party|rsvp|gala|trek|concert|dinner|brunch|happy hour|club|conference|meetup|museum|birthday|drinks|wedding|game night|hangout|bbq|reunion)\b/i],
     ];
 
     function take(text, re) {
@@ -1964,25 +1969,39 @@
         catCount: { Class: 0, Recruiting: 0, Events: 0, Personal: 0 },
       };
     }
-    function sampleState(today) {
-      const s = newState();
+    // Two sample journals: "work" (the default, for busy working people) and "student". Same shape: 6 quests,
+    // 2 weekly goals, 4 rewards and a week of events, so sampleMaxId stays 12.
+    const SAMPLE_JOURNALS = {
+      work: {
+        quests: [["Reply to Priya about the Q3 report", "Class", "Easy", { overdue: true }], ["Finish slides for the client meeting", "Class", "Hard", { time: "11:00" }],
+          ["Coffee with my mentor", "Recruiting", "Medium", { time: "15:30" }], ["RSVP to Jamie's birthday dinner", "Events", "Easy"],
+          ["Pay electric bill", "Personal", "Easy"], ["Update resume and LinkedIn", "Recruiting", "Hard", { due: 3 }]],
+        events: [["Team standup", "Zoom", "09:30", "09:45"], ["Project review", "Room 4B", "14:00", "15:00"], ["Yoga class", "Studio 3", "18:30", "19:30"]],
+      },
+      student: {
+        quests: [["Send thank-you note to Priya", "Recruiting", "Easy", { overdue: true }], ["Finish assignment for Corporate Finance", "Class", "Hard", { time: "11:00" }],
+          ["Coffee chat with an alum", "Recruiting", "Medium", { time: "15:30" }], ["RSVP to the club mixer", "Events", "Easy"],
+          ["Pay electric bill", "Personal", "Easy"], ["Apply to summer internship", "Recruiting", "Hard", { due: 3 }]],
+        events: [["Corporate Finance", "Room 2-60", "09:00", "10:20"], ["Marketing Strategy", "Room 21", "13:00", "14:20"], ["Recruiting info session", "Auditorium", "18:00", "19:00"]],
+      },
+    };
+    function sampleState(today, kind) {
+      const s = newState(), pick = SAMPLE_JOURNALS[kind] || SAMPLE_JOURNALS.work;
       s.sample = true;   // a fresh level-1 hero with example quests (user testing: "why am I level 3?"); Today shows a Clear button
-      const quest = (name, category, difficulty, extra) => addQuest(s, Object.assign({ name, category, difficulty, date: today, dateType: "day" }, extra), today);
-      quest("Send thank-you note to Priya", "Recruiting", "Easy").dueDate = addDays(today, -1);
-      quest("Finish assignment for Corporate Finance", "Class", "Hard", { time: "11:00" });
-      quest("Coffee chat with Stern alum", "Recruiting", "Medium", { time: "15:30" });
-      quest("RSVP to Consulting Club mixer", "Events", "Easy");
-      quest("Pay electric bill", "Personal", "Easy");
-      quest("Apply to summer internship", "Recruiting", "Hard", { date: addDays(today, 3), dateType: "due" });
+      s.sampleKind = kind === "student" ? "student" : "work";
+      for (const [name, category, difficulty, x] of pick.quests) {
+        const o = x || {};
+        const q = addQuest(s, { name, category, difficulty, date: o.due ? addDays(today, o.due) : today, dateType: o.due ? "due" : "day", time: o.time || null }, today);
+        if (o.overdue) q.dueDate = addDays(today, -1);
+      }
       addGoal(s, { name: "Exercise", category: "Personal", difficulty: "Medium", target: 3, days: null, time: null });
       addGoal(s, { name: "Call home", category: "Personal", difficulty: "Easy", target: 1, days: null, time: null });
-      [["Boba run", 200], ["Sleep in Saturday", 300], ["Guilt-free Netflix night", 500], ["Fancy NYC brunch", 1000]].forEach(([n, c]) => addReward(s, n, c));
+      [["Boba run", 200], ["Sleep in Saturday", 300], ["Guilt-free Netflix night", 500], ["Fancy brunch", 1000]].forEach(([n, c]) => addReward(s, n, c));
+      const [a, b, c] = pick.events;
       for (let i = 0; i < 7; i++) {
-        const date = addDays(today, i);
-        s.events.push(i % 2 === 0
-          ? { key: "sample-fin-" + i, title: "Corporate Finance", location: "KMC 2-60", date, start: "09:00", end: "10:20", rule: null, exdates: [], source: "sample" }
-          : { key: "sample-mkt-" + i, title: "Marketing Strategy", location: "Tisch UC 21", date, start: "13:00", end: "14:20", rule: null, exdates: [], source: "sample" });
-        if (i % 3 === 0) s.events.push({ key: "sample-rec-" + i, title: "Consulting recruiting info session", location: "Paulson Auditorium", date, start: "18:00", end: "19:00", rule: null, exdates: [], source: "sample" });
+        const date = addDays(today, i), ev = i % 2 === 0 ? a : b;
+        s.events.push({ key: "sample-" + i + "a", title: ev[0], location: ev[1], date, start: ev[2], end: ev[3], rule: null, exdates: [], source: "sample" });
+        if (i % 3 === 0) s.events.push({ key: "sample-" + i + "c", title: c[0], location: c[1], date, start: c[2], end: c[3], rule: null, exdates: [], source: "sample" });
       }
       // The sample history already earned these, so they don't all pop up on the first tap.
       for (const a of ACHIEVEMENTS) if (a.test(s)) s.achievements[a.id] = addDays(today, -1);
@@ -2394,7 +2413,7 @@
     }
 
     function metaHtml(item) {
-      return `<span class="pill ${catClass(item.category)}">${px(CATEGORY[item.category].icon, 14)}${esc(item.category)}</span>` +
+      return `<span class="pill ${catClass(item.category)}">${px(CATEGORY[item.category].icon, 14)}${esc(catLabel(item.category))}</span>` +
         `<span class="pill" style="background:#fff3cf"><span class="stars">${starsHtml(item.difficulty)}</span> ${esc(item.difficulty)}</span>`;
     }
     function questCard(q, today) {
@@ -2459,7 +2478,7 @@
       return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + laterLink + weeklyLink + feedbackLink();
     }
     // A brand-new journal shows three example quests to tap (they fill the quest box, nothing is added yet).
-    const EXAMPLE_QUESTS = ["problem set due friday 5pm", "coffee chat with Sam thursday 3pm", "gym 3 times a week"];
+    const EXAMPLE_QUESTS = ["send the report friday 5pm", "coffee with Sam thursday 3pm", "gym 3 times a week"];
     function emptyJournal() {
       if (state.sample || state.quests.length + state.goals.length > 0) return "";
       return `<div class="examples" aria-label="Example quests"><p class="muted">Not sure what to write? Tap one to try it:</p>
@@ -2794,7 +2813,7 @@
           ${chip("name", esc(p.name || "New quest"), "title")}
           ${chip(p.kind === "goal" ? "repeat" : "dateType", px("calendar", 13) + esc(when))}
           ${p.time ? chip("time", px("clock", 13) + esc(fmtTime(p.time))) : chip("time", "+ time", "soft")}
-          ${chip("category", px(CATEGORY[p.category].icon, 13) + esc(p.category))}
+          ${chip("category", px(CATEGORY[p.category].icon, 13) + esc(catLabel(p.category)))}
           ${chip("difficulty", "★".repeat(STARS[p.difficulty]) + " " + esc(p.difficulty))}
           ${p.kind === "quest" && repeatValue(p) !== "none" ? chip("repeat", px("repeat", 13) + esc(repeatLabel(p))) : ""}
           <span class="pv-xp">+${questXp(p)} XP</span>
@@ -2813,7 +2832,7 @@
           ${p.kind === "quest" ? `<label class="pv"><span>When</span><select data-pv="dateType">${opt([["none", "No date"], ["day", "On a day"], ["due", "Due by"]], p.dateType)}</select></label>
           ${p.dateType === "none" ? '<div class="pv"><span>&nbsp;</span><span class="pv-note">Stays on Today until it\'s done</span></div>' : `<label class="pv"><span>Date</span><input type="date" data-pv="date" value="${esc(p.date || "")}" min="${today}" /></label>`}` : ""}
           <label class="pv"><span>Time</span><input type="time" data-pv="time" value="${esc(p.time || "")}" /></label>
-          <label class="pv"><span>Type</span><select data-pv="category">${opt(Object.keys(CATEGORY).map((c) => [c, c]), p.category)}</select></label>
+          <label class="pv"><span>Type</span><select data-pv="category">${opt(Object.keys(CATEGORY).map((c) => [c, catLabel(c)]), p.category)}</select></label>
           <label class="pv"><span>Difficulty</span><select data-pv="difficulty">${opt(Object.keys(XP_BY_DIFFICULTY).map((d) => [d, d]), p.difficulty)}</select></label>
           <label class="pv"><span>Repeat</span><select data-pv="repeat">${opt(repeatOpts, rv)}</select></label>
         </div>
@@ -3193,7 +3212,7 @@
     // device after the welcome choice; "Show me around again" in Profile -> Settings replays it.
     const TOUR_KEY = "dailyquest.tour";
     const TOUR_STEPS = [
-      { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>submit pset friday 5pm</i>. DailyQuest works out the date, time and type for you." },
+      { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>send the report friday 5pm</i>. DailyQuest works out the date, time and type for you." },
       { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
       { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone you can also swipe a quest right.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
       { sel: "#player", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>." },
@@ -3343,7 +3362,8 @@
         <p>Plan your week once, then open the app each day to see exactly what to do, and earn rewards for finishing it.</p>
         <div class="sheet-actions" style="flex-direction:column">
           ${account.status !== "off" ? '<button class="btn" data-action="welcome-signup">Create free account</button>' : ""}
-          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore with sample quests</button>
+          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample" data-kind="work">Explore a sample: I'm working</button>
+          <button class="btn soft" data-action="welcome-sample" data-kind="student">Explore a sample: I'm a student</button>
           <button class="btn soft" data-action="welcome-fresh">Start fresh with my own quests</button>
           ${account.status !== "off" ? '<button class="textlink" data-action="auth-open" data-mode="login">I already have an account: log in</button>' : ""}
         </div>
@@ -3938,7 +3958,7 @@
           <input data-pq="name" data-i="${i}" value="${esc(q.name)}" maxlength="80" aria-label="Quest name" />
           <div class="paste-meta">
             <input type="date" data-pq="date" data-i="${i}" value="${esc(q.date || "")}" min="${today}" aria-label="Date" />
-            <select data-pq="category" data-i="${i}" aria-label="Type">${opt(Object.keys(CATEGORY), q.category)}</select>
+            <select data-pq="category" data-i="${i}" aria-label="Type">${categoryOptions(q.category)}</select>
             <select data-pq="difficulty" data-i="${i}" aria-label="Difficulty">${opt(["Easy", "Medium", "Hard"], q.difficulty)}</select>
           </div>
           <span class="muted paste-note">${q.date ? (q.deadline ? "Due " : "On ") + short(q.date) + (q.time ? " at " + fmtTime(q.time) : "") : "No date: goes on Today"}</span>
@@ -5085,7 +5105,7 @@
         <form id="editForm">
           <label class="field">Name<input id="eName" required maxlength="160" value="${esc(item.name)}" /></label>
           <div class="twocol">
-            <label class="field">Type<select id="eCategory">${optionsHtml(Object.keys(CATEGORY), item.category)}</select></label>
+            <label class="field">Type<select id="eCategory">${categoryOptions(item.category)}</select></label>
             <label class="field">Difficulty<select id="eDifficulty">${optionsHtml(Object.keys(XP_BY_DIFFICULTY), item.difficulty)}</select></label>
           </div>
           ${kind === "quest" ? `<div class="twocol dates">
@@ -5117,7 +5137,7 @@
         <form id="newTemplateForm">
           <label class="field">Template text (use ___ for the blank)<input id="tText" required maxlength="100" placeholder="Prep notes for ___" /></label>
           <div class="twocol">
-            <label class="field">Type<select id="tCategory">${optionsHtml(Object.keys(CATEGORY), "Personal")}</select></label>
+            <label class="field">Type<select id="tCategory">${categoryOptions("Personal")}</select></label>
             <label class="field">Difficulty<select id="tDifficulty">${optionsHtml(Object.keys(XP_BY_DIFFICULTY), "Medium")}</select></label>
           </div>
           <div class="sheet-actions"><button class="btn">Save template</button><button type="button" class="btn soft" data-action="close-sheet">Done</button></div>
@@ -5251,7 +5271,8 @@
           case "badge-info": openBadgeInfo(Number(btn.dataset.level)); return;
           case "ach-info": openAchievementInfo(btn.dataset.ach); return;
           case "welcome-sample":
-            track("welcome_choice", { choice: "sample" });
+            track("welcome_choice", { choice: "sample", kind: btn.dataset.kind || "work" });
+            if (btn.dataset.kind && btn.dataset.kind !== (state.sampleKind || "work")) resetTo(sampleState(dateStr(new Date()), btn.dataset.kind));
             closeSheet();
             maybeStartTour();
             break;
@@ -5276,7 +5297,7 @@
           case "stats-info":
             openSheet(`<div class="info">${px("sword", 40)}<h2>Hero stats</h2>
               <p>Each stat grows with one kind of quest. Finishing a quest adds its XP to that stat, and every ${STAT_XP_PER_LEVEL} XP is a new stat level.</p>
-              <ul class="stat-help">${HERO_STATS.map((h) => `<li>${px(CATEGORY[h.category].icon, 16)}<b>${h.name}</b> grows with <b>${h.category}</b> quests</li>`).join("")}</ul>
+              <ul class="stat-help">${HERO_STATS.map((h) => `<li>${px(CATEGORY[h.category].icon, 16)}<b>${h.name}</b> grows with <b>${esc(catLabel(h.category))}</b> quests</li>`).join("")}</ul>
               <p class="muted">Your overall level counts every quest; hero stats show where your effort goes.</p>
               <button class="btn" data-action="close-sheet">Got it</button></div>`);
             return;
@@ -5438,7 +5459,7 @@
           case "next-day": state.dayOffset += 1; toast("It's now " + short(getToday())); break;
           case "reset-sample":
             if (!confirm("Replace everything with the sample data?")) return;
-            resetTo(sampleState(dateStr(new Date())));
+            resetTo(sampleState(dateStr(new Date()), state.sampleKind));
             break;
           case "reset-empty":
             if (!confirm("Delete all quests, XP, rewards, and calendar events?")) return;

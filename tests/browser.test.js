@@ -57,7 +57,7 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
     tab = "profile"; profileMode = "hero"; render(); await w(50);
     q("[data-action='stats-info']").click(); await w(50);
-    r.heroStatsExplained = /Scholar/.test(q("#sheetOverlay").textContent) && /Networker/.test(q("#sheetOverlay").textContent);
+    r.heroStatsExplained = /Craft/.test(q("#sheetOverlay").textContent) && /Ambition/.test(q("#sheetOverlay").textContent);
     closeSheet(); tab = "today"; render(); await w(50);
     const box2 = q("#captureInput"); box2.value = "pay rent on dec 3"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
     r.previewIsChips = !!q("#preview .pv-chips") && q("#preview").textContent.includes("Dec 3") && q("#preview").textContent.includes(" XP") && !q("[data-pv='date']");
@@ -418,7 +418,7 @@ test("Getting started: a fresh journal shows example quests and a checklist; fin
     r.examplesShown = document.querySelectorAll("#view .examples .chip.example").length === 3;
     r.checklistWaitsForFirstQuest = !q("#view .onboard") && !/All clear/.test(q("#view").textContent);
     q('#view [data-action="try-example"]').click(); await w(80);
-    r.exampleFillsBox = q("#captureInput").value === "problem set due friday 5pm" && !!q("#preview:not([hidden]), .preview");
+    r.exampleFillsBox = q("#captureInput").value === "send the report friday 5pm" && !!q("#preview:not([hidden]), .preview");
     q("#captureForm").requestSubmit(); await w(60);
     for (const t of ["pay rent", "call mom"]) { q("#captureInput").value = t; q("#captureInput").dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(60); }
     render(); await w(30);
