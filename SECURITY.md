@@ -128,6 +128,8 @@ The builder replaced competitive battles with a cooperative **Tavern Feast** (fr
 - **The scheduled run can be triggered by anyone with the public key.** It's harmless (no duplicate sends, no data returned) but uses free-tier function invocations; a shared secret could restrict it later.
 - **Browser writes are limited by sign-in, RLS and app batching, not a server-side rate limit.** A signed-in user could write to their own row rapidly; this only affects their own data.
 
+- **In-app feedback can be sent without logging in (Dec 1, on purpose).** `send_feedback` is callable by `anon` (the advisor flags it) so demo-day visitors can leave notes. The `feedback` table itself has no API access (reads and direct writes return `permission denied`, tested), notes are 1-1000 characters, and the function allows 5 a day per account and 30 an hour from all signed-out visitors together. Worst case is a flood of 30 junk notes an hour, which the builder can delete in the dashboard.
+
 ## Security test result
 Logged in on the live site as **Account B**, running this in the browser console (DevTools → Console):
 
