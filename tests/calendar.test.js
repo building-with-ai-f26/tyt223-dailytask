@@ -124,3 +124,20 @@ test("reminders: 8 AM summary and 30 minutes before timed quests, in the user's 
   const morning = remindersFor(state, Date.parse("2026-11-25T13:10:00Z"), "America/New_York")[0];
   assert.match(morning.body, /^2 quests today/, "finished quests aren't counted");
 });
+
+test("reminders: longer repeats (every 3 days, monthly) only count on the days they land", async () => {
+  const { todaysItems } = await importFunctionFile("send-reminders/reminders.ts");
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  const state = { quests: [], goals: [
+    { id: 1, name: "Water", days: ALL, every: { unit: "day", n: 3, start: "2026-11-25" }, log: [] },
+    { id: 2, name: "Rent", days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, log: [] },
+    { id: 3, name: "Biweekly", days: [3], every: { unit: "week", n: 2, start: "2026-11-25" }, log: [] },
+    { id: 4, name: "Gym", days: [3], log: [] },
+  ] };
+  const names = (d) => todaysItems(state, d).map((i) => i.name);
+  assert.deepEqual(names("2026-11-25"), ["Water", "Biweekly", "Gym"]);
+  assert.deepEqual(names("2026-11-26"), []);
+  assert.deepEqual(names("2026-11-28"), ["Water"]);
+  assert.deepEqual(names("2026-12-01"), ["Water", "Rent"]);
+  assert.deepEqual(names("2026-12-02"), ["Gym"], "the biweekly one skips this Wednesday");
+});

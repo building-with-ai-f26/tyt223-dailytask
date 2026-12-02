@@ -284,3 +284,49 @@ test("the header castle lights one window per quest finished today, and the flag
   assert.deepEqual([0, 1, 3, 5, 7, 30].map(app.castleFlagLevel), [0, 1, 2, 3, 4, 4]);
   assert.notEqual(app.landscapeSvg("classic", 0, 0), app.landscapeSvg("classic", 0, 4), "the flag moves");
 });
+
+test("longer repeats land on the right days, count for the boss, and can be adjusted in the edit sheet", () => {
+  const due = (g, from, n) => Array.from({ length: n }, (_, i) => app.addDays(from, i)).filter((d) => app.repeatsOn(g, d));
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  // Every 3 days from Wed Nov 25
+  const g3 = { days: ALL, every: { unit: "day", n: 3, start: TODAY }, log: [] };
+  assert.deepEqual(due(g3, "2026-11-20", 12), ["2026-11-25", "2026-11-28", "2026-12-01"], "nothing before it started");
+  // Every other Tuesday from Dec 1
+  const g2 = { days: [2], every: { unit: "week", n: 2, start: "2026-12-01" }, log: [] };
+  assert.deepEqual(due(g2, TODAY, 35), ["2026-12-01", "2026-12-15", "2026-12-29"]);
+  // Monthly on the 31st falls on the last day of shorter months
+  const gm = { days: ALL, every: { unit: "month", n: 1, dom: 31, start: "2026-12-31" }, log: [] };
+  assert.deepEqual(due(gm, "2026-12-01", 100), ["2026-12-31", "2027-01-31", "2027-02-28"]);
+  // Quarterly on the 15th
+  const gq = { days: ALL, every: { unit: "month", n: 3, dom: 15, start: "2026-12-15" }, log: [] };
+  assert.deepEqual(due(gq, "2026-12-01", 200), ["2026-12-15", "2027-03-15", "2027-06-15"]);
+  // Already checked in today: no longer due; old weekly routines behave as before
+  assert.equal(app.routineDue(Object.assign({}, g3, { log: [{ date: TODAY }] }), TODAY), false);
+  assert.equal(app.routineDue({ days: [3], log: [] }, TODAY), true);
+  // Labels
+  assert.equal(app.repeatLabel(g3), "Every 3 days");
+  assert.equal(app.repeatLabel({ days: ALL, every: { unit: "day", n: 2, start: TODAY } }), "Every other day");
+  assert.equal(app.repeatLabel(g2), "Every other Tue");
+  assert.equal(app.repeatLabel({ days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2026-12-01" } }), "Monthly on the 1st");
+  assert.equal(app.repeatLabel(gq), "Every 3 months on the 15th");
+  // The boss only counts the days it actually lands on this week (Mon Nov 23 – Sun Nov 29: Nov 25 and Nov 28)
+  const s = app.sampleState(TODAY);
+  s.quests = []; s.goals = [];
+  app.addGoal(s, { name: "Water", category: "Personal", difficulty: "Easy", target: null, days: ALL, every: { unit: "day", n: 3, start: TODAY } });
+  assert.equal(app.plannedDamage(s, TODAY), 2 * run("BOSS_DAMAGE.Easy"));
+  // Edit sheet: change "monthly on the 1st" to every 2 months on the 20th, then back to a plain daily routine
+  const rent = app.addGoal(s, { name: "Rent", category: "Personal", difficulty: "Easy", target: null, days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2026-12-01" } });
+  const form = (extra) => Object.assign({ name: "Rent", category: "Personal", difficulty: "Easy", time: "", days: [] }, extra);
+  app.applyEdit(s, "goal", rent.id, form({ repeat: "every", everyN: 2, everyUnit: "month", dom: 20 }), TODAY);
+  assert.deepEqual(plain(rent.every), { unit: "month", n: 2, dom: 20, start: "2026-12-20" });
+  app.applyEdit(s, "goal", rent.id, form({ repeat: "every", everyN: 2, everyUnit: "month", dom: 20 }), "2026-12-02");
+  assert.equal(rent.every.start, "2026-12-20", "saving without changes keeps the schedule");
+  app.applyEdit(s, "goal", rent.id, form({ repeat: "daily" }), TODAY);
+  assert.equal(rent.every, undefined);
+  assert.deepEqual(plain(rent.days), ALL);
+  // A one-off quest can become a repeat from the edit sheet
+  const q = quest(s);
+  app.applyEdit(s, "quest", q.id, form({ name: "Pay bill", repeat: "every", everyN: 3, everyUnit: "day" }), TODAY);
+  const made = s.goals.find((g) => g.name === "Pay bill");
+  assert.deepEqual(plain(made.every), { unit: "day", n: 3, start: TODAY });
+});

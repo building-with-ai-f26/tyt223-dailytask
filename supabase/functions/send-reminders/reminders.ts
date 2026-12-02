@@ -27,6 +27,20 @@ function weekday(date) {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
+// Longer repeats (goal.every = { unit: "day" | "week" | "month", n, start, dom }): same rule as the app's repeatsOn.
+function dayNum(date) { const [y, m, d] = date.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; }
+function mondayOf(date) { return addDays(date, -((weekday(date) + 6) % 7)); }
+export function repeatsOn(g, day) {
+  if (!Array.isArray(g.days) || !g.days.includes(weekday(day))) return false;
+  const e = g.every;
+  if (!e) return true;
+  if (day < e.start) return false;
+  if (e.unit === "day") return (dayNum(day) - dayNum(e.start)) % e.n === 0;
+  if (e.unit === "week") return Math.round((dayNum(mondayOf(day)) - dayNum(mondayOf(e.start))) / 7) % e.n === 0;
+  const [y, m, d] = day.split("-").map(Number), [sy, sm] = e.start.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return ((y - sy) * 12 + m - sm) % e.n === 0 && d === Math.min(e.dom, last);
+}
 function toMinutes(t) { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; }
 export function fmtTime(t) {
   const [h, m] = String(t).split(":").map(Number);
@@ -37,7 +51,7 @@ export function fmtTime(t) {
 export function todaysItems(state, today) {
   const quests = (state.quests || []).filter((q) => !q.done && q.day && q.day <= today)
     .map((q) => ({ key: "q" + q.id, name: q.name, time: q.time || null, overdue: !!q.dueDate && q.dueDate < today }));
-  const routines = (state.goals || []).filter((g) => Array.isArray(g.days) && g.days.includes(weekday(today)) && !(g.log || []).some((l) => l.date === today))
+  const routines = (state.goals || []).filter((g) => repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today))
     .map((g) => ({ key: "g" + g.id, name: g.name, time: g.time || null, overdue: false }));
   return quests.concat(routines);
 }

@@ -1576,7 +1576,7 @@
       let dmg = state.quests.filter((q) => q.day >= week[0] && q.day <= week[6]).reduce((n, q) => n + (BOSS_DAMAGE[q.difficulty] || 1), 0);
       for (const g of state.goals) {
         const per = BOSS_DAMAGE[g.difficulty] || 1;
-        dmg += g.days ? week.filter((d) => g.days.includes(parseDate(d).getDay())).length * per : g.target * per;
+        dmg += g.days ? week.filter((d) => repeatsOn(g, d)).length * per : g.target * per;
       }
       return dmg;
     }
@@ -1684,7 +1684,12 @@
     const EVERY_DAY_RE = /\b(?:every\s*day|each day|daily)\b/i;
     const WEEKDAYS_RE = /\b(?:every|each)\s+weekdays?\b/i;
     const EVERY_NAMED_RE = new RegExp("\\b(?:every|each)\\s+((?:" + DAY_PAT + ")(?:\\s*(?:,|\\/|and|&)\\s*(?:" + DAY_PAT + "))*)\\b", "i");
-    // "yoga mon/wed/fri", "mon wed fri", "tue and thu" at the end: two or more days repeat like "every …"
+    // Longer repeats. Monthly: "monthly", "every 2 months", "quarterly", "yearly", with the day from "on the 15th" /
+    // "the 1st of every month" (no day typed = the 1st). Groups: 1 day before, 2 the repeat words, 3 how many, 4 day after.
+    const MONTHLY_RE = /(?:^|\s)(?:(?:on\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)\s+(?:of\s+)?)?(every\s+(?:(other|\d{1,2}|two|three|four|six)\s+)?months?|each\s+month|monthly|quarterly|every\s+quarter|yearly|annually|every\s+year)(?:\s+on\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?)?(?!\w)/i;
+    // "every other day", "every 3 days", "every 2 weeks on fri", "every other tuesday", "biweekly"
+    const INTERVAL_RE = new RegExp("(?:^|\\s)(?:every\\s+(other|\\d{1,2}|two|three|four|five|six)\\s+(days?|weeks?)(?:\\s+on\\s+(" + DAY_PAT + "))?|every\\s+other\\s+(" + DAY_PAT + ")|(bi-?weekly|fortnightly))(?!\\w)", "i");
+    // "yoga mon/wed/fri", "mon wed fri" at the end: three or more days repeat like "every …"; two ("Sat and Sun") are one plan
     const DAY_LIST_RE = new RegExp("(?:^|\\s)(?:on\\s+)?((?:" + DAY_PAT + ")(?:(?:\\s*(?:,|\\/|&)\\s*|\\s+and\\s+|\\s+)(?:" + DAY_PAT + "))+)$", "i");
     const DUE_RE = new RegExp("\\b(?:by|due(?:\\s+(?:on|by))?|before)\\s+(" + datePat(DAY_PAT, true) + ")(?!\\w)", "i");
     const ON_RE = new RegExp("\\bon\\s+(" + datePat(DAY_PAT, true) + ")(?!\\w)", "i");
@@ -1829,14 +1834,28 @@
           name = found.rest;
         }
       }
-      if ((found = take(name, COUNT_RE))) {
+      let every = null;
+      const numWord = (w) => { w = w.toLowerCase(); return w === "other" ? 2 : WORD_NUMS[w] || Number(w); };
+      if ((found = take(name, MONTHLY_RE))) {
+        const m = found.match, words = m[2].toLowerCase();
+        const n = /quarter/.test(words) ? 3 : /year|annual/.test(words) ? 12 : m[3] ? numWord(m[3]) : 1;
+        ({ days, every } = makeRepeat("month", n, { dom: m[1] || m[4] || 1 }, today));
+        name = found.rest;
+      } else if ((found = take(name, INTERVAL_RE))) {
+        const m = found.match, dayWord = m[3] || m[4];
+        const unit = m[5] || m[4] || /^w/i.test(m[2] || "") ? "week" : "day";
+        const r = makeRepeat(unit, m[1] ? numWord(m[1]) : 2, { days: dayWord ? [DAY_INDEX[dayWord.toLowerCase().slice(0, 3)]] : null }, today);
+        days = r.days; every = r.every || null; name = found.rest;
+      }
+      if (days !== null) { /* a longer repeat was found: skip the weekly patterns */ }
+      else if ((found = take(name, COUNT_RE))) {
         const word = (found.match[1] || found.match[2]).toLowerCase();
         const n = WORD_NUMS[word] || Number(word);
         if (n >= 1 && n <= 21) { target = n; name = found.rest; }
       } else if ((found = take(name, WEEKLY_RE))) {
         target = 1; name = found.rest;
       }
-      if (target === null) {
+      if (target === null && days === null) {
         if ((found = take(name, EVERY_DAY_RE))) { days = [0, 1, 2, 3, 4, 5, 6]; name = found.rest; }
         else if ((found = take(name, WEEKDAYS_RE))) { days = [1, 2, 3, 4, 5]; name = found.rest; }
         else if ((found = take(name, EVERY_NAMED_RE))) {
@@ -1844,7 +1863,9 @@
           name = found.rest;
         }
         else if ((found = take(name, DAY_LIST_RE)) && !/^[A-Z]{3}\b/.test(found.match[1])) {
-          days = [...new Set(found.match[1].toLowerCase().match(/[a-z]+/g).filter((w) => w !== "and").map((w) => DAY_INDEX[w.slice(0, 3)]))].sort((a, b) => a - b);
+          const list = [...new Set(found.match[1].toLowerCase().match(/[a-z]+/g).filter((w) => w !== "and").map((w) => DAY_INDEX[w.slice(0, 3)]))].sort((a, b) => a - b);
+          if (list.length >= 3) days = list;
+          else { date = list.map((d) => addDays(today, (d - parseDate(today).getDay() + 7) % 7)).sort()[0]; dated = true; }   // the first of the two
           name = found.rest;
         }
       }
@@ -1866,7 +1887,7 @@
       if (dated) name = name.replace(/\s+(?:later|sometime|some\s+time|(?:the\s+)?week\s+of)$/i, "");   // "groceries later today"
       name = cleanName(name);
       if (!name) return { kind: "quest", name: cleanName(text), category: "Personal", difficulty: "Medium", date: today, dateType: "day", target: null, days: null, time: null };
-      return { kind: target !== null || days !== null ? "goal" : "quest", name, category: guessCategory(name), difficulty, date, dateType, target, days, time, dated };
+      return { kind: target !== null || days !== null ? "goal" : "quest", name, category: guessCategory(name), difficulty, date, dateType, target, days, time, dated, every: every || undefined };
     }
     function fromTemplate(template, blank, today) {
       const parsed = parseEntry(blank, today);
@@ -2205,6 +2226,7 @@
         id: state.nextId++, name: input.name, category: input.category, difficulty: input.difficulty,
         target: input.target, days: input.days, time: input.time || null, log: [],
       };
+      if (input.every) goal.every = Object.assign({}, input.every);
       state.goals.push(goal);
       return goal;
     }
@@ -2254,8 +2276,47 @@
       const week = weekDays(today);
       return goal.log.filter((l) => l.date >= week[0] && l.date <= week[6]).length;
     }
+    // ---------- Longer repeats: every N days / weeks / months ----------
+    // Optional goal.every = { unit: "day" | "week" | "month", n, start, dom (months only) }. `days` stays set, so
+    // everything that treats "has days" as "is a routine" keeps working; repeatsOn() decides which dates it lands on.
+    // Old saves have no `every` and behave exactly as before. Mirrored in send-reminders/reminders.ts.
+    function daysBetween(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 864e5); }
+    function lastDayOf(y, m) { return new Date(y, m + 1, 0).getDate(); }
+    function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+    function repeatsOn(g, day) {
+      if (!g.days || !g.days.includes(parseDate(day).getDay())) return false;
+      const e = g.every;
+      if (!e) return true;
+      if (day < e.start) return false;
+      if (e.unit === "day") return daysBetween(e.start, day) % e.n === 0;
+      if (e.unit === "week") return Math.round(daysBetween(weekDays(e.start)[0], weekDays(day)[0]) / 7) % e.n === 0;
+      const d = parseDate(day), s = parseDate(e.start);
+      const months = (d.getFullYear() - s.getFullYear()) * 12 + d.getMonth() - s.getMonth();
+      return months % e.n === 0 && d.getDate() === Math.min(e.dom, lastDayOf(d.getFullYear(), d.getMonth()));   // the 31st → last day
+    }
+    // { days, every } for a repeat that starts on or after `today`. Every 1 day / 1 week is a plain routine (no `every`).
+    function makeRepeat(unit, n, opts, today) {
+      n = Math.max(1, Math.min(99, Math.round(Number(n) || 1)));
+      const ALL = [0, 1, 2, 3, 4, 5, 6];
+      if (unit === "month") {
+        const dom = Math.max(1, Math.min(31, Math.round(Number(opts.dom) || 1)));
+        const t = parseDate(today);
+        for (let k = 0; ; k++) {
+          const first = new Date(t.getFullYear(), t.getMonth() + k, 1);
+          const d = dateStr(new Date(first.getFullYear(), first.getMonth(), Math.min(dom, lastDayOf(first.getFullYear(), first.getMonth()))));
+          if (d >= today) return { days: ALL, every: { unit: "month", n, dom, start: d } };
+        }
+      }
+      if (unit === "week") {
+        const days = opts.days && opts.days.length ? opts.days.slice().sort((a, b) => a - b) : [parseDate(today).getDay()];
+        let start = today;
+        while (!days.includes(parseDate(start).getDay())) start = addDays(start, 1);
+        return n > 1 ? { days, every: { unit: "week", n, start } } : { days };
+      }
+      return n > 1 ? { days: ALL, every: { unit: "day", n, start: today } } : { days: ALL };
+    }
     function routineDue(goal, day) {
-      return !!goal.days && goal.days.includes(parseDate(day).getDay()) && !goal.log.some((l) => l.date === day);
+      return repeatsOn(goal, day) && !goal.log.some((l) => l.date === day);
     }
     function checkInGoal(state, id, today) {
       const g = state.goals.find((x) => x.id === id);
@@ -2283,16 +2344,23 @@
       if (!item) return;
       Object.assign(item, { name: f.name, category: f.category, difficulty: f.difficulty, time: f.time || null });
       const days = f.repeat === "daily" ? [0, 1, 2, 3, 4, 5, 6] : f.repeat === "days" ? f.days : [];
+      const rep = f.repeat === "every" ? makeRepeat(f.everyUnit, f.everyN, { dom: f.dom, days: f.days }, today) : null;
       if (kind === "quest") {
-        if (days.length) {
+        if (rep || days.length) {
           state.quests = state.quests.filter((q) => q.id !== id);
-          addGoal(state, Object.assign({}, item, { target: null, days }));
+          addGoal(state, Object.assign({}, item, { target: null }, rep || { days }));
           return;
         }
         if (f.day) item.day = f.day < today ? today : f.day;
         item.dueDate = f.dueDate || null;
       } else if (item.days) {
-        if (days.length) { item.days = days; return; }
+        if (rep) {
+          // Saving without changing the repeat keeps its schedule (its start date) as it was
+          const same = item.every && rep.every && ["unit", "n", "dom"].every((k) => item.every[k] === rep.every[k]) && String(item.days) === String(rep.days);
+          if (!same) { item.days = rep.days; if (rep.every) item.every = rep.every; else delete item.every; }
+          return;
+        }
+        if (days.length) { item.days = days; delete item.every; return; }
         state.goals = state.goals.filter((g) => g.id !== id);
         addQuest(state, Object.assign({}, item, { date: today, dateType: "day" }), today);
       } else if (f.target >= 1 && f.target <= 21) {
@@ -2326,6 +2394,7 @@
     // Smart preview: applies the fields the user changed before saving.
     function repeatValue(p) {
       if (p.kind !== "goal") return "none";
+      if (p.every) return "custom";
       if (!p.days) return "x" + p.target;
       if (p.days.length === 7) return "daily";
       if (p.days.join() === "1,2,3,4,5") return "weekdays";
@@ -2339,10 +2408,10 @@
       if ("time" in ov) p.time = ov.time || null;
       if (ov.date) p.date = ov.date;
       if (ov.dateType) p.dateType = ov.dateType;
-      if (ov.repeat === "none") Object.assign(p, { kind: "quest", target: null, days: null });
-      else if (ov.repeat === "daily") Object.assign(p, { kind: "goal", target: null, days: [0, 1, 2, 3, 4, 5, 6] });
-      else if (ov.repeat === "weekdays") Object.assign(p, { kind: "goal", target: null, days: [1, 2, 3, 4, 5] });
-      else if (/^x\d+$/.test(ov.repeat || "")) Object.assign(p, { kind: "goal", target: Number(ov.repeat.slice(1)), days: null });
+      if (ov.repeat === "none") Object.assign(p, { kind: "quest", target: null, days: null, every: undefined });
+      else if (ov.repeat === "daily") Object.assign(p, { kind: "goal", target: null, days: [0, 1, 2, 3, 4, 5, 6], every: undefined });
+      else if (ov.repeat === "weekdays") Object.assign(p, { kind: "goal", target: null, days: [1, 2, 3, 4, 5], every: undefined });
+      else if (/^x\d+$/.test(ov.repeat || "")) Object.assign(p, { kind: "goal", target: Number(ov.repeat.slice(1)), days: null, every: undefined });
       return p;
     }
     function rewardEmoji(name) {
@@ -2399,6 +2468,13 @@
       };
     }
     function repeatLabel(g) {
+      if (g.every && g.days) {
+        const e = g.every, n = e.n;
+        if (e.unit === "day") return n === 2 ? "Every other day" : `Every ${n} days`;
+        if (e.unit === "week") return (n === 2 ? "Every other " : `Every ${n} weeks on `) + g.days.map((d) => DAY_NAMES[d]).join(", ");
+        if (n === 12) return "Yearly on " + nice(e.start, { month: "short", day: "numeric" });
+        return (n === 1 ? "Monthly" : `Every ${n} months`) + " on the " + ordinal(e.dom);
+      }
       if (!g.days) return g.target === 1 ? "Once a week" : g.target + " times a week";
       if (g.days.length === 7) return "Every day";
       if (g.days.join() === "1,2,3,4,5") return "Every weekday";
@@ -2758,7 +2834,7 @@
       const nowTime = state.dayOffset === 0 ? new Date().toTimeString().slice(0, 5) : null;
       const rows = [];
       state.quests.filter((q) => q.time && q.day === today).forEach((q) => rows.push({ time: q.time, c: catClass(q.category), html: questCard(q, today) }));
-      state.goals.filter((g) => g.time && g.days && g.days.includes(dow)).forEach((g) => rows.push({ time: g.time, c: catClass(g.category), html: goalCard(g, today) }));
+      state.goals.filter((g) => g.time && repeatsOn(g, today)).forEach((g) => rows.push({ time: g.time, c: catClass(g.category), html: goalCard(g, today) }));
       const todaysEvents = state.events.filter((e) => occursOn(e, today));
       todaysEvents.filter((e) => e.start).forEach((e) => rows.push({
         time: e.start, c: "",
@@ -5300,7 +5376,10 @@
       editing = { kind, id };
       const weeklyGoal = kind === "goal" && !item.days;
       const days = item.days || [];
-      const repeat = !days.length ? "none" : days.length === 7 ? "daily" : "days";
+      const repeat = item.every ? "every" : !days.length ? "none" : days.length === 7 ? "daily" : "days";
+      const ev = item.every || { unit: "day", n: 2, dom: 1 };
+      const unitOpts = [["day", "days"], ["week", "weeks"], ["month", "months"]]
+        .map(([v, l]) => `<option value="${esc(v)}" ${ev.unit === v ? "selected" : ""}>${l}</option>`).join("");
       openSheet(`<h2>Edit quest</h2>
         <form id="editForm">
           <label class="field">Name<input id="eName" required maxlength="160" value="${esc(item.name)}" /></label>
@@ -5318,8 +5397,14 @@
             <option value="none" ${repeat === "none" ? "selected" : ""}>Does not repeat</option>
             <option value="daily" ${repeat === "daily" ? "selected" : ""}>Every day</option>
             <option value="days" ${repeat === "days" ? "selected" : ""}>Weekly on chosen days</option>
+            <option value="every" ${repeat === "every" ? "selected" : ""}>Every few days, weeks or months</option>
           </select></label>
-          <div class="daypick" id="eDays" ${repeat === "days" ? "" : "hidden"}>${dayPickHtml(days)}</div>`}
+          <div class="twocol" id="eEvery" ${repeat === "every" ? "" : "hidden"}>
+            <label class="field">Every<input id="eEveryN" type="number" min="1" max="99" value="${esc(ev.n)}" /></label>
+            <label class="field">Unit<select id="eEveryUnit">${unitOpts}</select></label>
+          </div>
+          <label class="field" id="eDomField" ${repeat === "every" && ev.unit === "month" ? "" : "hidden"}>Day of the month<input id="eDom" type="number" min="1" max="31" value="${esc(ev.dom || 1)}" /></label>
+          <div class="daypick" id="eDays" ${repeat === "days" || (repeat === "every" && ev.unit === "week") ? "" : "hidden"}>${dayPickHtml(days)}</div>`}
           ${kind === "quest" && account.user && !item.done ? (item.sharedId ? `<p class="muted" style="margin:4px 0 0">${px("tankard", 14)} Shared with friends</p>`
             : `<button type="button" class="btn soft" data-action="share-open" data-id="${item.id}" style="margin-top:4px">${px("tankard", 14)} Invite friends to this quest</button>`) : ""}
           <div class="sheet-actions">
@@ -5351,7 +5436,16 @@
       return {
         name: val("eName").trim(), category: val("eCategory"), difficulty: val("eDifficulty"), day: val("eDay"), dueDate: val("eDue"),
         time: val("eTime"), repeat: val("eRepeat") || "none", days, target: Number(val("eTarget")),
+        everyN: Number(val("eEveryN")), everyUnit: val("eEveryUnit"), dom: Number(val("eDom")),
       };
+    }
+    // Edit sheet: show the day picker, the "every N" fields and the day-of-month field only when they apply.
+    function syncEditRepeat() {
+      if (!$("eRepeat")) return;
+      const r = $("eRepeat").value, unit = $("eEveryUnit") ? $("eEveryUnit").value : "";
+      $("eDays").hidden = !(r === "days" || (r === "every" && unit === "week"));
+      if ($("eEvery")) $("eEvery").hidden = r !== "every";
+      if ($("eDomField")) $("eDomField").hidden = !(r === "every" && unit === "month");
     }
     function resetTo(next) {
       state = next;
@@ -5801,7 +5895,7 @@
         if (e.target.dataset && e.target.dataset.setting === "sound") { state.sound = e.target.checked; save(); if (state.sound) chime("done"); return; }
         if (e.target.dataset && e.target.dataset.feedQuests) { setFeedQuests(e.target.dataset.feedQuests, e.target.checked); return; }
         if (e.target.id === "themeSelect") { state.theme = e.target.value; save(); render(); }
-        if (e.target.id === "eRepeat") $("eDays").hidden = e.target.value !== "days";
+        if (e.target.id === "eRepeat" || e.target.id === "eEveryUnit") syncEditRepeat();
         if (e.target.id === "icsFile" && e.target.files[0]) {
           const reader = new FileReader();
           reader.onload = () => {

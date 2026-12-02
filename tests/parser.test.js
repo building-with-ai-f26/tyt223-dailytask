@@ -178,3 +178,31 @@ test("everyday phrases: times of day, day after tomorrow, short day names, 'in 3
   assert.equal(parse("read chapter 5").dated, false);
   assert.equal(parse("talk to Sam later").name, "Talk to Sam later");
 });
+
+test("longer repeats: every other day, every 3 days, every other week/Tuesday, biweekly, monthly (on the date typed, else the 1st), quarterly, yearly", () => {
+  // TODAY is Wednesday 2026-11-25
+  const r = (t) => { const p = plain(parse(t)); return [p.kind, p.name, p.every, p.days]; };
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  assert.deepEqual(r("water plants every other day"), ["goal", "Water plants", { unit: "day", n: 2, start: "2026-11-25" }, ALL]);
+  assert.deepEqual(r("water plants every 3 days"), ["goal", "Water plants", { unit: "day", n: 3, start: "2026-11-25" }, ALL]);
+  assert.deepEqual(r("team sync every other week"), ["goal", "Team sync", { unit: "week", n: 2, start: "2026-11-25" }, [3]]);
+  assert.deepEqual(r("team sync biweekly"), ["goal", "Team sync", { unit: "week", n: 2, start: "2026-11-25" }, [3]]);
+  assert.deepEqual(r("1:1 every other tuesday"), ["goal", "1:1", { unit: "week", n: 2, start: "2026-12-01" }, [2]]);
+  assert.deepEqual(r("payroll every 2 weeks on fri"), ["goal", "Payroll", { unit: "week", n: 2, start: "2026-11-27" }, [5]]);
+  assert.deepEqual(r("pay rent monthly"), ["goal", "Pay rent", { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, ALL], "no date typed: the 1st");
+  assert.deepEqual(r("pay rent every month"), ["goal", "Pay rent", { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, ALL]);
+  assert.deepEqual(r("pay rent on the 1st of every month"), ["goal", "Pay rent", { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, ALL]);
+  assert.deepEqual(r("phone bill monthly on the 28th"), ["goal", "Phone bill", { unit: "month", n: 1, dom: 28, start: "2026-11-28" }, ALL]);
+  assert.deepEqual(r("credit card every month on the 15th"), ["goal", "Credit card", { unit: "month", n: 1, dom: 15, start: "2026-12-15" }, ALL]);
+  assert.deepEqual(r("haircut every 2 months"), ["goal", "Haircut", { unit: "month", n: 2, dom: 1, start: "2026-12-01" }, ALL]);
+  assert.deepEqual(r("estimated taxes quarterly on the 15th"), ["goal", "Estimated taxes", { unit: "month", n: 3, dom: 15, start: "2026-12-15" }, ALL]);
+  assert.deepEqual(r("renew domain yearly"), ["goal", "Renew domain", { unit: "month", n: 12, dom: 1, start: "2026-12-01" }, ALL]);
+  // Weekly things that already worked don't grow an `every`
+  assert.equal(plain(parse("gym every monday")).every, undefined);
+  assert.equal(plain(parse("read every day")).every, undefined);
+  // Two days without "every" are one plan (the first of them), not a repeat; "every" makes it repeat
+  const weekend = plain(parse("meet Sat and Sun"));
+  assert.deepEqual([weekend.kind, weekend.name, weekend.date, weekend.dated], ["quest", "Meet", "2026-11-28", true]);
+  assert.deepEqual(plain(parse("hike every sat and sun")).days, [0, 6]);
+  assert.deepEqual(plain(parse("yoga mon/wed/fri")).days, [1, 3, 5], "three or more days still repeat");
+});
