@@ -222,6 +222,9 @@
     .resched-row button { border: 1px solid var(--border-strong); background: #fff; border-radius: 8px; padding: 5px 11px; font-size: 13px; font-weight: 600; transition: border-color .15s, background .15s; }
     .resched-row button:hover { border-color: var(--accent); background: var(--accent-soft); }
     .resched-row input { width: auto; padding: 4px 8px; font-size: 13px; }
+    .resched-row .drop-btn { margin-left: auto; border-color: transparent; background: none; color: #9C4A36; }
+    .resched-row .drop-btn span { font-weight: 400; color: var(--muted); }
+    .resched-row .drop-btn:hover { border-color: #D7A08F; background: #FBEDE7; }
 
     /* ===== Schedule ===== */
     .tl-row { display: grid; grid-template-columns: 70px 16px minmax(0, 1fr); gap: 6px; }
@@ -467,7 +470,16 @@
     .feast { border: 1px solid var(--border); border-radius: 14px; background: var(--card); padding: 12px; }
     .feast-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
     .feast-head b { font-family: var(--serif); font-weight: 400; font-size: 19px; overflow-wrap: anywhere; }
-    .feast-head .muted { font-size: 12px; white-space: nowrap; }
+    .feast-head .muted { font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .feast-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; list-style: none; margin: 14px 0 6px; padding: 0; counter-reset: fs; }
+    .feast-steps li { display: grid; justify-items: center; text-align: center; gap: 3px; counter-increment: fs; }
+    .feast-steps li b { font-family: var(--serif); font-weight: 400; font-size: 15px; line-height: 1.15; }
+    .feast-steps li b::before { content: counter(fs) ". "; color: #A97E35; }
+    .feast-steps li span { font-size: 12px; color: var(--muted); line-height: 1.3; }
+    .how-list { margin: 0 0 14px; padding-left: 20px; text-align: left; }
+    .how-list li { margin: 0 0 8px; line-height: 1.45; }
+    .feast-help { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #C69A50; background: #FBF3E4; color: #8A6424; font: 700 12px/1 var(--sans); padding: 0; cursor: pointer; }
+    .feast-help::after { content: ""; position: absolute; inset: -12px; }   /* 44px tap area */
     .guests { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 0; position: relative; z-index: 1; }
     .guest { display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 600; max-width: 56px; overflow-wrap: anywhere; text-align: center; }
     .guest .face { width: 40px; height: 40px; }
@@ -1366,6 +1378,10 @@
     @media (prefers-reduced-motion: reduce) { .js-hero svg { animation: none; } }
     .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 1%; white-space: nowrap; padding-left: 12px; }
     .ledger td:first-child { white-space: nowrap; }
+    .ledger-note { font-size: 12px; margin: 6px 0 0; }
+    .chips.reward-ideas { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+    .reward-ideas .chip { display: inline-flex; align-items: center; gap: 6px; }
+    .reward-ideas .idea-cost { display: inline-flex; align-items: center; gap: 2px; font-family: var(--sans); font-size: 12px; color: #8A6424; font-variant-numeric: lining-nums tabular-nums; }
     @media (max-width: 520px) { .ledger th:nth-child(2), .ledger td:nth-child(2) { display: none; } }   /* phones: Coming up already lists the quests by day */
     @media (max-width: 1023px) { .analytics-note { padding: 0 64px; } }   /* clear of the thumb + */
     .ledger td.zero { color: var(--muted); font-weight: 400; }
@@ -2607,6 +2623,13 @@
     // Older saves stored an emoji; map those to the matching pixel art.
     const LEGACY_REWARD_ART = { "🧋": "boba", "🍿": "popcorn", "😴": "moon", "🥞": "pancake" };
     function rewardArt(r) { return SPRITES[r.art] ? r.art : LEGACY_REWARD_ART[r.emoji] || "gift"; }
+    // One-tap ideas for the Shop (testers found inventing a reward felt like more work). Prices match the sample journal.
+    const REWARD_IDEAS = [["Fancy coffee", 150], ["An episode of my show", 150], ["Boba run", 200], ["Dessert I've been craving", 250], ["Guilt-free nap", 250],
+      ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Something on my wishlist", 2000]];
+    function rewardIdeas(state, n = 4) {
+      const have = new Set(state.rewards.map((r) => r.name.trim().toLowerCase()));
+      return REWARD_IDEAS.filter(([name]) => !have.has(name.toLowerCase())).slice(0, n);
+    }
     function addReward(state, name, cost) {
       const reward = { id: state.nextId++, name, cost, art: rewardEmoji(name) };
       state.rewards.push(reward);
@@ -2864,6 +2887,7 @@
           <span class="muted">Move to</span>
           ${[["today", "Today"], ["tomorrow", "Tomorrow"], ["next-week", "Next week"]].map(([w, l]) => `<button data-action="resched" data-when="${w}" data-id="${q.id}">${l}</button>`).join("")}
           <input type="date" data-resched-date="${q.id}" min="${today}" aria-label="Pick a date for ${esc(q.name)}" />
+          <button class="drop-btn" data-action="drop-quest" data-id="${q.id}" aria-label="Drop ${esc(q.name)}, no XP">Drop quest <span>(no XP)</span></button>
         </div>` : ""}
       </article>`;
     }
@@ -3143,8 +3167,9 @@
         ${chroniclePanel(today)}
         ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
         ${feeds.length ? calLine : ""}
-        <div class="panel"><h3 class="stat-sum">${totals.completed} done · ${totals.xp} XP · ${totals.claimed} rewards</h3>
-          <div class="scroll"><table class="ledger"><tr><th>Day</th><th>Still to do</th><th class="num">Done</th><th class="num">XP</th><th class="num">Rewards</th></tr>${rows}</table></div>
+        <div class="panel"><h3 class="stat-sum">${totals.completed} done · ${totals.xp} XP · ${totals.claimed} Shop reward${totals.claimed === 1 ? "" : "s"} claimed</h3>
+          <div class="scroll"><table class="ledger"><tr><th>Day</th><th>Still to do</th><th class="num">Done</th><th class="num">XP</th><th class="num" title="Shop rewards you claimed that day">Claimed</th></tr>${rows}</table></div>
+          <p class="muted ledger-note">Claimed: rewards you cashed in from the Shop that day.</p>
         </div></div>`;
     }
     function gearItems() {
@@ -3204,6 +3229,8 @@
             <input style="flex:1 1 90px;width:auto" id="rCost" type="number" min="1" step="1" placeholder="Coins" required aria-label="Coin price" />
             <button class="btn">Add</button>
           </form>
+          ${rewardIdeas(state).length ? `<p class="muted" style="margin:12px 0 6px">No ideas? Tap one to add it:</p>
+          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)} <span class="idea-cost">${px("coin", 13)}${cost}</span></button>`).join("")}</div>` : ""}
         </div>
         ${featureOpen(state, "gear") ? `<h3 style="margin-top:18px">Power-ups</h3>
         <div class="shop">${shieldItem}</div>
@@ -3465,6 +3492,20 @@
       $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
       $("barLine").textContent = state.lifetimeXp ? into + " / " + span + " XP to level " + (level + 1) : "Finish a quest to earn your first XP";   // an empty bar reads as a hole otherwise
       renderMiniHud(level, into, span);
+    }
+    // Deletes a quest or goal; Undo brings it back. Shared quests are left on the server right away, so they get no Undo.
+    function removeItem(kind, id) {
+      const list = kind === "goal" ? state.goals : state.quests;
+      const at = list.findIndex((x) => x.id === id), item = list[at];
+      undoDelete = item && !item.sharedId ? { kind, item, index: at } : null;
+      if (kind === "goal") { state.goals = state.goals.filter((g) => g.id !== id); return; }
+      const gone = state.quests.find((q) => q.id === id);
+      if (gone && gone.autoKey) state.autoDismissed = (state.autoDismissed || []).concat(gone.autoKey).slice(-300);
+      if (gone && gone.sharedId) {   // leave it (or call it off, if it's yours) and never re-add it
+        state.sharedLeft = (state.sharedLeft || []).concat(gone.sharedId).slice(-200);
+        if (account.user) account.client.rpc("leave_shared_quest", { p_quest: gone.sharedId }).then(() => refreshShared(), () => {});
+      }
+      state.quests = state.quests.filter((q) => q.id !== id);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
     function focusCapture() {
@@ -5129,7 +5170,7 @@
 
     function tavernHero() {
       const friends = social.friends.filter((x) => x.status === "accepted");
-      return `<button class="tav-hero" data-action="feast-new" ${friends.length ? "" : "disabled"} aria-label="Gather your friends for a three-day feast">${pixelTavern()}
+      return `<button class="tav-hero" data-action="feast-new" ${friends.length ? "" : "disabled"} aria-label="Gather your friends for a feast">${pixelTavern()}
         <b>Gather your friends</b>
         <span>Feast together until Monday 6:00 AM. Every quest you finish brings food to the table.</span>
         ${friends.length ? '<span class="tav-cta">Start a feast</span>' : '<span class="hand">Add a friend below, then gather here</span>'}</button>`;
@@ -5155,13 +5196,20 @@
           (phase === "active" && invited.length ? `<p class="feast-note">${names(invited)} can still join this week.</p>` : "");
         if (phase === "over") below += `<button class="btn" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward</button>`;
       }
-      return `<div class="feast"><div class="feast-head"><b>Feast with ${names(others) || "friends"}</b><span class="muted">${when}</span></div>
+      return `<div class="feast"><div class="feast-head"><b>Feast with ${names(others) || "friends"}</b><span class="muted">${when}${phase === "active" || phase === "scheduled" ? `<button class="feast-help" data-action="how-feast" data-id="${f.id}" aria-label="How feast days work">?</button>` : ""}</span></div>
         ${feastTableArt(t, players)}${below}</div>`;
     }
     // The top of the Tavern: the tavern picture, or the feast table while you're in one.
     function feastTop(today) {
       const cur = currentFeast(today);
-      return `<div class="panel" style="margin-top:0">${cur ? feastCard(cur.f, cur.phase, feastToday()) : tavernHero()}</div>`;
+      return `<div class="panel" style="margin-top:0">${cur ? feastCard(cur.f, cur.phase, feastToday()) : tavernHero() + feastSteps()}</div>`;
+    }
+    // First-timers didn't know what a feast is: three pictured steps under the tavern, and the full story one tap away.
+    function feastSteps() {
+      const steps = [["tankard", "Invite up to " + FEAST_MAX_FRIENDS + " friends", "A team, not a race"], ["pancake", "Every quest brings a dish", "Your XP fills one shared table"],
+        ["chest", "Fill it by Monday", FEAST_REWARDS.full + " coins and a feast badge each"]];
+      return `<ol class="feast-steps">${steps.map(([icon, a, b]) => `<li>${px(icon, 30)}<b>${a}</b><span>${b}</span></li>`).join("")}</ol>
+        <div style="text-align:center"><button class="linkbtn" data-action="how-feast">How feasts work</button></div>`;
     }
     function openFeastInvite(preId) {
       const friends = social.friends.filter((x) => x.status === "accepted");
@@ -5920,6 +5968,19 @@
               <button class="btn" data-action="close-sheet">Back to my quests</button></div>`);
             return;
           }
+          case "how-feast": {
+            const f = btn.dataset.id ? (social.feasts || []).find((x) => String(x.id) === btn.dataset.id) : null;
+            const days = f ? feastLength(f) : 0, startName = f && f.start_day ? nice(f.start_day, { weekday: "long" }) : "";
+            openSheet(`<div class="info"><div style="margin:0 auto 8px;width:64px">${px("pancake", 64)}</div><h2>How feasts work</h2>
+              <p>A feast is a <b>team goal with friends</b>, not a competition. Everyone's quests bring food to one shared table.</p>
+              <ul class="how-list"><li>Start one from the tavern and invite up to ${FEAST_MAX_FRIENDS} friends. It begins as soon as one says yes.</li>
+                <li>The table needs <b>${FEAST_XP_PER_PERSON_DAY} XP per person</b> for each feast day they're in (about 3 quests a day). XP you earn anyway counts, so there's nothing extra to do.</li>
+                <li>Every feast ends <b>Monday at 6:00 AM</b>.${f && startName ? ` This one started on <b>${esc(startName)}</b>, so it has <b>${days} feast day${days === 1 ? "" : "s"}</b> and a smaller goal to match.` : " Starting on a Monday gives the full 7 days; a later start makes a shorter feast with a smaller goal."}</li>
+                <li>Fill the table and everyone gets <b>${FEAST_REWARDS.full} coins</b> and a feast badge. Half full still pays ${FEAST_REWARDS.half}, and every guest gets at least ${FEAST_REWARDS.base}.</li>
+                <li>A feast day runs from 6:00 AM to 6:00 AM, so late-night quests count for the day before. One feast at a time.</li></ul>
+              <button class="btn" data-action="close-sheet">Got it</button></div>`);
+            return;
+          }
           case "boss-how": {
             const info = bossInfo(ensureBoss(state, getToday()).id);
             openSheet(`<div class="info"><div class="boss-art" style="margin:0 auto 8px;width:72px">${spriteSvg(info.sprite)}</div><h2>${esc(info.name)}</h2>
@@ -5987,6 +6048,16 @@
             track("install_tip", { action: "dismiss" });
             break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
+          case "reward-idea": {
+            const idea = REWARD_IDEAS.find(([n]) => n === btn.dataset.name);
+            if (!idea) return;
+            addReward(state, idea[0], idea[1]);
+            state.onboard = Object.assign({}, state.onboard, { reward: true });
+            track("reward_idea_added", { cost: idea[1] });
+            save(); render();
+            toast(`Added to your Shop: ${idea[0]} (${idea[1]} coins).`, "gift");   // toast() escapes
+            return;
+          }
           case "paste-open": if (!account.user) { openAuth("login", "Log in to paste notes and let AI find your quests.", true); return; } openPaste(); return;
           case "paste-add": addPastedQuests(); return;
           case "paste-back": openPaste(pasteDraft.text); return;
@@ -6054,25 +6125,17 @@
             if (f.name) { state.templates.push({ text: f.name, category: f.category, difficulty: f.difficulty }); save(); render(); toast("Template saved"); }
             return;
           }
-          case "delete-item": {
-            const list = editing.kind === "goal" ? state.goals : state.quests;
-            const at = list.findIndex((x) => x.id === editing.id), item = list[at];
-            // Undo brings it back; shared quests are left on the server right away, so they get no Undo
-            undoDelete = item && !item.sharedId ? { kind: editing.kind, item, index: at } : null;
-            if (editing.kind === "goal") state.goals = state.goals.filter((g) => g.id !== editing.id);
-            else {
-              const gone = state.quests.find((q) => q.id === editing.id);
-              if (gone && gone.autoKey) state.autoDismissed = (state.autoDismissed || []).concat(gone.autoKey).slice(-300);
-              if (gone && gone.sharedId) {   // leave it (or call it off, if it's yours) and never re-add it
-                state.sharedLeft = (state.sharedLeft || []).concat(gone.sharedId).slice(-200);
-                if (account.user) account.client.rpc("leave_shared_quest", { p_quest: gone.sharedId }).then(() => refreshShared(), () => {});
-              }
-              state.quests = state.quests.filter((q) => q.id !== editing.id);
-            }
+          case "delete-item":
+            removeItem(editing.kind, editing.id);
             closeSheet();
             if (undoDelete) toast("Quest deleted", "scroll", { id: "undo-delete", label: "Undo" });
             break;
-          }
+          case "drop-quest":   // "I'm not doing this": gone without XP (from the card's move menu)
+            removeItem("quest", id);
+            reschedFor = null;
+            track("quest_dropped");
+            if (undoDelete) toast("Quest dropped. No XP, no harm done.", "scroll", { id: "undo-delete", label: "Undo" });
+            break;
           case "mode": todayMode = btn.dataset.mode; tab = "today"; break;
           case "pmode": profileMode = btn.dataset.mode; tab = "profile"; break;
           case "undo-add":

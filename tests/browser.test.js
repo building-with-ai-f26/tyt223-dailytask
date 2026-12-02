@@ -725,3 +725,45 @@ test("Login code: falls back to the backup CDN, reports why it failed (no person
     return r;` });
   allTrue(out);
 });
+
+test("Clearer Week and Tavern: the ledger says what Claimed means, feasts explain their length, and the Shop offers one-tap reward ideas", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    tab = "week"; render(); await w(30);
+    r.ledger = /Shop rewards? claimed/.test(q("#view .stat-sum").textContent) && /Claimed: rewards you cashed in from the Shop/.test(q("#view").textContent);
+    // a feast that started on a Wednesday: the ? explains why it's short
+    social.feasts = [{ id: 9, start_day: "2026-12-02", end_day: "2026-12-06", status: "active", players: [{ me: true, name: "Me", status: "accepted", xp: 0 }, { name: "Ana", status: "accepted", xp: 0 }] }];
+    r.help = !!feastCard(social.feasts[0], "active", "2026-12-02").match(/data-action="how-feast"/);
+    document.body.insertAdjacentHTML("beforeend", '<button id="tmpHow" data-action="how-feast" data-id="9">?</button>'); q("#tmpHow").click(); await w(40);
+    r.explains = !sheet().hidden && /Monday at 6:00 AM/.test(sheet().textContent) && /Wednesday/.test(sheet().textContent) && /5 feast days/.test(sheet().textContent) && /team goal/.test(sheet().textContent);
+    closeSheet(); q("#tmpHow").remove();
+    // reward ideas: one tap adds it, and it leaves the idea list
+    tab = "shop"; render(); await w(30);
+    const chip = q('#view [data-action="reward-idea"]'); const name = chip.dataset.name;
+    chip.click(); await w(40);
+    r.added = state.rewards.some((x) => x.name === name) && state.onboard.reward === true;
+    r.goneFromIdeas = ![...document.querySelectorAll('#view [data-action="reward-idea"]')].some((c) => c.dataset.name === name);
+    return r;` });
+  allTrue(out);
+});
+
+test("Drop quest: the card's move menu can drop a quest without XP, and Undo brings it back", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    const t = getToday(), qq = addQuest(state, { name: "Clean the garage", category: "Personal", difficulty: "Hard", date: t, dateType: "day" }, t);
+    const xp = state.lifetimeXp, coins = state.spendableXp;
+    tab = "today"; render(); await w(30);
+    q('[data-action="resched-menu"][data-id="' + qq.id + '"]').click(); await w(30);
+    q('[data-action="drop-quest"][data-id="' + qq.id + '"]').click(); await w(40);
+    r.gone = !state.quests.some((x) => x.id === qq.id) && !q('.circle[data-id="' + qq.id + '"]');
+    r.noXp = state.lifetimeXp === xp && state.spendableXp === coins;
+    r.undo = /dropped/.test(document.getElementById("toast").textContent);
+    q('#toast [data-action="undo-delete"]').click(); await w(40);
+    r.back = state.quests.some((x) => x.id === qq.id && !x.done);
+    return r;` });
+  allTrue(out);
+});
