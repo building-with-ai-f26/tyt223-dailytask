@@ -574,3 +574,37 @@ test("round 4: one sample button with a working/student switch; map labels never
     return r;` });
   allTrue(out);
 });
+
+test("Design batch: the Undo toast has a × and closes once Undo no longer applies; Week shows the week at a glance; badges share the XP line", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const toastEl = () => document.getElementById("toast");
+    localStorage.clear();
+    await until(() => !!q('[data-action="welcome-sample"]')); q('[data-action="welcome-sample"]').click();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();
+    const t = getToday();
+    const a = addQuest(state, { name: "Toast test one", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t);
+    const b = addQuest(state, { name: "Toast test two", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t);
+    tab = "today"; todayMode = "quests"; render();
+    q('.circle[data-id="' + a.id + '"]').click();
+    r.undoShown = await until(() => !toastEl().hidden && !!q('#toast [data-action="undo-complete"]'));
+    r.hasDismiss = !!q('#toast [data-action="toast-close"]') && q('#toast [data-action="toast-close"]').getAttribute("aria-label") === "Dismiss";
+    q('#toast [data-action="toast-close"]').click();
+    r.dismissed = await until(() => toastEl().hidden);
+    r.stillDone = a.done === true;
+    // Doing something else closes the Undo toast instead of leaving a dead button
+    q('.circle[data-id="' + b.id + '"]').click();
+    await until(() => !toastEl().hidden && !!q('#toast [data-action="undo-complete"]'));
+    q('[data-action="mode"][data-mode="schedule"]').click();
+    r.closesWhenStale = await until(() => toastEl().hidden);
+    todayMode = "quests";
+    // Week at a glance: seven days, today marked
+    tab = "week"; render();
+    r.weekStrip = await until(() => document.querySelectorAll(".week-strip .ws-day").length === 7 && document.querySelectorAll(".week-strip .ws-day.today").length === 1);
+    // Badges sit on the XP line (one row), not below it
+    state.lifetimeXp = levelStart(6) + 10; tab = "today"; render();
+    r.badgesInRow = await until(() => document.querySelectorAll(".xprow .hud-badge").length >= 3);
+    const row = q(".xprow"), line = q("#barLine");
+    r.oneRow = Math.abs(row.getBoundingClientRect().height - Math.max(line.getBoundingClientRect().height, 24)) < 4;
+    return r;` });
+  allTrue(out);
+});

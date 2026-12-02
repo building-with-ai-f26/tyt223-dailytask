@@ -645,7 +645,10 @@
     .boss-sub { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
     .hp { height: 12px; border-radius: 3px; background: #E9DCC5; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); overflow: hidden; }
     .hp div { height: 100%; background: linear-gradient(180deg, #D46A55, #A8402F); transition: width .5s cubic-bezier(.2, .9, .3, 1);
-      background-image: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255, 255, 255, .18) 9px 10px), linear-gradient(180deg, #D46A55, #A8402F); }
+      }
+    /* Ink ticks across the whole bar, like the XP bar (they stay put as the boss loses HP) */
+    .hp { position: relative; }
+    .hp::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(48, 40, 32, .16) calc(10% - 1px) 10%); pointer-events: none; }
     .hp-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 12px; margin-top: 4px; color: var(--muted); }
     .hp-text span { white-space: nowrap; }
     .hp-text b { font-family: "Jersey 10", var(--sans, sans-serif); font-size: 16px; color: var(--danger); font-weight: 400; }
@@ -1225,6 +1228,39 @@
     .save-bar { width: 80%; height: 5px; border-radius: 4px; background: var(--gold-soft); overflow: hidden; }
     .save-bar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
     .save-up span { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+    /* ===== Design batch (Dec 2) ===== */
+    /* Toasts: message, optional Undo, and a × to dismiss */
+    #toast:not([hidden]) { display: flex; align-items: center; gap: 8px; padding-right: 6px; width: max-content; max-width: min(calc(100% - 32px), 480px); }
+    #toast .toast-msg { flex: 1; min-width: 0; }
+    #toast .toast-x { flex: none; width: 32px; height: 32px; margin: -6px 0; border: 0; background: none; color: inherit; opacity: .75; font-size: 20px; line-height: 1; cursor: pointer; border-radius: 50%; }
+    #toast .toast-x:hover, #toast .toast-x:focus-visible { opacity: 1; background: rgba(255, 248, 236, .12); }
+    /* Header: badges share the XP line instead of adding a row */
+    .xprow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .xprow .xptext { margin-top: 0; }
+    .xprow .hud-badges { margin-top: 0; flex-wrap: nowrap; gap: 0; }
+    .xprow .hud-badge { width: 22px; height: 22px; }
+    .xprow .hud-badge + .hud-badge { margin-left: -5px; }   /* a small overlapping stack, like coins */
+    .xprow .hud-badge:hover, .xprow .hud-badge:focus-visible { position: relative; z-index: 1; }
+    /* Week at a glance */
+    .week-strip { list-style: none; margin: 2px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .ws-day { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 0 7px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); min-height: 70px; }
+    .ws-dow { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .ws-day b { font-family: var(--sans); font-size: 17px; font-variant-numeric: lining-nums; line-height: 1.1; }
+    .ws-dots { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--accent); height: 10px; }
+    .ws-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .ws-done { font-size: 11px; font-weight: 700; color: var(--accent); }
+    .ws-day.past { opacity: .62; }
+    .ws-day.today { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .ws-day.today .ws-dow, .ws-day.today b, .ws-day.today .ws-done, .ws-day.today .ws-dots { color: #FFF8EC; }
+    .ws-day.today .ws-dots i { background: #F2D58A; }
+    /* Phone tabs: the selected bookmark gets a gold label and a gold mark; the others step back */
+    @media (max-width: 1023px) {
+      .tabs button:not(.active) { color: rgba(217, 205, 182, .8); }
+      .tabs button.active { color: #F2D58A; }
+      .tabs button.active::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 18px; height: 2px; margin-left: -9px; border-radius: 2px; background: #E2C17F; }
+    }
+    /* Tavern: a smaller picture on phones so the feast button and your card show sooner */
+    @media (max-width: 520px) { .tav-art.pixel { max-width: 236px; } }
   </style>
 </head>
 <body>
@@ -1288,8 +1324,7 @@
         <div class="counters"><span id="coinLine"></span><span id="streakLine"></span></div>
       </div>
       <div class="xpbar"><div id="barFill" style="width:0"></div></div>
-      <div class="xptext" id="barLine"></div>
-      <div class="hud-badges" id="hudBadges"></div>
+      <div class="xprow"><div class="xptext" id="barLine"></div><div class="hud-badges" id="hudBadges"></div></div>
       <div id="getApp"></div>
     </div>
   </header>
@@ -2943,6 +2978,14 @@
       const upcoming = state.quests.filter((q) => !q.done && q.day > today).sort((a, b) => a.day.localeCompare(b.day));
       const holidays = state.events.filter((e) => e.source === "holiday" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
       const totals = { completed: 0, xp: 0, claimed: 0 };
+      // The week at a glance: one cell per day, dots for what's open, ✓N for what's done
+      const strip = `<ol class="week-strip" aria-label="This week">${weekDays(today).map((d) => {
+        const s = daySummary(state, d), open = d < today ? 0 : s.planned.length;
+        const dots = open ? `<span class="ws-dots" aria-hidden="true">${"<i></i>".repeat(Math.min(open, 4))}${open > 4 ? "+" : ""}</span>` : "";
+        const done = s.completed ? `<span class="ws-done">✓${s.completed}</span>` : "";
+        const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
+        return `<li class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</li>`;
+      }).join("")}</ol>`;
       const rows = weekDays(today).map((d) => {
         const s = daySummary(state, d);
         totals.completed += s.completed; totals.xp += s.xp; totals.claimed += s.claimed;
@@ -2956,6 +2999,7 @@
         <button class="linkbtn" data-action="mode" data-mode="schedule">${feeds.length ? "Manage calendars" : "Connect a calendar"}</button></div>`;
       // What you can act on comes first (coming up, goals), then the boss and chronicle, then calendars and totals.
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
+        ${strip}
         ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
         ${weekly.length ? `<h3 style="margin-top:14px">Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
@@ -3298,12 +3342,14 @@
     function toast(message, icon, action) {
       const el = $("toast");
       toast.last = [message, icon, action];
-      el.innerHTML = (icon ? px(icon, 18) : "") + esc(message) +
-        (action ? `<button class="toast-btn" data-action="${action.id}">${esc(action.label)}</button>` : "");
+      el.innerHTML = (icon ? px(icon, 18) : "") + `<span class="toast-msg">${esc(message)}</span>` +
+        (action ? `<button class="toast-btn" data-action="${esc(action.id)}">${esc(action.label)}</button>` : "") +
+        '<button class="toast-x" data-action="toast-close" aria-label="Dismiss">×</button>';
       el.hidden = false;
       clearTimeout(toast.timer);
-      toast.timer = setTimeout(() => { el.hidden = true; }, action ? 6000 : 3000);
+      toast.timer = setTimeout(() => { el.hidden = true; }, action ? 5000 : 3000);
     }
+    function closeToast() { clearTimeout(toast.timer); toastParked = null; $("toast").hidden = true; }
     const FX_COLORS = ["#C69A50", "#E2C17F", "#839B82", "#A9802F", "#F4E7CC"];
     function burst(el) {
       const r = el.getBoundingClientRect();
@@ -5522,7 +5568,11 @@
         const id = Number(btn.dataset.id);
         const action = btn.dataset.action;
         // Undo only covers the latest completion; any other change closes that window.
-        if (lastCompletion && !["undo-complete", "moment-next", "complete", "check-in"].includes(action)) lastCompletion = null;
+        if (lastCompletion && !["undo-complete", "moment-next", "complete", "check-in"].includes(action)) {
+          lastCompletion = null;
+          if (document.querySelector('#toast [data-action="undo-complete"]')) closeToast();   // don't leave an Undo that no longer works
+        }
+        if (action === "toast-close") { closeToast(); return; }
         if (/^(friend|hero|feast)-/.test(action)) { socialAction(action, btn); return; }
         if (/^share-/.test(action)) { shareAction(action, btn); return; }
         switch (action) {
