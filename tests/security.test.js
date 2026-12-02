@@ -33,11 +33,13 @@ test("no secret keys in the page; only the public Supabase key", () => {
   assert.match(key, /^sb_publishable_/, "the app must only ever hold the publishable key");
 });
 
-test("the Supabase library is a pinned version with an integrity hash", () => {
-  const m = html.match(/const SUPABASE_JS = \{ src: "([^"]+)", integrity: "([^"]+)" \}/);
+test("the Supabase library is a pinned version with an integrity hash, and the backup CDN serves the same version", () => {
+  const m = html.match(/const SUPABASE_JS = \{ src: "([^"]+)", backup: "([^"]+)", integrity: "([^"]+)" \}/);
   assert.ok(m, "SUPABASE_JS not found");
-  assert.match(m[1], /@supabase\/supabase-js@\d+\.\d+\.\d+\//, "exact version");
-  assert.match(m[2], /^sha384-/);
+  assert.match(m[1], /^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@\d+\.\d+\.\d+\//, "exact version");
+  assert.match(m[2], /^https:\/\/unpkg\.com\/@supabase\/supabase-js@\d+\.\d+\.\d+\//, "exact version on the backup");
+  assert.equal(m[1].split("supabase-js@")[1], m[2].split("supabase-js@")[1], "both CDNs serve the same file");
+  assert.match(m[3], /^sha384-/);
 });
 
 test("calendar allow-list: the server rule and the app's copy agree", async () => {

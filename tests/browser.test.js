@@ -700,3 +700,28 @@ test("Map follows levels: the XP line opens the map, reaching a landmark level p
     return r;` });
   allTrue(out);
 });
+
+test("Login code: falls back to the backup CDN, reports why it failed (no personal data), and Try again recovers", { skip, timeout: 120000 }, async () => {
+  const fake = `window.supabase = { createClient() { let cb = null; setTimeout(() => cb && cb("INITIAL_SESSION", null), 0);
+    const ok = (d) => Promise.resolve(Object.assign({ error: null }, d || {}));
+    return { auth: { onAuthStateChange(f) { cb = f; return { data: { subscription: { unsubscribe() {} } } }; } },
+      from() { return { select() { return { eq() { return { maybeSingle() { return ok({ data: null }); } }; } }; } }; }, rpc() { return ok({ data: [] }); } }; } };`;
+  const out = await runInBrowser({ accounts: "fake", fake, driver: `
+    const r = {}; const sent = []; track = (e, p) => sent.push([e, p]);
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    // jsDelivr blocked: the backup CDN loads the same file
+    SUPABASE_JS.src = "/blocked-cdn.js"; SUPABASE_JS.backup = "/fake-supabase.js";
+    account.status = "loading"; initAccounts();
+    r.backupWorks = await until(() => account.status === "out") && sent.some(([e]) => e === "accounts_backup_cdn");
+    // both blocked: a clear message, a reason for PostHog, and a Try again button
+    SUPABASE_JS.backup = "/also-blocked.js"; tab = "profile"; account.status = "loading"; initAccounts();
+    r.unavailable = await until(() => account.status === "unavailable" && !!q('#view [data-action="accounts-retry"]'));
+    const ev = sent.find(([e]) => e === "accounts_unavailable");
+    r.reason = !!ev && ev[1].reason === "download" && Object.keys(ev[1]).sort().join() === "online,reason,retry";
+    r.message = /VPN or ad blocker/.test(q("#view").textContent);
+    // the network comes back: Try again logs in normally
+    SUPABASE_JS.backup = "/fake-supabase.js"; q('#view [data-action="accounts-retry"]').click();
+    r.retryWorks = await until(() => account.status === "out" && !!q('#view [data-action="auth-open"]'));
+    return r;` });
+  allTrue(out);
+});

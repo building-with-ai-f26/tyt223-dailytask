@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <!-- Security: only these sites may run scripts or receive data from this page. Update it when adding a new outside service. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://vewmdwohvtruavpcsrow.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://date.nager.at; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://vewmdwohvtruavpcsrow.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://date.nager.at; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'" />
   <title>DailyQuest</title>
   <!-- Home-screen app: name, icon and colors when installed (iPhone: Share > Add to Home Screen) -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -1343,9 +1343,10 @@
     /* Locked features: a clear, faded preview (blur read as broken) */
     .lf-preview { filter: saturate(.5); opacity: .45; }
     .analytics-note a { color: var(--accent); font-weight: 600; }
-    /* Phones: a + near the thumb once the quest box has scrolled away */
+    /* Phones: a quill near the thumb once the quest box has scrolled away (a "+" read as "back to top") */
     #thumbAdd { display: none; position: fixed; z-index: 30; right: 16px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; border: 0; border-radius: 50%;
-      background: var(--accent); color: #FFF8EC; font-size: 28px; line-height: 1; box-shadow: 0 0 0 2px #C69A50, 0 6px 14px rgba(20, 40, 30, .35); }
+      background: radial-gradient(circle at 35% 30%, #3E7660, var(--accent) 70%); color: #FFF8EC; line-height: 1; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .14), 0 0 0 2px #C69A50, 0 6px 14px rgba(20, 40, 30, .35); }
+    #thumbAdd .px { width: 28px; height: 28px; transform: translate(1px, -1px); filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .25)); }
     @media (max-width: 1023px) { body.past-header[data-screen="today"] #thumbAdd { display: grid; place-items: center; } }
     body:has(#toast:not([hidden])) #thumbAdd, body:has(#sheetOverlay:not([hidden])) #thumbAdd { display: none !important; }
     /* The XP line in the header opens the journey map */
@@ -1438,7 +1439,7 @@
     </div>
   </header>
   <div id="miniHud" aria-hidden="true"></div>
-  <button type="button" id="thumbAdd" data-action="thumb-add" aria-label="Write a new quest">+</button>
+  <button type="button" id="thumbAdd" data-action="thumb-add" aria-label="Write a new quest" title="Write a new quest"></button>
 
   <main class="wrap">
     <section class="quick" id="quickAdd">
@@ -1535,6 +1536,7 @@
       compass: ["....KKKKK....", "..KKNNNNNKK..", ".KNCCCRCCCNK.", ".KNCCCRCCCNK.", "KNCCCRRRCCCNK", "KNCCCRRRCCCNK", "KNCCCCYCCCCNK", "KNCCCSSSCCCNK", "KNCCCSSSCCCNK", ".KNCCCSCCCNK.", ".KNCCCSCCCNK.", "..KKNNNNNKK..", "....KKKKK...."],
       scroll: [".KKKKKKKKKK..", "KNNKCCCCCCCK.", "KNNKCCCCCCCK.", ".KKCNNNNNCCK.", "...KCCCCCCCK.", "...KCNNNNCCK.", "...KCCCCCCCK.", "...KCNNNCCCK.", "...KCCCCCCCKK", "..KKKKKKKKNNK", "..KCCCCCCKNNK", "...KKKKKKKKK."],
       tankard: ["..KKKKKK....", ".KWWWWWWK...", "KWWWWWWWWK..", "KKKKKKKKKKK.", ".KYYYYYYKNNK", ".KYOYYYYK..K", ".KYYYYOYK..K", ".KYYYYYYK..K", ".KYOYYYYKNNK", ".KYYYYYYKK..", ".KKKKKKKK..."],
+      quill: ["........KKK.", ".......KWWWK", "......KWWCWK", ".....KWWCWK.", "....KWWCWK..", "...KWWCWK...", "...KWCWK....", "..KYCKK.....", "..KYK.......", ".KYK........", ".KK.........", "K..........."],
       vine: ["...........TT.", ".........TTGGT", "........TGGGT.", "....TT..TGGT..", "...TGGT.TT....", "..TGGGGTT.....", "...TGGTN......", "....TTN.......", "......N..TT...", ".....N..TGGT..", "....N..TGGGGT.", "...N....TGGT..", "..N......TT...", ".N............"],
     };
     // Draws a sprite as a crisp inline SVG. Decorative: always paired with visible text.
@@ -3456,6 +3458,7 @@
       if (gear.frame) $("avatar").dataset.frame = gear.frame; else delete $("avatar").dataset.frame;
       $("levelLine").innerHTML = "Level " + level + (title ? ` <span class="gear-title">· ${esc(title.name)}</span>` : "");
       $("tabAvatar").innerHTML = mascotSvg(state.avatar);
+      if (!$("thumbAdd").firstChild) $("thumbAdd").innerHTML = px("quill", 28);
       $("hudBadges").innerHTML = BADGES.filter((b) => level >= b.level).map((b) => `<button class="hud-badge" data-action="badge-info" data-level="${b.level}" title="${esc(b.name)}" aria-label="Badge: ${esc(b.name)}">${px(b.icon, 14)}</button>`).join("");
       $("coinLine").innerHTML = px("coin", 18) + state.spendableXp;
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
@@ -3906,7 +3909,8 @@
     // Leave both empty to turn accounts off; the app then works exactly as before, saved in this browser only.
     const SUPABASE_URL = "https://vewmdwohvtruavpcsrow.supabase.co";
     const SUPABASE_KEY = "sb_publishable_5MQhp8jnhpGdcqwYnwyxSA_3z3YRx8a";   // public by design; safe because of Row Level Security
-    const SUPABASE_JS = { src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js", integrity: "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" };
+    // backup: the same file from a second CDN, for networks that block jsDelivr; the integrity hash still has to match.
+    const SUPABASE_JS = { src: "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js", backup: "https://unpkg.com/@supabase/supabase-js@2.118.0/dist/umd/supabase.js", integrity: "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" };
     const SYNC_KEY = "dailyquest.sync";   // this browser's sync bookkeeping, kept apart from the game save
     const account = { client: null, user: null, status: SUPABASE_URL && SUPABASE_KEY ? "loading" : "off", sync: "saved", pushing: false, again: false, timer: null, cloudRow: null };
     let authMode = "login", authEmailSent = "";   // the email typed last, reused across login screens
@@ -3919,26 +3923,38 @@
     function appUrl() { return location.origin + location.pathname; }
 
     // Loads Supabase only when accounts are set up, without slowing the first paint.
-    function initAccounts() {
+    // Tries jsDelivr, then the backup CDN. If neither works, PostHog hears why (no personal data):
+    // "download" = the file never arrived (blocked network, VPN, ad blocker); "run" = it arrived but this browser couldn't run it.
+    function initAccounts(retry) {
       if (account.status === "off") return;
-      const el = document.createElement("script");
-      el.src = SUPABASE_JS.src;
-      el.integrity = SUPABASE_JS.integrity;
-      el.crossOrigin = "anonymous";
-      el.onload = () => {
-        try {
-          account.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce" } });
-        } catch (e) { account.status = "unavailable"; refreshAccountUi(); return; }
-        account.status = "out";
-        // Supabase advises not to call it from inside this callback directly, hence the setTimeout.
-        account.client.auth.onAuthStateChange((event, session) => setTimeout(() => onAuthChange(event, session), 0));
+      const sources = [SUPABASE_JS.src, SUPABASE_JS.backup].filter(Boolean);
+      const fail = (reason) => {
+        account.status = "unavailable";
+        track("accounts_unavailable", { reason, retry: !!retry, online: navigator.onLine !== false });
         refreshAccountUi();
       };
-      el.onerror = () => { account.status = "unavailable"; refreshAccountUi(); };
-      document.head.appendChild(el);
+      const load = (i) => {
+        const el = document.createElement("script");
+        el.src = sources[i];
+        el.integrity = SUPABASE_JS.integrity;
+        el.crossOrigin = "anonymous";
+        el.onload = () => {
+          try {
+            account.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: "pkce" } });
+          } catch (e) { fail("run"); return; }
+          account.status = "out";
+          if (i > 0) track("accounts_backup_cdn");
+          // Supabase advises not to call it from inside this callback directly, hence the setTimeout.
+          account.client.auth.onAuthStateChange((event, session) => setTimeout(() => onAuthChange(event, session), 0));
+          refreshAccountUi();
+        };
+        el.onerror = () => { el.remove(); if (i + 1 < sources.length) load(i + 1); else fail("download"); };
+        document.head.appendChild(el);
+      };
+      load(0);
     }
     function refreshAccountUi() {
-      if (tab === "profile" && $("sheetOverlay").hidden) render();
+      if ((tab === "profile" || tab === "tavern") && $("sheetOverlay").hidden) render();   // both show the login card
       const line = $("syncLine");
       if (line) line.innerHTML = syncText();
     }
@@ -5294,7 +5310,7 @@
 
     function loginActions() {
       return account.status === "loading" ? '<p class="muted" style="margin:0">Opening the journal…</p>'
-        : account.status === "unavailable" ? '<p class="muted" style="margin:0">Can\'t reach the login server right now. Check your connection and try again.</p>'
+        : account.status === "unavailable" ? '<p class="muted" style="margin:0 0 8px">Can\'t reach the login server right now. Try mobile data, or turn off a VPN or ad blocker.</p><button class="btn soft sm" data-action="accounts-retry">Try again</button>'
         : '<div class="toolbar"><button class="btn" data-action="auth-open" data-mode="signup">Create free account</button><button class="btn soft" data-action="auth-open" data-mode="login">Log in</button></div>';
     }
     function renderTavern(today) {
@@ -5396,7 +5412,7 @@
     async function checkPush() {
       try { pushInfo.on = Boolean(await currentPushSub()); } catch (e) { pushInfo.on = false; }
       pushInfo.checked = true;
-      if (tab === "profile" && $("sheetOverlay").hidden) render();
+      if ((tab === "profile" || tab === "tavern") && $("sheetOverlay").hidden) render();   // both show the login card
     }
     // Reminder controls, shown inside the app panel once DailyQuest runs from the home screen.
     function reminderControls() {
@@ -5460,7 +5476,7 @@
       if (account.status === "off") return "";
       const head = '<div class="panel" style="margin-top:0"><h3>Your account</h3>';
       if (account.status === "loading") return head + '<p class="muted" style="margin:0">Connecting…</p></div>';
-      if (account.status === "unavailable") return head + '<p class="muted" style="margin:0">Login is unavailable right now (are you offline?). Your quests are still saved in this browser.</p></div>';
+      if (account.status === "unavailable") return head + '<p class="muted" style="margin:0 0 8px">Login is unavailable right now. Try mobile data, or turn off a VPN or ad blocker. Your quests are still saved in this browser.</p><button class="btn soft sm" data-action="accounts-retry">Try again</button></div>';
       if (!account.user) return head + `<p class="muted" style="margin:-4px 0 10px">Log in to save your quests to your account and open them on your phone and laptop. Without an account, they stay in this browser only.</p>
         <div class="toolbar" style="margin:0"><button class="btn" data-action="auth-open" data-mode="login">Log in</button><button class="btn soft" data-action="auth-open" data-mode="signup">Create account</button></div></div>`;
       return head + `<p style="margin:-4px 0 6px">Signed in as <b>${esc(account.user.email || "your account")}</b></p>
@@ -5869,6 +5885,9 @@
               <button class="btn" data-action="close-sheet">Got it</button></div>`);
             return;
           case "moment-next": nextMoment(); return;
+          case "accounts-retry":
+            account.status = "loading"; render(); initAccounts(true);
+            return;
           case "open-journey":
             tab = "profile"; profileMode = "journey"; render();
             { const m = document.querySelector("#view .advmap, #view .locked-feature"); if (m) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
