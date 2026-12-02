@@ -40,7 +40,7 @@ This is used by the confirmation and password-reset emails. Open **Authenticatio
 
 ### 4. Email + password
 Open **Authentication** → **Sign In / Providers** → **Email**:
-- Make sure it's **enabled** and **Confirm email** is on.
+- Make sure it's **enabled**. **Confirm email** is **off** (since Dec 2, 2026): sign-up logs the player straight in, and Supabase's built-in email service has a low hourly limit. The app still handles it being on (it asks the player to confirm, then log in).
 - Set the minimum password length to **8** to match the app.
 
 Supabase's built-in email sender only sends a few emails per hour and its templates can't be edited. That's fine for testing and a class demo. For a real launch you'd connect your own email service (**Authentication** → **Emails** → **SMTP Settings**).
@@ -58,7 +58,7 @@ Then commit and push. Leaving both empty turns accounts off.
 ## Test it
 
 1. Run `node server.js` and open http://localhost:8787/app/, or double-click `docs/app/index.html`.
-2. Go to **Profile** → **Create account**, enter your email and a password, and tap the link in the confirmation email. Then **Log in**.
+2. Go to **Profile** → **Create account**, enter your email and a password. You're logged in straight away (with **Confirm email** on, tap the link in the email first, then **Log in**).
 3. Check **Supabase** → **Table Editor** → `saves`: there's one row with your user id.
 4. Add a quest, wait two seconds, and refresh the table. `updated_at` changes.
 5. Log out and log back in. Your quests come back. Try **Forgot password?** too.
