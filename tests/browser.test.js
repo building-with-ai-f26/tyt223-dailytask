@@ -608,3 +608,43 @@ test("Design batch: the Undo toast has a × and closes once Undo no longer appli
     return r;` });
   allTrue(out);
 });
+
+test("Design round 5: wax seal on finish, 44px circle tap, edit sheet × and Delete with Undo, closest treasure, 5 template chips, day-cleared step", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    localStorage.clear();
+    await until(() => !!q('[data-action="welcome-sample"]')); q('[data-action="welcome-sample"]').click();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();
+    const t = getToday();
+    const a = addQuest(state, { name: "Seal test", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t);
+    tab = "today"; todayMode = "quests"; render();
+    const circle = q('.circle[data-id="' + a.id + '"]');
+    const hit = getComputedStyle(circle, "::after");
+    r.bigTap = circle.getBoundingClientRect().width + 2 * Math.abs(parseFloat(hit.left)) >= 44;
+    circle.click();
+    r.sealed = circle.classList.contains("sealing");
+    // Edit sheet: a corner ×, and Delete can be undone
+    const b = addQuest(state, { name: "Delete me", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t);
+    render(); openEdit("quest", b.id);
+    await until(() => !!q('#sheetOverlay .sheet-x'));
+    r.hasX = q('#sheetOverlay .sheet-x').getAttribute("aria-label") === "Close";
+    q('#sheetOverlay [data-action="delete-item"]').click();
+    r.deleted = await until(() => !state.quests.some((x) => x.id === b.id) && !!q('#toast [data-action="undo-delete"]'));
+    q('#toast [data-action="undo-delete"]').click();
+    r.restored = await until(() => state.quests.some((x) => x.id === b.id));
+    // Shop: when nothing can be claimed, the cheapest reward leads
+    state.spendableXp = 0; tab = "shop"; render();
+    r.treasure = await until(() => !!q(".treasure-next"));
+    const cheapest = state.rewards.slice().sort((x, y) => x.cost - y.cost)[0];
+    r.treasureIsCheapest = q(".treasure-next b").textContent === cheapest.name;
+    // Templates: five chips, then More…
+    tab = "today"; render();
+    r.fiveChips = document.querySelectorAll('#chips [data-action="use-template"]').length === 5 && !!q('#chips [data-action="more-templates"]');
+    q('#chips [data-action="more-templates"]').click();
+    r.allChips = await until(() => document.querySelectorAll('#chips [data-action="use-template"]').length > 5);
+    // Day cleared: the hero steps along the trail on Today
+    state.sample = false; state.quests.forEach((x) => { x.done = true; x.completedOn = t; }); state.goals = []; state.clearedOn = t; render();
+    r.journey = await until(() => !!q(".journey-step .js-hero"));
+    return r;` });
+  allTrue(out);
+});

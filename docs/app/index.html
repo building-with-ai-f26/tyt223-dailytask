@@ -1246,10 +1246,12 @@
     .ws-day { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 0 7px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); min-height: 70px; }
     .ws-dow { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .ws-day b { font-family: var(--sans); font-size: 17px; font-variant-numeric: lining-nums; line-height: 1.1; }
-    .ws-dots { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--accent); height: 10px; }
+    .ws-dots { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--accent); height: 12px; }
     .ws-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .ws-done { font-size: 11px; font-weight: 700; color: var(--accent); }
-    .ws-day.past { opacity: .62; }
+    .ws-day.past { background: transparent; box-shadow: inset 0 0 0 1px rgba(128, 91, 67, .18); }   /* faded paper, full-strength text */
+    .ws-day.past b { color: var(--muted); font-weight: 600; }
+    @media (max-width: 520px) { .ws-day { min-height: 58px; padding: 5px 0 6px; } }
     .ws-day.today { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
     .ws-day.today .ws-dow, .ws-day.today b, .ws-day.today .ws-done, .ws-day.today .ws-dots { color: #FFF8EC; }
     .ws-day.today .ws-dots i { background: #F2D58A; }
@@ -1261,6 +1263,91 @@
     }
     /* Tavern: a smaller picture on phones so the feast button and your card show sooner */
     @media (max-width: 520px) { .tav-art.pixel { max-width: 236px; } }
+    /* ===== Design round 5 (Dec 2 critique): phone Today and tap targets ===== */
+    /* Sample journal note: one quiet line instead of a box with a big button */
+    .sample-banner { flex-wrap: nowrap; padding: 2px 4px 2px 10px; margin: 0 0 8px; }
+    .sample-banner span { min-width: 0; }
+    .sample-banner .linkbtn { flex: none; min-height: 40px; padding: 0 8px; }
+    /* The complete circle keeps its look but takes a 44px tap */
+    .circle { position: relative; }
+    .circle::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+    /* A finished quest is sealed with green wax */
+    .circle:disabled, .circle.sealing {
+      border: 0; color: #F4EBD8; font-size: 14px; text-shadow: 0 -1px 0 rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .18);
+      border-radius: 47% 53% 50% 48% / 52% 46% 54% 48%;
+      background: radial-gradient(circle at 36% 30%, #3F7A61, var(--accent) 62%, #173F33);
+      box-shadow: 0 0 0 2px rgba(31, 77, 63, .55), 0 2px 3px rgba(20, 40, 30, .35), inset 0 -2px 3px rgba(0, 0, 0, .3), inset 0 0 0 4px rgba(255, 255, 255, .08);
+    }
+    .circle.sealing { animation: sealPress .42s cubic-bezier(.2, .9, .3, 1.2); }
+    @keyframes sealPress { 0% { transform: scale(1.45); opacity: .35; } 55% { transform: scale(.9); opacity: 1; } 100% { transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .circle.sealing { animation: none; } }
+    /* Toast buttons: easier to hit */
+    .toast-btn { min-height: 36px; padding: 0 14px; margin-left: 4px; }
+    #toast .toast-x { width: 40px; height: 40px; margin: -8px 0; }
+    /* Phones: the details line runs the full card width (under the XP), so "Easy" stays on the same line */
+    @media (max-width: 520px) {
+      .page .qcard .qbody { grid-column: 2 / 4; }
+      .page .qcard .reward, .page .qcard .resched-btn { position: relative; z-index: 1; }
+      .page .qcard .resched-btn { align-self: end; margin-bottom: -6px; }
+      .page .qcard .qname { display: block; padding-right: 64px; }
+      .page .qcard:not(.done) .qmeta { padding-right: 30px; column-gap: 9px; }
+      .page .qcard .qmeta .pill.red { margin-right: 0; }
+      .page .qmeta .pill[class*="cat-"] .px { display: none; }   /* the category's ink colour carries it; frees room for the difficulty */
+      .board-head { margin: 10px 0 4px; }
+    }
+    /* Shop: rewards stay in colour while you save up; the closest one leads */
+    .item.locked .art, .item.locked .price { filter: none; opacity: 1; }
+    .item.locked .price { color: var(--muted); }
+    .treasure-next { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; position: relative;
+      background: linear-gradient(180deg, #FFF8E6, #F7E7C2); border: 1px solid #D9B66A; border-radius: 4px; box-shadow: 0 2px 6px rgba(120, 80, 20, .12); }
+    .treasure-next .art { flex: none; filter: drop-shadow(0 2px 2px rgba(120, 80, 20, .25)); }
+    .tn-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .tn-body b { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; }
+    .tn-bar { height: 8px; margin: 2px 0; border-radius: 99px; background: #EAD9B2; box-shadow: inset 0 1px 1px rgba(90, 60, 20, .2); overflow: hidden; }
+    .tn-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #E8C468, var(--gold)); }
+    .tn-left { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    /* Hero: the next two avatars are silhouettes; the rest wait as a number */
+    .avatar-pick:disabled > svg { filter: brightness(0); opacity: .6; }
+    .page .avatar-pick:disabled { background: rgba(240, 226, 198, .55); }
+    .avatar-more b { font-variant-numeric: lining-nums; }
+    .avatar-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 4px 8px; border: 1px dashed var(--border-strong); border-radius: 2px; color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
+    .avatar-more b { font-family: var(--sans); font-weight: 800; font-size: 20px; color: var(--ink); }
+    /* Small links and toggles: a 44px tap without changing how they look */
+    .linkbtn { position: relative; }
+    .linkbtn::after { content: ""; position: absolute; inset: -10px -4px; }
+    .chips .chip { min-height: 40px; }
+    .feed-toggle { min-height: 44px; gap: 8px; }
+    .feed-toggle input { width: 20px; height: 20px; flex: none; }
+    /* Edit sheet: a corner ×, one Save/Cancel row, and quiet links for the rest */
+    .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .sheet-head h2 { margin-bottom: 4px; }
+    .sheet-x { flex: none; width: 44px; height: 44px; margin: -6px -10px 0 0; border: 0; background: none; color: var(--muted); font-size: 26px; line-height: 1; border-radius: 50%; }
+    .sheet-x:hover, .sheet-x:focus-visible { color: var(--ink); background: rgba(128, 91, 67, .1); }
+    .egroup { margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid rgba(128, 91, 67, .2); font-size: 17px; }
+    #editForm .sheet-actions .btn { flex: 1 1 0; }
+    .sheet-more { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .linkbtn.danger-link { color: var(--danger); }
+    /* One button system: square paper corners (2px) for every action, filled green or parchment outline; links stay text */
+    .addbtn, #captureInput, .tav-hero .tav-cta, .get-app { border-radius: 2px; }
+    .chip.more { color: var(--muted); border-style: dashed; }
+    /* Welcome: the working/student switch sits inside the sample choice it belongs to */
+    .sample-group { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 2px; }
+    .sample-group .kind-switch { margin: 0 auto; }
+    /* Day cleared on Today: a step along the trail */
+    .journey-step { text-align: center; padding: 18px 16px 14px; margin: 4px 0 12px; position: relative; }
+    .journey-step h3 { margin: 0 0 6px; font-size: 24px; justify-content: center; }
+    .journey-step h3::before { content: none; }
+    .journey-step p { margin: 8px 0 2px; color: var(--muted); font-size: 14px; }
+    .js-trail { display: inline-flex; align-items: center; gap: 8px; }
+    .js-trail i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px dashed #A88A5E; }
+    .js-trail i.walked { background: #A88A5E; border-style: solid; }
+    .js-hero svg { width: 44px; height: 44px; display: block; animation: heroStep .9s cubic-bezier(.2, .8, .3, 1) both; }
+    @keyframes heroStep { 0% { transform: translateX(-30px); opacity: 0; } 40% { opacity: 1; } 60% { transform: translateX(3px) translateY(-4px); } 100% { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .js-hero svg { animation: none; } }
+    .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 4.5em; }
+    .ledger td.zero { color: var(--muted); font-weight: 400; }
+    /* Desktop: the reading column stays narrow enough that XP sits near the quest title */
+    @media (min-width: 1024px) { #view, .quick { max-width: 820px; } }
   </style>
 </head>
 <body>
@@ -1334,7 +1421,7 @@
     <section class="quick" id="quickAdd">
       <form class="addbar" id="captureForm">
         <div class="compose">
-          <input id="captureInput" autofocus autocomplete="off" spellcheck="false" maxlength="160"
+          <input id="captureInput" autocomplete="off" spellcheck="false" maxlength="160"
                  placeholder="Write a new quest…" aria-label="Type a quest and press Enter. Press Tab to accept a suggestion." />
           <div class="ghost" id="ghost" aria-hidden="true"></div>
         </div>
@@ -2770,6 +2857,19 @@
       return (late ? "0" : "1") + (item.time || "99:99");
     }
     // `extra` (the Getting-started bookmark or install tip) goes after the quests, so the list reads as one list.
+    // Day cleared: the hero takes a step on the journey, right on Today (the map's magic where people actually are)
+    function journeyStep() {
+      const mapOn = featureOpen(state, "map"), m = mapProgress(state.daysCleared);
+      const ahead = Math.min(m.toNext, 6);
+      const trail = `<span class="js-trail" aria-hidden="true">${"<i class=\"walked\"></i>".repeat(Math.min(m.step, 3))}<span class="js-hero">${mascotSvg(state.avatar)}</span>${"<i></i>".repeat(Math.max(0, ahead - 1))}${px(m.next.icon, 22)}</span>`;
+      const where = mapOn ? `${m.toNext === 1 ? "One more cleared day" : m.toNext + " more cleared days"} to <b>${esc(m.next.name)}</b>` : `The journey map opens at Level ${FEATURE_LEVELS.map}`;
+      return `<div class="journey-step">
+        <h3>Day cleared</h3>
+        ${trail}
+        <p>Your hero walks on. ${where}.</p>
+        ${mapOn ? '<button class="linkbtn" data-action="pmode" data-mode="journey">See the map</button>' : ""}
+      </div>`;
+    }
     function renderTodayList(today, extra) {
       const entries = state.quests.filter((q) => !q.done && q.day === today).map((item) => ({ kind: "quest", item }))
         .concat(state.goals.filter((g) => routineDue(g, today)).map((item) => ({ kind: "goal", item })))
@@ -2784,7 +2884,7 @@
         ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to finish it, <b>left</b> to move it to tomorrow.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
       const list = hint + overdueBar + entries.map(cardFor).join("") + (extra || "");   // the checklist follows the quests, never splits them
       const fresh = !state.sample && state.quests.length + state.goals.length === 0;
-      const empty = entries.length || fresh ? "" : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
+      const empty = entries.length || fresh ? "" : state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
       const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
@@ -2981,7 +3081,7 @@
       // The week at a glance: one cell per day, dots for what's open, ✓N for what's done
       const strip = `<ol class="week-strip" aria-label="This week">${weekDays(today).map((d) => {
         const s = daySummary(state, d), open = d < today ? 0 : s.planned.length;
-        const dots = open ? `<span class="ws-dots" aria-hidden="true">${"<i></i>".repeat(Math.min(open, 4))}${open > 4 ? "+" : ""}</span>` : "";
+        const dots = open ? `<span class="ws-dots" aria-hidden="true">${open > 3 ? "<i></i>" + open : "<i></i>".repeat(open)}</span>` : "";
         const done = s.completed ? `<span class="ws-done">✓${s.completed}</span>` : "";
         const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
         return `<li class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</li>`;
@@ -2991,24 +3091,25 @@
         totals.completed += s.completed; totals.xp += s.xp; totals.claimed += s.claimed;
         const holidayNames = state.events.filter((e) => e.source === "holiday" && e.date === d).map((e) => px("calendar", 13) + esc(e.title));
         const planned = holidayNames.concat(s.planned.map((q) => esc(q.name))).join("<br>") || '<span class="muted">—</span>';
-        return `<tr class="${d === today ? "today" : ""}"><td>${short(d)}</td><td>${planned}</td><td>${s.completed}</td><td>${s.xp}</td><td>${s.claimed}</td></tr>`;
+        const n = (v) => `<td class="num${v ? "" : " zero"}">${v}</td>`;   // ledger numbers line up; zeros stay quiet
+        return `<tr class="${d === today ? "today" : ""}"><td>${short(d)}</td><td>${planned}</td>${n(s.completed)}${n(s.xp)}${n(s.claimed)}</tr>`;
       }).join("");
       // Calendars are managed on Today -> Schedule; testers looked for them here, so point the way.
       const feeds = state.feeds || [];
-      const calLine = `<div class="week-cal">${px("calendar", 16)}<span>${feeds.length ? "Calendars: " + feeds.map((x) => esc(x.name)).join(", ") : "Bring in your classes and deadlines from your calendar"}</span>
-        <button class="linkbtn" data-action="mode" data-mode="schedule">${feeds.length ? "Manage calendars" : "Connect a calendar"}</button></div>`;
+      const calLine = `<div class="week-cal">${px("calendar", 16)}<span>${feeds.length ? "Calendars: " + feeds.map((x) => esc(x.name)).join(", ") : "Bring in classes and deadlines from your calendar"}</span>
+        ${feeds.length ? '<button class="linkbtn" data-action="mode" data-mode="schedule">Manage calendars</button>' : '<button class="btn soft sm" data-action="mode" data-mode="schedule">Connect a calendar</button>'}</div>`;
       // What you can act on comes first (coming up, goals), then the boss and chronicle, then calendars and totals.
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
-        ${strip}
+        ${strip}${feeds.length ? "" : calLine}
         ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
         ${weekly.length ? `<h3 style="margin-top:14px">Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
         ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
         ${chroniclePanel(today)}
         ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
-        ${calLine}
+        ${feeds.length ? calLine : ""}
         <div class="panel"><h3 class="stat-sum">${totals.completed} done · ${totals.xp} XP · ${totals.claimed} rewards</h3>
-          <div class="scroll"><table><tr><th>Day</th><th>Open</th><th>Done</th><th>XP</th><th>Rewards</th></tr>${rows}</table></div>
+          <div class="scroll"><table class="ledger"><tr><th>Day</th><th>Still to do</th><th class="num">Done</th><th class="num">XP</th><th class="num">Rewards</th></tr>${rows}</table></div>
         </div></div>`;
     }
     function gearItems() {
@@ -3040,6 +3141,14 @@
             : `<button class="btn" data-action="claim" data-id="${r.id}">Claim</button>`}
         </div>`;
       }).join("");
+      const locked = state.rewards.filter((r) => r.cost > state.spendableXp);
+      const next = locked.length === state.rewards.length && locked.length ? locked.slice().sort((a, b) => a.cost - b.cost)[0] : null;
+      const treasure = next ? `<div class="treasure-next">
+          <div class="art">${px(rewardArt(next), 48)}</div>
+          <div class="tn-body"><b>${esc(next.name)}</b>
+            <div class="tn-bar" role="progressbar" aria-label="Coins saved toward ${esc(next.name)}" aria-valuemin="0" aria-valuemax="${next.cost}" aria-valuenow="${state.spendableXp}"><i style="width:${Math.max(3, Math.round((state.spendableXp / next.cost) * 100))}%"></i></div>
+            <span class="tn-left">Closest treasure · ${next.cost - state.spendableXp} coins to go</span></div>
+        </div>` : "";
       const claims = state.claims.slice().reverse().map((c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(c.name)}</span><span class="muted">${px("coin", 13)}${c.cost} · ${nice(c.date, { month: "short", day: "numeric" })}</span></div>`).join("");
       const shieldShort = SHIELD_PRICE - state.spendableXp;
       const shieldFull = state.shields >= SHIELD_MAX;
@@ -3050,10 +3159,10 @@
           <div class="price">${px("coin", 18)}${SHIELD_PRICE}</div>
           <button class="btn soft" data-action="buy-shield" ${shieldShort > 0 || shieldFull ? "disabled" : ""}>${shieldFull ? "Fully stocked" : shieldShort > 0 ? px("lock", 14) + shieldShort + " more" : "Buy"}</button>
         </div>`;
-      return `<div class="board-head"><h2>Reward Shop</h2><div class="counters">${px("coin", 18)}${state.spendableXp} coins</div></div>
+      return `<div class="board-head"><h2>Reward Shop</h2><div class="counters">${px("coin", 18)}${state.spendableXp} coins</div></div><div class="page">
         <h3>Your rewards</h3>
         <p class="muted" style="margin:-4px 0 10px">Treat yourself for real: set a price in coins, then claim it when you've earned it.</p>
-        ${items ? `<div class="shop">${items}</div>` : ""}
+        ${treasure}${items ? `<div class="shop">${items}</div>` : ""}
         <div class="panel"><h3>Stock the shop</h3>
           <form id="rewardForm" style="display:flex;flex-wrap:wrap;gap:8px">
             <input style="flex:2 1 170px;width:auto" id="rName" placeholder="e.g. Boba run" required maxlength="80" aria-label="Reward name" />
@@ -3066,18 +3175,20 @@
         <h3 style="margin-top:18px">Adventurer gear</h3>
         <p class="muted" style="margin:-4px 0 10px">Dress up your adventurer. One pet, frame and title at a time.</p>
         <div class="shop">${gearItems()}</div>` : `<h3 style="margin-top:18px">Power-ups &amp; adventurer gear</h3>${lockedFeature("gear", `<div class="shop">${shieldItem}${gearItems()}</div>`)}`}
-        ${claims ? `<div class="panel"><h3>Claimed</h3>${claims}</div>` : ""}`;
+        ${claims ? `<div class="panel"><h3>Claimed</h3>${claims}</div>` : ""}</div>`;
     }
     function renderProfile(today) {
       const level = levelOf(state.lifetimeXp);
       const questsDone = state.quests.filter((q) => q.done).length + state.goals.reduce((n, g) => n + g.log.length, 0);
       const stats = [["Lifetime XP", state.lifetimeXp], ["Quests done", questsDone], ["Current streak", currentStreak(state, today)], ["Best streak", state.bestStreak], ["Days cleared", state.daysCleared], ["Rewards claimed", state.claims.length]];
       const themes = THEMES.map((t) => `<option value="${t.id}" ${t.id === state.theme ? "selected" : ""} ${level < t.level ? "disabled" : ""}>${esc(t.name)}${level < t.level ? " (level " + t.level + ")" : ""}</option>`).join("");
-      const avatars = AVATARS.map((a) => {
+      const lockedAv = AVATARS.filter((a) => level < avatarUnlockLevel(a.id)).sort((a, b) => avatarUnlockLevel(a.id) - avatarUnlockLevel(b.id));
+      const hiddenAv = lockedAv.slice(2).length;
+      const avatars = AVATARS.filter((a) => level >= avatarUnlockLevel(a.id)).concat(lockedAv.slice(0, 2)).map((a) => {
         const lv = avatarUnlockLevel(a.id), open = level >= lv;
         return `<button class="avatar-pick ${state.avatar === a.id ? "on" : ""}" data-action="pick-avatar" data-avatar="${a.id}" ${open ? "" : "disabled"}
           aria-label="${open ? "Use the " + a.name + " avatar" : a.name + " avatar, unlocks at level " + lv}">${mascotSvg(a.id)}<span>${open ? esc(a.name) : px("lock", 11) + "Lv " + lv}</span></button>`;
-      }).join("");
+      }).join("") + (hiddenAv ? `<div class="avatar-more"><b>+${hiddenAv}</b><span>more to discover</span></div>` : "");
       const heroStats = HERO_STATS.map((h) => {
         const st = heroStat(state, h.category);
         return `<div class="hero-stat ${catClass(h.category)}">
@@ -3130,10 +3241,13 @@
     // Demo tools show for the sample journal, on the builder's computer, or with ?demo in the address.
     function demoMode() { return state.sample || /^(localhost|127.0.0.1)$/.test(location.hostname) || /[?&]demo/.test(location.search); }
     function allTemplates() { return BUILT_IN_TEMPLATES.concat(state.templates); }
+    const CHIPS_SHOWN = 5;   // the first few templates; "More…" shows the rest (design review: 13 chips were a wall)
+    let chipsAll = false;
     function renderChips() {
-      $("chips").innerHTML = allTemplates().map((t, i) =>
+      const all = allTemplates();
+      $("chips").innerHTML = all.slice(0, chipsAll ? all.length : CHIPS_SHOWN).map((t, i) =>
         `<button class="chip ${catClass(t.category)}" data-action="use-template" data-index="${i}">${px(CATEGORY[t.category].icon, 14)}${esc(t.text)}</button>`
-      ).join("") + (account.status !== "off" ? '<button class="chip ai-chip" data-action="paste-open" title="Paste an email, announcement or notes and let AI find the quests">✦ Paste notes</button>' : "") +
+      ).join("") + (!chipsAll && all.length > CHIPS_SHOWN ? `<button class="chip more" data-action="more-templates">More… (${all.length - CHIPS_SHOWN})</button>` : "") + (account.status !== "off" ? '<button class="chip ai-chip" data-action="paste-open" title="Paste an email, announcement or notes and let AI find the quests">✦ Paste notes</button>' : "") +
         '<button class="chip new" data-action="manage-templates">+ My template</button>';
     }
     // The preview shows how DailyQuest read the typed text, as fields the user can correct before saving.
@@ -3313,7 +3427,7 @@
       $("coinLine").innerHTML = px("coin", 18) + state.spendableXp;
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
       $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
-      $("barLine").textContent = into + " / " + span + " XP to level " + (level + 1);
+      $("barLine").textContent = state.lifetimeXp ? into + " / " + span + " XP to level " + (level + 1) : "Finish a quest to earn your first XP";   // an empty bar reads as a hole otherwise
       renderMiniHud(level, into, span);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
@@ -3333,7 +3447,7 @@
       document.body.classList.toggle("today-compact", tab === "today");   // phones: a slimmer Today heading
       $("quickAdd").hidden = tab !== "today";
       renderChips();
-      $("view").innerHTML = tab === "today" ? renderToday(today) : tab === "week" ? renderWeek(today) : tab === "shop" ? `<div class="page">${renderShop()}</div>` : tab === "tavern" ? renderTavern(today) : renderProfile(today);
+      $("view").innerHTML = tab === "today" ? renderToday(today) : tab === "week" ? renderWeek(today) : tab === "shop" ? renderShop() : tab === "tavern" ? renderTavern(today) : renderProfile(today);
       updateTavernDot();
       focusCapture();
       if (tab === "today") maybeSwipeHint();
@@ -3701,8 +3815,8 @@
     }
     // Sample journal: a clear way out, right on Today.
     function sampleBanner() {
-      return `<div class="sample-banner">${px("scroll", 18)}<span><b>Sample journal.</b> These quests are examples to explore.</span>
-        <button class="btn sm" data-action="clear-sample">Clear sample quests</button></div>`;
+      return `<div class="sample-banner">${px("scroll", 18)}<span><b>Sample journal</b></span>
+        <button class="linkbtn" data-action="clear-sample">Clear samples</button></div>`;
     }
 
     function openWelcome() {
@@ -3711,9 +3825,11 @@
         <p>Plan your week once, then open the app each day to see exactly what to do, and earn rewards for finishing it.</p>
         <div class="sheet-actions" style="flex-direction:column">
           ${account.status !== "off" ? '<button class="btn" data-action="welcome-signup">Create free account</button>' : ""}
-          <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore a sample journal</button>
-          <div class="kind-switch" role="radiogroup" aria-label="Sample journal for">
-            <button type="button" role="radio" aria-checked="${welcomeKind === "work"}" data-action="sample-kind" data-kind="work">I'm working</button><button type="button" role="radio" aria-checked="${welcomeKind === "student"}" data-action="sample-kind" data-kind="student">I'm a student</button>
+          <div class="sample-group">
+            <div class="kind-switch" role="radiogroup" aria-label="Sample journal for">
+              <button type="button" role="radio" aria-checked="${welcomeKind === "work"}" data-action="sample-kind" data-kind="work">I'm working</button><button type="button" role="radio" aria-checked="${welcomeKind === "student"}" data-action="sample-kind" data-kind="student">I'm a student</button>
+            </div>
+            <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore a sample journal</button>
           </div>
           <button class="btn soft" data-action="welcome-fresh">Start fresh with my own quests</button>
           ${account.status !== "off" ? '<button class="textlink" data-action="auth-open" data-mode="login">I already have an account: log in</button>' : ""}
@@ -5121,7 +5237,7 @@
     function loginActions() {
       return account.status === "loading" ? '<p class="muted" style="margin:0">Opening the journal…</p>'
         : account.status === "unavailable" ? '<p class="muted" style="margin:0">Can\'t reach the login server right now. Check your connection and try again.</p>'
-        : '<div class="toolbar"><button class="btn" data-action="auth-open" data-mode="login">Log in</button><button class="btn soft" data-action="auth-open" data-mode="signup">Create free account</button></div>';
+        : '<div class="toolbar"><button class="btn" data-action="auth-open" data-mode="signup">Create free account</button><button class="btn soft" data-action="auth-open" data-mode="login">Log in</button></div>';
     }
     function renderTavern(today) {
       const head = `<div class="board-head"><h2>The Tavern</h2></div><div class="page">`;   // heading on the page, like the other tabs
@@ -5377,6 +5493,7 @@
       const card = btn.closest(".qcard");
       floatText(btn, "+" + result.xp + " XP");
       burst(btn);
+      btn.classList.add("sealing"); btn.textContent = "✓";   // pressed into a wax seal
       const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const stampMs = card && !calm ? 420 : 0;
       if (stampMs) { card.classList.add("stamped"); card.insertAdjacentHTML("beforeend", '<span class="stamp" aria-hidden="true">DONE</span>'); }
@@ -5457,13 +5574,14 @@
       const ev = item.every || { unit: "day", n: 2, dom: 1 };
       const unitOpts = [["day", "days"], ["week", "weeks"], ["month", "months"]]
         .map(([v, l]) => `<option value="${esc(v)}" ${ev.unit === v ? "selected" : ""}>${l}</option>`).join("");
-      openSheet(`<h2>Edit quest</h2>
+      openSheet(`<div class="sheet-head"><h2>Edit quest</h2><button type="button" class="sheet-x" data-action="close-sheet" aria-label="Close">×</button></div>
         <form id="editForm">
           <label class="field">Name<input id="eName" required maxlength="160" value="${esc(item.name)}" /></label>
           <div class="twocol">
-            <label class="field">Type<select id="eCategory">${categoryOptions(item.category)}</select></label>
+            <label class="field">Category<select id="eCategory">${categoryOptions(item.category)}</select></label>
             <label class="field">Difficulty<select id="eDifficulty">${optionsHtml(Object.keys(XP_BY_DIFFICULTY), item.difficulty)}</select></label>
           </div>
+          <h3 class="egroup">When</h3>
           ${kind === "quest" ? `<div class="twocol dates">
             <label class="field">Day<input id="eDay" type="date" value="${esc(item.day || "")}" /></label>
             <label class="field">Due date (optional)<input id="eDue" type="date" value="${esc(item.dueDate || "")}" /></label>
@@ -5486,9 +5604,11 @@
             : `<button type="button" class="btn soft" data-action="share-open" data-id="${item.id}" style="margin-top:4px">${px("tankard", 14)} Invite friends to this quest</button>`) : ""}
           <div class="sheet-actions">
             <button class="btn">Save</button>
-            <button type="button" class="btn soft" data-action="save-as-template">Save as template</button>
-            <button type="button" class="btn danger" data-action="delete-item">Delete</button>
             <button type="button" class="btn soft" data-action="close-sheet">Cancel</button>
+          </div>
+          <div class="sheet-more">
+            <button type="button" class="linkbtn" data-action="save-as-template">Save as template</button>
+            <button type="button" class="linkbtn danger-link" data-action="delete-item">Delete quest</button>
           </div>
         </form>`);
       $("eName").focus();
@@ -5814,6 +5934,7 @@
           }
           case "close-template": closeTemplate(); return;
           case "manage-templates": openTemplateManager(); return;
+          case "more-templates": chipsAll = true; renderChips(); input().focus({ preventScroll: true }); return;
           case "delete-template": {
             const i = Number(btn.dataset.index), [gone] = state.templates.splice(i, 1);
             if (gone) undoDelete = { kind: "template", item: gone, index: i };
@@ -5824,8 +5945,9 @@
           case "undo-delete": {
             const u = undoDelete; undoDelete = null;
             if (!u) return;
-            const list = u.kind === "reward" ? state.rewards : state.templates;
+            const list = u.kind === "reward" ? state.rewards : u.kind === "goal" ? state.goals : u.kind === "quest" ? state.quests : state.templates;
             list.splice(Math.min(u.index, list.length), 0, u.item);
+            if (u.kind === "quest" && u.item.autoKey) state.autoDismissed = (state.autoDismissed || []).filter((k) => k !== u.item.autoKey);
             $("toast").hidden = true;
             save(); render();
             if (u.kind === "template" && !$("sheetOverlay").hidden) openTemplateManager();
@@ -5838,7 +5960,11 @@
             if (f.name) { state.templates.push({ text: f.name, category: f.category, difficulty: f.difficulty }); save(); render(); toast("Template saved"); }
             return;
           }
-          case "delete-item":
+          case "delete-item": {
+            const list = editing.kind === "goal" ? state.goals : state.quests;
+            const at = list.findIndex((x) => x.id === editing.id), item = list[at];
+            // Undo brings it back; shared quests are left on the server right away, so they get no Undo
+            undoDelete = item && !item.sharedId ? { kind: editing.kind, item, index: at } : null;
             if (editing.kind === "goal") state.goals = state.goals.filter((g) => g.id !== editing.id);
             else {
               const gone = state.quests.find((q) => q.id === editing.id);
@@ -5850,7 +5976,9 @@
               state.quests = state.quests.filter((q) => q.id !== editing.id);
             }
             closeSheet();
+            if (undoDelete) toast("Quest deleted", "scroll", { id: "undo-delete", label: "Undo" });
             break;
+          }
           case "mode": todayMode = btn.dataset.mode; tab = "today"; break;
           case "pmode": profileMode = btn.dataset.mode; tab = "profile"; break;
           case "undo-add":
@@ -6039,6 +6167,7 @@
       visitDays = countVisit();
       watchHud();
       render();
+      focusCapture();   // desktop only: phones wait for a tap, so the keyboard and template chips stay away
       backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
       if (firstVisit && !backFromLogin) { openWelcome(); try { sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* fine */ } }
       initAccounts();
