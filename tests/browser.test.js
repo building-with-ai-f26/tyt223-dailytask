@@ -280,13 +280,13 @@ test("Shared quests: invite a friend to a quest, accept a friend's quest, see wh
     const t = getToday();
     const mine = addQuest(state, { name: "Study group for finance exam", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t); save(); render();
     // I invite Ana from the quest's edit sheet
-    openEdit("quest", mine.id); await w(50);
-    r.inviteButtonInEdit = !!q('#sheetOverlay [data-action="share-open"]');
+    openEdit("quest", mine.id);
+    r.inviteButtonInEdit = await until(() => !!q('#sheetOverlay [data-action="share-open"]'));
     q('#sheetOverlay [data-action="share-open"]').click();
     r.inviteSheet = await until(() => !!q("#shareForm") && sheet().textContent.includes("Quest together") && sheet().textContent.includes("Study group for finance exam"));
     r.sendNeedsAFriend = q("#shareSendLabel").textContent === "Pick friends to invite";
-    q('#shareForm input[name="sfriend"]').click(); await w(30);
-    r.sendCountsFriends = q("#shareSendLabel").textContent === "Send to 1 friend";
+    q('#shareForm input[name="sfriend"]').click();
+    r.sendCountsFriends = await until(() => q("#shareSendLabel").textContent === "Send to 1 friend");
     q("#shareForm").requestSubmit();
     r.sent = await until(() => sheet().hidden && mine.sharedId === 50 && __db.rpcs.includes("share_quest"));
     r.pillWhileInvited = await until(() => !!q(".pill.shared") && q(".pill.shared").textContent.includes("Invite sent"));
@@ -302,9 +302,9 @@ test("Shared quests: invite a friend to a quest, accept a friend's quest, see wh
     r.inviteAtTheDoor = await until(() => text().includes("Ana invited you to a quest") && text().includes("Coffee chat prep"));
     q('[data-action="share-accept"][data-id="60"]').click();
     r.addedToMyQuests = await until(() => state.quests.some((x) => x.sharedId === 60 && x.name === "Coffee chat prep" && x.day === t));
-    q('[data-tab="today"]').click(); await w(50);
+    q('[data-tab="today"]').click();
     const theirs = state.quests.find((x) => x.sharedId === 60);
-    r.partnerDoneShown = !!q('[data-id="' + theirs.id + '"]') && [...document.querySelectorAll(".pill.shared")].some((p) => p.textContent.includes("with Ana ✓"));
+    r.partnerDoneShown = await until(() => !!q('.circle[data-id="' + theirs.id + '"]') && [...document.querySelectorAll(".pill.shared")].some((p) => p.textContent.includes("with Ana ✓")));
     // I finish it; Ana already had: the bonus is paid once
     const coins = state.spendableXp;
     q('.circle[data-id="' + theirs.id + '"]').click();
@@ -316,7 +316,7 @@ test("Shared quests: invite a friend to a quest, accept a friend's quest, see wh
     r.bonusOnlyOnce = state.spendableXp === afterBonus;
     r.notAddedTwice = state.quests.filter((x) => x.sharedId === 60).length === 1;
     // deleting a shared quest leaves it and it never comes back
-    openEdit("quest", theirs.id); await w(50); q('#sheetOverlay [data-action="delete-item"]').click();
+    openEdit("quest", theirs.id); await until(() => !!q('#sheetOverlay [data-action="delete-item"]')); q('#sheetOverlay [data-action="delete-item"]').click();
     r.leftOnServer = await until(() => __db.rpcs.includes("leave_shared_quest") && !__db.shared.some((x) => x.id === 60));
     await refreshShared();
     r.staysDeleted = !state.quests.some((x) => x.sharedId === 60);

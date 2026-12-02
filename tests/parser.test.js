@@ -206,3 +206,14 @@ test("longer repeats: every other day, every 3 days, every other week/Tuesday, b
   assert.deepEqual(plain(parse("hike every sat and sun")).days, [0, 6]);
   assert.deepEqual(plain(parse("yoga mon/wed/fri")).days, [1, 3, 5], "three or more days still repeat");
 });
+
+test("yearly repeats on a date: 'every year on Mar 3', 'yearly on Jan 15', 'every June 1st', 'Apr 15 every year'", () => {
+  // TODAY is Wednesday 2026-11-25
+  const r = (t) => { const p = plain(parse(t)); return [p.kind, p.name, p.every]; };
+  assert.deepEqual(r("mom's birthday every year on Mar 3"), ["goal", "Mom's birthday", { unit: "month", n: 12, dom: 3, start: "2027-03-03" }]);
+  assert.deepEqual(r("renew passport yearly on Jan 15"), ["goal", "Renew passport", { unit: "month", n: 12, dom: 15, start: "2027-01-15" }]);
+  assert.deepEqual(r("anniversary every June 1st"), ["goal", "Anniversary", { unit: "month", n: 12, dom: 1, start: "2027-06-01" }]);
+  assert.deepEqual(r("file taxes apr 15 every year"), ["goal", "File taxes", { unit: "month", n: 12, dom: 15, start: "2027-04-15" }]);
+  assert.deepEqual(r("donate annually on dec 1"), ["goal", "Donate", { unit: "month", n: 12, dom: 1, start: "2026-12-01" }]);
+  assert.equal(app.repeatLabel(plain(parse("mom's birthday every year on Mar 3"))), "Yearly on Mar 3");
+});

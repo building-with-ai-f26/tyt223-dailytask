@@ -139,5 +139,14 @@ test("reminders: longer repeats (every 3 days, monthly) only count on the days t
   assert.deepEqual(names("2026-11-26"), []);
   assert.deepEqual(names("2026-11-28"), ["Water"]);
   assert.deepEqual(names("2026-12-01"), ["Water", "Rent"]);
-  assert.deepEqual(names("2026-12-02"), ["Gym"], "the biweekly one skips this Wednesday");
+  assert.deepEqual(names("2026-12-02"), ["Rent", "Gym"], "the biweekly one skips this Wednesday; unpaid rent carries over");
+});
+
+test("reminders: a missed monthly bill still counts (as overdue) until it's checked in", async () => {
+  const { todaysItems } = await importFunctionFile("send-reminders/reminders.ts");
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  const state = { quests: [], goals: [{ id: 2, name: "Rent", days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, log: [] }] };
+  assert.deepEqual(todaysItems(state, "2026-12-03").map((i) => [i.name, i.overdue]), [["Rent", true]]);
+  state.goals[0].log.push({ date: "2026-12-03" });
+  assert.deepEqual(todaysItems(state, "2026-12-04"), []);
 });

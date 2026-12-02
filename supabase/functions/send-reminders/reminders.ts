@@ -41,6 +41,21 @@ export function repeatsOn(g, day) {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return ((y - sy) * 12 + m - sm) % e.n === 0 && d === Math.min(e.dom, last);
 }
+// A missed monthly/yearly repeat (a bill) is still owed, overdue, until it's checked in or its next date comes.
+export function missedRepeat(g, day) {
+  const e = g.every;
+  if (!e || e.unit !== "month" || !Array.isArray(g.days) || day <= e.start) return null;
+  const [y, m] = day.split("-").map(Number), [sy, sm] = e.start.split("-").map(Number);
+  let k = (y - sy) * 12 + m - sm;
+  for (k -= k % e.n; k >= 0; k -= e.n) {
+    const first = new Date(Date.UTC(sy, sm - 1 + k, 1));
+    const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    const d = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(e.dom, last))).toISOString().slice(0, 10);
+    if (d === day) return null;
+    if (d < day) return (g.log || []).some((l) => l.date >= d) ? null : d;
+  }
+  return null;
+}
 function toMinutes(t) { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; }
 export function fmtTime(t) {
   const [h, m] = String(t).split(":").map(Number);
@@ -51,8 +66,8 @@ export function fmtTime(t) {
 export function todaysItems(state, today) {
   const quests = (state.quests || []).filter((q) => !q.done && q.day && q.day <= today)
     .map((q) => ({ key: "q" + q.id, name: q.name, time: q.time || null, overdue: !!q.dueDate && q.dueDate < today }));
-  const routines = (state.goals || []).filter((g) => repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today))
-    .map((g) => ({ key: "g" + g.id, name: g.name, time: g.time || null, overdue: false }));
+  const routines = (state.goals || []).filter((g) => (repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today)) || missedRepeat(g, today))
+    .map((g) => ({ key: "g" + g.id, name: g.name, time: g.time || null, overdue: !!missedRepeat(g, today) }));
   return quests.concat(routines);
 }
 

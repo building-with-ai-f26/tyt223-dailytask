@@ -330,3 +330,23 @@ test("longer repeats land on the right days, count for the boss, and can be adju
   const made = s.goals.find((g) => g.name === "Pay bill");
   assert.deepEqual(plain(made.every), { unit: "day", n: 3, start: TODAY });
 });
+
+test("a missed monthly repeat (a bill) stays on Today as overdue until it's done or its next date comes", () => {
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  const rent = { id: 1, name: "Rent", days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2026-12-01" }, log: [] };
+  assert.equal(app.missedRepeat(rent, "2026-11-30"), null, "not started yet");
+  assert.equal(app.missedRepeat(rent, "2026-12-01"), null, "due today is just due, not missed");
+  assert.equal(app.routineDue(rent, "2026-12-01"), true);
+  assert.equal(app.missedRepeat(rent, "2026-12-03"), "2026-12-01");
+  assert.equal(app.routineDue(rent, "2026-12-03"), true, "still on Today two days later");
+  rent.log.push({ date: "2026-12-03" });
+  assert.equal(app.routineDue(rent, "2026-12-03"), false, "checked in late: gone");
+  assert.equal(app.routineDue(rent, "2026-12-20"), false);
+  assert.equal(app.routineDue(rent, "2027-01-01"), true, "next month it's due again");
+  // Missed January and February: only the latest one is owed, from Feb 1 on
+  const r2 = { days: ALL, every: { unit: "month", n: 1, dom: 1, start: "2027-01-01" }, log: [] };
+  assert.equal(app.missedRepeat(r2, "2027-02-10"), "2027-02-01");
+  // Daily and weekly repeats don't carry over (same as before)
+  assert.equal(app.routineDue({ days: ALL, every: { unit: "day", n: 3, start: "2026-11-25" }, log: [] }, "2026-11-26"), false);
+  assert.equal(app.routineDue({ days: [1], log: [] }, "2026-11-25"), false);
+});
