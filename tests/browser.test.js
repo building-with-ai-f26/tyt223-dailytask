@@ -507,7 +507,7 @@ test("Gradual reveal: a new journal shows locked previews (boss, gear, map) that
     tab = "shop"; render(); await w(30); r.gearLocked = !!q('#view .lf-badge[data-feature="gear"]') && !!q("#rewardForm");
     tab = "profile"; profileMode = "journey"; render(); await w(30); r.mapLocked = !!q('#view .lf-badge[data-feature="map"]');
     q('#view .lf-badge[data-feature="map"]').click(); await w(40);
-    r.explains = !sheet().hidden && /Adventure Map/.test(sheet().textContent) && /Level 4/.test(sheet().textContent); closeSheet();
+    r.explains = !sheet().hidden && /Adventure Map/.test(sheet().textContent) && /Level 3/.test(sheet().textContent); closeSheet();
     // reach level 2 with a quest: the level-up announces the boss, and Week shows it for real
     state.lifetimeXp = 95; const t = getToday(); const lq = addQuest(state, { name: "Big one", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t);
     tab = "today"; render(); await w(30); q('.circle[data-id="' + lq.id + '"]').click();
@@ -548,7 +548,7 @@ test("deleting a reward or template can be undone; the full wipe is labelled pla
   allTrue(out);
 });
 
-test("round 4: one sample button with a working/student switch; map labels never overlap", { skip, timeout: 120000 }, async () => {
+test("round 4: one sample button with a working/student switch; map labels never overlap (each other or the level stones)", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
     localStorage.clear();
@@ -568,6 +568,13 @@ test("round 4: one sample button with a working/student switch; map labels never
       if (els[i].parentNode === els[j].parentNode) continue;   // two lines of the same margin note
       if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits++;
     }
+    // the level stones on the trail stay clear of every label too
+    const stones = [...document.querySelectorAll("[data-map-stone]")].map((c) => c.getBoundingClientRect());
+    let stoneHits = [];
+    stones.forEach((a, k) => boxes.forEach((b, i) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) stoneHits.push(els[i].textContent); }));
+    r.stonesDrawn = stones.length === 12;
+    r.stonesClear = stoneHits.length === 0;
+    if (!r.stonesClear) r.stoneHitOn = stoneHits.join("|") + "#";
     r.mapLabels = boxes.length > 8;
     r.noOverlaps = hits === 0;
     if (!r.noOverlaps) r.overlapCount = "x" + hits;
@@ -666,6 +673,30 @@ test("Review follow-ups: heading count in the sans, tap the castle to learn it, 
     account.status = "off"; account.user = null;
     q("#thumbAdd").click();
     r.thumbFocuses = await until(() => document.activeElement === document.getElementById("captureInput"));
+    return r;` });
+  allTrue(out);
+});
+
+test("Map follows levels: the XP line opens the map, reaching a landmark level pays inside the level-up pop-up, older heroes catch up once", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const mo = () => document.getElementById("momentOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    // a hero already at Level 10 who never cleared days: catch-up pays the Forest (6) and the River (9) once
+    state.lifetimeXp = levelStart(10) + 5; state.landmarksClaimed = []; const coins = state.spendableXp;
+    catchUpLandmarks();
+    r.caughtUp = await until(() => !mo().hidden && /Your map was redrawn/.test(mo().textContent) && /Moonlit River/.test(mo().textContent));
+    while (!mo().hidden) { q('#momentOverlay [data-action="moment-next"]').click(); await w(30); }
+    r.paidOnce = state.landmarksClaimed.length === 2 && state.gear.owned.includes("slime") && state.spendableXp === coins + 50;
+    catchUpLandmarks(); r.notAgain = mo().hidden;
+    // the XP line opens Profile > Journey
+    tab = "today"; render(); q("#barLine").click();
+    r.opensMap = await until(() => tab === "profile" && profileMode === "journey" && !!q("#view .advmap"));
+    // reaching Level 12 (Castle Gate) with a quest: the level-up pop-up names the landmark and its reward
+    state.lifetimeXp = levelStart(12) - 5; const t = getToday();
+    const lq = addQuest(state, { name: "Big push", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t);
+    tab = "today"; render(); q('.circle[data-id="' + lq.id + '"]').click();
+    r.landmarkInLevelUp = await until(() => /Level 12!/.test(mo().textContent) && /Castle Gate/.test(mo().textContent));
     return r;` });
   allTrue(out);
 });

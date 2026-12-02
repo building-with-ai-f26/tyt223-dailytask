@@ -1348,6 +1348,10 @@
       background: var(--accent); color: #FFF8EC; font-size: 28px; line-height: 1; box-shadow: 0 0 0 2px #C69A50, 0 6px 14px rgba(20, 40, 30, .35); }
     @media (max-width: 1023px) { body.past-header[data-screen="today"] #thumbAdd { display: grid; place-items: center; } }
     body:has(#toast:not([hidden])) #thumbAdd, body:has(#sheetOverlay:not([hidden])) #thumbAdd { display: none !important; }
+    /* The XP line in the header opens the journey map */
+    button.xptext { background: none; border: 0; padding: 0; font-family: inherit; text-align: left; cursor: pointer; }
+    button.xptext:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .xpbar[data-action] { cursor: pointer; }
     /* Day cleared on Today: a step along the trail */
     .journey-step { text-align: center; padding: 18px 16px 14px; margin: 4px 0 12px; position: relative; }
     .journey-step h3 { margin: 0 0 6px; font-size: 24px; justify-content: center; }
@@ -1428,8 +1432,8 @@
         <div><div class="brand">DailyQuest</div><div class="level" id="levelLine"></div></div>
         <div class="counters"><span id="coinLine"></span><span id="streakLine"></span></div>
       </div>
-      <div class="xpbar"><div id="barFill" style="width:0"></div></div>
-      <div class="xprow"><div class="xptext" id="barLine"></div><div class="hud-badges" id="hudBadges"></div></div>
+      <div class="xpbar" data-action="open-journey"><div id="barFill" style="width:0"></div></div>
+      <div class="xprow"><button type="button" class="xptext" id="barLine" data-action="open-journey" title="See your journey on the map"></button><div class="hud-badges" id="hudBadges"></div></div>
       <div id="getApp"></div>
     </div>
   </header>
@@ -1664,7 +1668,8 @@
       return true;
     }
 
-    // Adventure map: each cleared day (every quest done) is one step; a landmark every 5 steps.
+    // Adventure map = your level as a journey: the Village is Level MAP_START_LEVEL, then a landmark every
+    // MAP_LEVEL_GAP levels; the hero stands as far along as the XP bar. (Drawn as 30 steps, a landmark every 5.)
     const MAP_LANDMARKS = [
       { at: 0, name: "Village", icon: "house" },
       { at: 5, name: "Whispering Forest", icon: "sprout", reward: { gear: "slime" } },
@@ -1683,10 +1688,13 @@
     }
     // Pays every landmark reached so far that hasn't been paid yet (each journey pays again).
     // Returns [{ name, label }] for the celebration.
+    // Pays every landmark reached (by level) that hasn't been paid yet. Keys are drawn steps (5, 10, … 35 on
+    // journey 2), the same numbers the old cleared-day map stored, so nothing is paid twice.
     function claimLandmarks(state) {
       const claimed = new Set(state.landmarksClaimed || []), paid = [];
-      for (let total = 1; total <= (state.daysCleared || 0); total++) {
-        const at = total % MAP_STEPS === 0 ? MAP_STEPS : total % MAP_STEPS;
+      const passed = Math.floor(Math.max(0, levelOf(state.lifetimeXp || 0) - MAP_START_LEVEL) / MAP_LEVEL_GAP);
+      for (let k = 1; k <= passed; k++) {
+        const total = k * 5, at = total % MAP_STEPS === 0 ? MAP_STEPS : total % MAP_STEPS;
         const mark = MAP_LANDMARKS.find((l) => l.at === at && l.reward);
         if (!mark || claimed.has(total)) continue;
         claimed.add(total);
@@ -1703,11 +1711,17 @@
       return paid;
     }
     const MAP_STEPS = 30;
-    function mapProgress(daysCleared) {
-      const lap = Math.floor(daysCleared / MAP_STEPS) + 1, step = daysCleared % MAP_STEPS;
+    const MAP_START_LEVEL = 3, MAP_LEVEL_GAP = 3;   // Village at Level 3, then Level 6, 9 … 21; a journey is about 2 months
+    // Where the hero stands, from lifetime XP. step is fractional (0-30); toNext is XP to the next landmark.
+    function mapProgress(lifetimeXp) {
+      const xp = lifetimeXp || 0, level = levelOf(xp), span = levelStart(level + 1) - levelStart(level);
+      const walked = Math.max(0, level - MAP_START_LEVEL + (xp - levelStart(level)) / span);   // levels since the Village
+      const perLap = MAP_LEVEL_GAP * (MAP_LANDMARKS.length - 1);
+      const lap = Math.floor(walked / perLap) + 1, step = (walked % perLap) / MAP_LEVEL_GAP * 5;
       const reached = MAP_LANDMARKS.filter((l) => l.at <= step).pop();
       const next = MAP_LANDMARKS.find((l) => l.at > step);
-      return { lap, step, reached, next, toNext: next.at - step };
+      const levelAt = (at) => MAP_START_LEVEL + (lap - 1) * perLap + at / 5 * MAP_LEVEL_GAP;
+      return { lap, step, reached, next, level, levelAt, nextLevel: levelAt(next.at), toNext: Math.max(0, levelStart(levelAt(next.at)) - xp) };
     }
 
     function bossInfo(id) { return BOSSES.find((b) => b.id === id) || BOSSES[0]; }
@@ -1734,11 +1748,11 @@
     // ---------- Gradual reveal: some features open with levels ----------
     // A locked feature still shows where it lives, blurred, with "Unlocks at Level N". The sample journal opens
     // everything (demos), and anyone who already used a feature keeps it.
-    const FEATURE_LEVELS = { boss: 2, gear: 3, map: 4 };
+    const FEATURE_LEVELS = { boss: 2, gear: 3, map: MAP_START_LEVEL };
     const FEATURE_INFO = {
       boss: { name: "Weekly Boss", where: "Week tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
       gear: { name: "Adventurer gear", where: "Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer, plus streak shields that save your streak on a missed day." },
-      map: { name: "Adventure Map", where: "Profile", text: "Each day you clear every quest moves you one step along a storybook trail. Landmarks along the way pay coins and gear." },
+      map: { name: "Adventure Map", where: "Profile", text: "Your level becomes a journey: your hero walks a storybook trail as you earn XP, and every 3 levels reaches a landmark that pays coins or gear." },
     };
     function featureOpen(s, f) {
       if (s.sample || levelOf(s.lifetimeXp) >= FEATURE_LEVELS[f]) return true;
@@ -2878,10 +2892,10 @@
     // `extra` (the Getting-started bookmark or install tip) goes after the quests, so the list reads as one list.
     // Day cleared: the hero takes a step on the journey, right on Today (the map's magic where people actually are)
     function journeyStep() {
-      const mapOn = featureOpen(state, "map"), m = mapProgress(state.daysCleared);
-      const ahead = Math.min(m.toNext, 6);
-      const trail = `<span class="js-trail" aria-hidden="true">${"<i class=\"walked\"></i>".repeat(Math.min(m.step, 3))}<span class="js-hero">${mascotSvg(state.avatar)}</span>${"<i></i>".repeat(Math.max(0, ahead - 1))}${px(m.next.icon, 22)}</span>`;
-      const where = mapOn ? `${m.toNext === 1 ? "One more cleared day" : m.toNext + " more cleared days"} to <b>${esc(m.next.name)}</b>` : `The journey map opens at Level ${FEATURE_LEVELS.map}`;
+      const mapOn = featureOpen(state, "map"), m = mapProgress(state.lifetimeXp);
+      const since = Math.max(0, m.level - MAP_START_LEVEL) % MAP_LEVEL_GAP, stones = Math.max(0, m.nextLevel - m.level - 1);   // levels walked since the last landmark, stones still ahead
+      const trail = `<span class="js-trail" aria-hidden="true">${"<i class=\"walked\"></i>".repeat(since)}<span class="js-hero">${mascotSvg(state.avatar)}</span>${"<i></i>".repeat(stones)}${px(m.next.icon, 22)}</span>`;
+      const where = mapOn ? `${m.toNext} XP to <b>${esc(m.next.name)}</b> (Level ${m.nextLevel})` : `Your journey begins at Level ${MAP_START_LEVEL}`;
       return `<div class="journey-step">
         <h3>Day cleared</h3>
         ${trail}
@@ -3599,6 +3613,18 @@
     // While a reward pop-up is open, the "Quest complete · Undo" message steps aside (it used to cover the pop-up's
     // button); it comes back when the last pop-up closes, so Undo is still there.
     let toastParked = null;
+    // The map now follows levels (Dec 2): landmarks a player already passed pay once, in one pop-up.
+    function catchUpLandmarks() {
+      if (state.sample || !featureOpen(state, "map")) return;
+      const paid = claimLandmarks(state);
+      if (!paid.length) return;
+      save();
+      track("landmark_catch_up", { count: paid.length });
+      moments.push({ art: px(paid[paid.length - 1].icon, 96), title: "Your map was redrawn", button: "Onward",
+        body: `Your journey now follows your level, so your hero is already past <b>${esc(paid[paid.length - 1].name)}</b>. Rewards for the landmarks you passed:` +
+          paid.map((l) => `<br>${px(l.icon, 20)}<b>${esc(l.name)}</b>: ${esc(l.label)}`).join("") });
+      if ($("momentOverlay").hidden) nextMoment();
+    }
     function nextMoment() {
       const m = moments.shift();
       if (!m) {
@@ -3619,12 +3645,16 @@
         const unlocked = BADGES.filter((b) => b.level > result.levelBefore && b.level <= result.levelAfter);
         const themes = THEMES.filter((t) => t.level > result.levelBefore && t.level <= result.levelAfter);
         const newAvatars = unlocked.map((b) => AVATARS.find((a) => a.id === b.avatar)).filter(Boolean);
+        const reachedMarks = featureOpen(state, "map") ? claimLandmarks(state) : [];
+        reachedMarks.forEach((l) => track("landmark_reached", { landmark: l.name }));
+        if (reachedMarks.length) save();
         moments.push({
           art: mascotSvg(newAvatars.length ? newAvatars[newAvatars.length - 1].id : state.avatar), title: "Level " + result.levelAfter + "!", button: "Awesome",
           body: (unlocked.length ? "Badge unlocked: " + unlocked.map((b) => px(b.icon, 20) + "<b>" + esc(b.name) + "</b>").join(", ") : "You're getting stronger.") +
             (newAvatars.length ? "<br>New avatar: <b>" + newAvatars.map((a) => esc(a.name)).join(", ") + "</b>. Pick it in Profile." : "") +
             (themes.length ? "<br>New theme: <b>" + themes.map((t) => esc(t.name)).join(", ") + "</b>" : "") +
-            featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => "<br>Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")").join(""),
+            featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => "<br>Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")").join("") +
+            reachedMarks.map((l) => `<br>${px(l.icon, 20)}Your hero reached <b>${esc(l.name)}</b>! Reward: <b>${esc(l.label)}</b>` + (/coins/.test(l.label) ? "" : " (equip it in the Shop)")).join(""),
         });
       }
       if (result.boss && result.boss.defeated) {
@@ -3644,10 +3674,6 @@
         // The full celebration is for a real day's work (3+ finished today); a single small quest doesn't need a pop-up.
         const doneToday = state.quests.filter((q) => q.done && q.completedOn === today).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === today).length, 0);
         if (doneToday >= 3) moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
-        for (const l of featureOpen(state, "map") ? claimLandmarks(state) : []) {
-          track("landmark_reached", { landmark: l.name });
-          moments.push({ art: px(l.icon, 96), title: "You reached " + l.name + "!", body: "Journey reward: <b>" + esc(l.label) + "</b>." + (/coins/.test(l.label) ? "" : " Equip it in the Shop."), button: "Onward" });
-        }
       }
       queueAchievements(today);
     }
@@ -3975,6 +4001,7 @@
       writeMeta({ user: account.user.id, syncedAt: row.updated_at, pending: false });
       account.sync = "saved";
       render();
+      catchUpLandmarks();
       if (message) toast(message, "scroll");
     }
     // Called by save(): remembers there is something new, and sends it to the account shortly after.
@@ -4260,7 +4287,7 @@
       return g.slot === "pet" ? g.name.replace(" companion", " pet") : g.slot === "title" ? "“" + g.name + "”" : g.name;
     }
     function adventureMap() {
-      const p = mapProgress(state.daysCleared || 0);
+      const p = mapProgress(state.lifetimeXp);
       const W = 340, H = 256, INK = "#5E4A38", nextIdx = MAP_LANDMARKS.indexOf(p.next);
       // Landmarks, composed by hand: the Village bottom-left, up through the forest, over the river,
       // past the castle to the peaks, down by the volcano to the treasure on the coast.
@@ -4309,9 +4336,15 @@
       const trail = `<path d="${path(0, MAP_STEPS)}" ${pen(1)} stroke-dasharray=".2 3.6" opacity=".85"/>` +
         (p.step ? `<path d="${path(0, p.step)}" fill="none" stroke="#F0D9A3" stroke-width="3.4" stroke-linecap="round" opacity=".65"/><path d="${path(0, p.step)}" fill="none" stroke="#A97E35" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="5 2.2"/>` : "");
 
+      // ---- Milestone stones: one for each level between landmarks ----
+      const stones = MAP_LANDMARKS.slice(0, -1).flatMap((l) => [1, 2].map((j) => l.at + j * 5 / MAP_LEVEL_GAP)).map((t) => {
+        const q = along(t), on = t <= p.step + 1e-6;
+        return `<circle data-map-stone cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.3" ${on ? 'fill="#A97E35" stroke="#5E4A38" stroke-width=".5"' : 'fill="#FBF3E4" stroke="#8C7356" stroke-width=".6"'}/>`;
+      }).join("");
+
       // ---- Landmark dots, handwritten names and margin notes ----
       // Names sit clear of each landmark's medallion (about 10 map units across).
-      const LABEL = [[15, 4, "start"], [0, -22, "middle"], [13, 18, "start"], [13, -9, "start"], [13, 17, "start"], [-6, 21, "end"], [-15, 4, "end"]];
+      const LABEL = [[15, 4, "start"], [0, -22, "middle"], [13, 18, "start"], [13, 0, "start"], [13, 17, "start"], [-6, 21, "end"], [-15, 4, "end"]];
       const marks = MAP_LANDMARKS.map((l, i) => {
         const q = POS[i], reached = l.at <= p.step, [dx, dy, anchor] = LABEL[i];
         return `<g class="${i > nextIdx ? "far" : ""}">${reached ? sparkle(q.x + 11, q.y - 11, 2.2, i * .35) : ""}
@@ -4332,8 +4365,8 @@
 
       const hero = along(p.step);
       return `<div class="panel"><h3>Adventure map${p.lap > 1 ? " · journey " + p.lap : ""}</h3>
-        <p class="muted" style="margin:-4px 0 2px">Each day you clear every quest moves you one step. You're at <b>${esc(p.reached.name)}</b>; ${p.toNext} more cleared day${p.toNext === 1 ? "" : "s"} to <b>${esc(p.next.name)}</b>. Tap a landmark to see its reward.</p>
-        <div class="advmap" role="group" aria-label="Adventure map: step ${p.step} of ${MAP_STEPS}, at ${esc(p.reached.name)}">
+        <p class="muted" style="margin:-4px 0 2px">Your hero walks as you earn XP; each stone is a level, and every ${MAP_LEVEL_GAP} levels is a landmark. You're past <b>${esc(p.reached.name)}</b>, ${p.toNext} XP from <b>${esc(p.next.name)}</b> (Level ${p.nextLevel}). Tap a landmark to see its reward.</p>
+        <div class="advmap" role="group" aria-label="Adventure map: Level ${p.level}, past ${esc(p.reached.name)}, ${p.toNext} XP to ${esc(p.next.name)}">
           <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
             <defs>
               <filter id="mapSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter>
@@ -4353,6 +4386,7 @@
               <g transform="translate(22 44)"><path d="M0 0 H34 M0 -2 V2 M8.5 -1.5 V1.5 M17 -2 V2 M25.5 -1.5 V1.5 M34 -2 V2" ${pen(.55)}/><path d="M0 0 H8.5 M17 0 H25.5" stroke="#5E4A38" stroke-width="1.8"/></g>
               ${scenes}${trail}
             </g>
+            ${stones}
             <text class="scale-text" data-map-text x="22" y="56">0 — 5 leagues</text>
             ${marks}${notes}
             ${compass(296, 30)}
@@ -4381,9 +4415,10 @@
     function openLandmark(at) {
       const l = MAP_LANDMARKS.find((x) => x.at === at);
       if (!l) return;
-      const p = mapProgress(state.daysCleared || 0);
+      const p = mapProgress(state.lifetimeXp);
       const reached = at <= p.step, got = l.reward && (claimedAt(at, p) || (reached && p.lap === 1));
-      const status = at === 0 ? "Where your journey starts." : reached ? (got ? "✓ Reward collected" : "✓ Reached") : at === p.next.at ? `Next stop: ${p.toNext} more cleared day${p.toNext === 1 ? "" : "s"}` : `Ahead: ${at - p.step} more cleared days`;
+      const lv = p.levelAt(at), xpTo = Math.max(0, levelStart(lv) - state.lifetimeXp);
+      const status = at === 0 ? `Where your journey starts (Level ${lv}).` : reached ? (got ? "✓ Reward collected" : "✓ Reached") : at === p.next.at ? `Next stop: Level ${lv} · ${xpTo} XP to go` : `Ahead: Level ${lv} · ${xpTo} XP to go`;
       const reward = l.reward ? `<div class="lm-reward ${got ? "got" : ""}">${rewardIcon(l.reward, 22)}<span><span class="muted" style="display:block;font-size:12px">Reward</span><b>${esc(rewardLabel(l.reward))}</b>${l.reward.gear ? '<span class="muted" style="display:block;font-size:12px">Equip it in the Shop</span>' : ""}</span></div>` : "";
       track("landmark_opened", { landmark: l.name });
       openSheet(`<div class="info lm-sheet"><div class="lm-art ${reached ? "on" : ""}">${px(l.icon, 44)}</div>
@@ -4490,7 +4525,7 @@
         stillOpen: state.quests.filter((q) => !q.done && q.day <= week[6]).length, streak: currentStreak(state, today),
         daysCleared: week.filter((d) => d <= today && (state.quests.some((q) => q.completedOn === d) || state.goals.some((g) => g.log.some((l) => l.date === d)))).length,
         level: levelOf(state.lifetimeXp), boss: { name: bossInfo(boss.id).name, defeated: boss.defeated, hpLeft: boss.hp, maxHp: boss.maxHp },
-        landmark: mapProgress(state.daysCleared || 0).reached.name,
+        landmark: mapProgress(state.lifetimeXp).reached.name,
         weeklyGoals: state.goals.filter((g) => !g.days).map((g) => ({ name: g.name, done: goalWeekCount(g, today), target: g.target })),
       };
     }
@@ -5834,6 +5869,10 @@
               <button class="btn" data-action="close-sheet">Got it</button></div>`);
             return;
           case "moment-next": nextMoment(); return;
+          case "open-journey":
+            tab = "profile"; profileMode = "journey"; render();
+            { const m = document.querySelector("#view .advmap, #view .locked-feature"); if (m) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
+            return;
           case "accept-suggestion": acceptSuggestion(); return;
           case "auth-open": case "auth-mode": openAuth(btn.dataset.mode); return;
           case "logout": logout(); return;
@@ -6203,6 +6242,7 @@
       visitDays = countVisit();
       watchHud();
       render();
+      catchUpLandmarks();
       focusCapture();   // desktop only: phones wait for a tap, so the keyboard and template chips stay away
       backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
       if (firstVisit && !backFromLogin) { openWelcome(); try { sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* fine */ } }

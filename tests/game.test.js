@@ -52,22 +52,26 @@ test("gear: buy with coins, can't buy twice or without enough, equip toggles", (
   assert.equal(app.equipGear(s, "owl"), false, "can't wear what you don't own");
 });
 
-test("the map: one step per cleared day, a landmark every 5 steps, 30 steps per journey", () => {
-  const p = plain(app.mapProgress(7));
-  assert.deepEqual([p.lap, p.step, p.reached.name, p.next.name, p.toNext], [1, 7, "Whispering Forest", "Moonlit River", 3]);
-  const lap2 = plain(app.mapProgress(31));
-  assert.deepEqual([lap2.lap, lap2.step], [2, 1]);
+test("the map follows your level: Village at Level 3, a landmark every 3 levels, the hero as far along as the XP bar", () => {
+  const at = (level, extra = 0) => app.mapProgress(app.levelStart(level) + extra);
+  assert.deepEqual([at(1).step, at(1).reached.name, at(1).nextLevel], [0, "Village", 6], "before Level 3 the hero waits at the Village");
+  assert.deepEqual([at(6).step, at(6).reached.name, at(6).next.name, at(6).nextLevel], [5, "Whispering Forest", "Moonlit River", 9]);
+  const mid = at(7, 75);   // Level 7 is 175 XP wide, so 75 XP in is about 0.43 of a level
+  assert.ok(mid.step > 5 + 5 / 3 && mid.step < 5 + 10 / 3, "between the Level 7 and Level 8 stones");
+  assert.equal(mid.toNext, app.levelStart(9) - (app.levelStart(7) + 75), "XP to Moonlit River");
+  const lap2 = at(21);
+  assert.deepEqual([lap2.lap, lap2.step, lap2.nextLevel], [2, 0, 24], "Level 21 starts journey 2");
 });
 
 test("landmark rewards pay once per journey; owned gear pays 50 coins instead", () => {
   const s = app.newState();
-  s.daysCleared = 10;
+  s.lifetimeXp = app.levelStart(9);   // Level 9: past the Forest (6) and at the River (9)
   const paid = plain(app.claimLandmarks(s));
   assert.deepEqual(paid.map((x) => x.name), ["Whispering Forest", "Moonlit River"]);
   assert.ok(s.gear.owned.includes("slime"));
   assert.equal(s.spendableXp, 50);
   assert.deepEqual(plain(app.claimLandmarks(s)), [], "already paid");
-  s.daysCleared = 35;   // second journey reaches the forest again; the slime is already owned
+  s.lifetimeXp = app.levelStart(24);   // second journey reaches the forest again (Level 24); the slime is already owned
   const again = plain(app.claimLandmarks(s));
   assert.ok(again.some((x) => x.name === "Whispering Forest" && /50 coins/.test(x.label)));
 });
@@ -83,17 +87,16 @@ test("shared quests: partners are friends who joined; everyone-finished needs 2+
   assert.equal(app.sharedSummary({ players: [me, p({ status: "declined", done: true })] }).allDone, false, "alone doesn't count");
 });
 
-test("gradual reveal: boss at level 2, gear at 3, map at 4; the sample opens everything; used features stay open", () => {
+test("gradual reveal: boss at level 2, gear and map at 3; the sample opens everything; used features stay open", () => {
   const s = app.newState();
   assert.deepEqual(["boss", "gear", "map"].map((f) => app.featureOpen(s, f)), [false, false, false], "a new hero starts with the core");
   s.lifetimeXp = 100; assert.equal(app.featureOpen(s, "boss"), true);
-  s.lifetimeXp = 200; assert.equal(app.featureOpen(s, "gear"), true);
-  s.lifetimeXp = 300; assert.equal(app.featureOpen(s, "map"), true);
+  s.lifetimeXp = 200; assert.equal(app.featureOpen(s, "gear"), true); assert.equal(app.featureOpen(s, "map"), true);
   const sample = app.sampleState(TODAY);
   assert.equal(app.featureOpen(sample, "map"), true, "demos see everything");
   const vet = app.newState(); vet.bossesDefeated = 1; vet.gear.owned = ["slime"]; vet.landmarksClaimed = [5];
   assert.deepEqual(["boss", "gear", "map"].map((f) => app.featureOpen(vet, f)), [true, true, true], "nobody loses what they already have");
-  assert.deepEqual(plain(app.featuresUnlocked(1, 3)), ["boss", "gear"]);
+  assert.deepEqual(plain(app.featuresUnlocked(1, 3)), ["boss", "gear", "map"]);
 });
 
 test("a locked boss isn't hit and pays nothing", () => {
