@@ -648,3 +648,24 @@ test("Design round 5: wax seal on finish, 44px circle tap, edit sheet × and Del
     return r;` });
   allTrue(out);
 });
+
+test("Review follow-ups: heading count in the sans, tap the castle to learn it, Chronicle waits for 3 quests, thumb + jumps to the quest box", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    localStorage.clear();
+    await until(() => !!q('[data-action="welcome-sample"]')); q('[data-action="welcome-sample"]').click();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();
+    tab = "today"; todayMode = "quests"; render();
+    r.countSpan = !!q(".board-head h2 .h-count");
+    q("#banner").click();
+    r.castleSheet = await until(() => !!q("#sheetOverlay .castle-peek") && /windows/.test(q("#sheetOverlay").textContent));
+    closeSheet();
+    r.tabUnchanged = tab === "today";   // clicks on the page never switch tabs by themselves
+    account.status = "in"; account.user = { id: "u1" };
+    r.chronicleWaits = /Finish 3 quests/.test(chroniclePanel(getToday()));
+    account.status = "off"; account.user = null;
+    q("#thumbAdd").click();
+    r.thumbFocuses = await until(() => document.activeElement === document.getElementById("captureInput"));
+    return r;` });
+  allTrue(out);
+});
