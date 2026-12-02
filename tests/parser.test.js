@@ -128,3 +128,53 @@ test("deadlines like 'by end of week', 'EOW', 'end of the month' and 'this weeke
   // The words still work inside a name that isn't about dates
   assert.equal(parse("read The End of the Affair").date, TODAY);
 });
+
+test("everyday phrases: times of day, day after tomorrow, short day names, 'in 3 days', day-first dates, COB, ASAP, day lists", () => {
+  // TODAY is Wednesday 2026-11-25
+  const p = (t) => { const r = plain(parse(t)); return [r.name, r.dated ? r.date : null, r.dateType, r.time]; };
+  // Bugs: tonight means PM, "day after tomorrow" is two days, a time range starts at its first time
+  assert.deepEqual(p("read tonight at 9"), ["Read", "2026-11-25", "day", "21:00"]);
+  assert.deepEqual(p("buy gift day after tomorrow"), ["Buy gift", "2026-11-27", "day", null]);
+  assert.deepEqual(p("the day after tomorrow buy gift"), ["Buy gift", "2026-11-27", "day", null]);
+  assert.deepEqual(p("meeting 10-11am"), ["Meeting", null, "day", "10:00"]);
+  assert.deepEqual(p("lab 11-1pm"), ["Lab", null, "day", "11:00"]);
+  assert.deepEqual(p("call mom tomorrow morning at 7"), ["Call mom", "2026-11-26", "day", "07:00"]);
+  // Noon, midnight, parts of today
+  assert.deepEqual(p("lunch with Ana at noon"), ["Lunch with Ana", null, "day", "12:00"]);
+  assert.deepEqual(p("submit essay by midnight"), ["Submit essay", null, "day", "23:59"]);
+  assert.deepEqual(p("call bank this afternoon"), ["Call bank", "2026-11-25", "day", null]);
+  assert.deepEqual(p("gym this evening"), ["Gym", "2026-11-25", "day", null]);
+  // Short day names on their own, and "next fri"
+  assert.deepEqual(p("quiz thurs"), ["Quiz", "2026-11-26", "day", null]);
+  assert.deepEqual(p("call grandma sun"), ["Call grandma", "2026-11-29", "day", null]);
+  assert.deepEqual(p("finish pset tues 11:59pm"), ["Finish pset", "2026-12-01", "day", "23:59"]);
+  assert.deepEqual(p("submit report next fri"), ["Submit report", "2026-12-04", "day", null]);
+  assert.equal(parse("relax in the sun").dated, false, "'the sun' isn't Sunday");
+  assert.equal(parse("study for the SAT").dated, false, "SAT isn't Saturday");
+  // Relative dates
+  assert.deepEqual(p("submit form in 3 days"), ["Submit form", "2026-11-28", "day", null]);
+  assert.deepEqual(p("renew passport in 2 weeks"), ["Renew passport", "2026-12-09", "day", null]);
+  assert.deepEqual(p("follow up in a week"), ["Follow up", "2026-12-02", "day", null]);
+  assert.deepEqual(p("dentist next month"), ["Dentist", "2026-12-01", "day", null]);
+  // Day-first dates and "the 15th"
+  assert.deepEqual(p("email prof 20 Dec"), ["Email prof", "2026-12-20", "day", null]);
+  assert.deepEqual(p("pay bill on the 15th"), ["Pay bill", "2026-12-15", "day", null], "the 15th has passed this month");
+  assert.deepEqual(p("pay bill by the 28th"), ["Pay bill", "2026-11-28", "due", null]);
+  // Work slang
+  assert.deepEqual(p("review deck by COB"), ["Review deck", "2026-11-25", "due", null]);
+  assert.deepEqual(p("file taxes by end of quarter"), ["File taxes", "2026-12-31", "due", null]);
+  assert.deepEqual(p("finish draft ASAP"), ["Finish draft", "2026-11-25", "due", null]);
+  assert.deepEqual(p("urgent: send contract"), ["Send contract", "2026-11-25", "due", null]);
+  // Filler words don't stay in the name
+  assert.deepEqual(p("groceries later today"), ["Groceries", "2026-11-25", "day", null]);
+  assert.deepEqual(p("book dentist sometime next week"), ["Book dentist", "2026-11-30", "day", null]);
+  assert.deepEqual(p("prep for interview the week of dec 14"), ["Prep for interview", "2026-12-14", "day", null]);
+  // A list of days repeats on those days
+  for (const t of ["yoga mon/wed/fri", "yoga mon wed fri", "yoga mon, wed and fri"]) {
+    const r = plain(parse(t));
+    assert.deepEqual([r.kind, r.name, r.days], ["goal", "Yoga", [1, 3, 5]], t);
+  }
+  // Words that only look like dates stay put
+  assert.equal(parse("read chapter 5").dated, false);
+  assert.equal(parse("talk to Sam later").name, "Talk to Sam later");
+});

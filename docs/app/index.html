@@ -1668,8 +1668,14 @@
     const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const WORD_NUMS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, once: 1, twice: 2, thrice: 3 };
 
+    // Date words. `allowSlash` (after "by"/"on") also allows 12/15 and a bare "15th"; elsewhere it needs "the 15th".
     function datePat(dayPat, allowSlash) {
-      return "today|tonight|tomorrow|tmrw|tmr|next\\s+week|(?:(?:next|this)\\s+)?(?:" + dayPat + ")|(?:" + MONTH_PAT + ")\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?" + (allowSlash ? "|\\d{1,2}\\/\\d{1,2}" : "");
+      const ord = (allowSlash ? "(?:the\\s+)?" : "the\\s+") + "\\d{1,2}(?:st|nd|rd|th)";
+      return "(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw|tmr)|today|tonight|(?:tomorrow|tmrw|tmr)(?:\\s+(?:morning|afternoon|evening|night))?"
+        + "|this\\s+(?:morning|afternoon|evening)|next\\s+week|next\\s+month"
+        + "|in\\s+(?:\\d{1,3}|a|an|one|two|three|four|five|six|seven)\\s+(?:days?|weeks?|months?)"
+        + "|(?:(?:next|this)\\s+)?(?:" + dayPat + ")|(?:" + MONTH_PAT + ")\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?"
+        + "|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:" + MONTH_PAT + ")\\.?|" + ord + (allowSlash ? "|\\d{1,2}\\/\\d{1,2}" : "");
     }
     const NUM_PAT = "\\d+|one|two|three|four|five|six|seven";
     const PER_WEEK_PAT = "(?:(?:a|per|each|every)\\s+(?:week|wk)|\\/\\s*(?:week|wk)|weekly)";
@@ -1677,11 +1683,18 @@
     const WEEKLY_RE = /\b(?:weekly|every week|each week)\b/i;
     const EVERY_DAY_RE = /\b(?:every\s*day|each day|daily)\b/i;
     const WEEKDAYS_RE = /\b(?:every|each)\s+weekdays?\b/i;
-    const EVERY_NAMED_RE = new RegExp("\\b(?:every|each)\\s+((?:" + DAY_PAT + ")(?:\\s*(?:,|and|&)\\s*(?:" + DAY_PAT + "))*)\\b", "i");
+    const EVERY_NAMED_RE = new RegExp("\\b(?:every|each)\\s+((?:" + DAY_PAT + ")(?:\\s*(?:,|\\/|and|&)\\s*(?:" + DAY_PAT + "))*)\\b", "i");
+    // "yoga mon/wed/fri", "mon wed fri", "tue and thu" at the end: two or more days repeat like "every …"
+    const DAY_LIST_RE = new RegExp("(?:^|\\s)(?:on\\s+)?((?:" + DAY_PAT + ")(?:(?:\\s*(?:,|\\/|&)\\s*|\\s+and\\s+|\\s+)(?:" + DAY_PAT + "))+)$", "i");
     const DUE_RE = new RegExp("\\b(?:by|due(?:\\s+(?:on|by))?|before)\\s+(" + datePat(DAY_PAT, true) + ")(?!\\w)", "i");
     const ON_RE = new RegExp("\\bon\\s+(" + datePat(DAY_PAT, true) + ")(?!\\w)", "i");
     const START_RE = new RegExp("^(" + datePat(FULL_DAY_PAT, false) + ")\\s+", "i");
-    const END_RE = new RegExp("\\s(" + datePat(FULL_DAY_PAT, false) + ")$", "i");
+    // At the end, short day names count too ("quiz thurs"), but not "the sun" (checked again for all-caps "SAT").
+    const END_RE = new RegExp("(?<!\\bthe)\\s(" + datePat(DAY_PAT, false) + ")$", "i");
+    const NOON_RE = /(?:^|\s)(?:(?:at|by|@)\s+)?(noon|midday|midnight)(?!\w)/i;
+    // "10-11am", "11-1pm", "2 to 3pm": the quest starts at the first time
+    const RANGE_RE = /(?:^|\s)(?:(?:at|from)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?!\w)/i;
+    const ASAP_RE = /(?:^|\s)(?:asap|a\.s\.a\.p\.?|urgent(?:ly)?:?)(?=\s|$)/i;
     const TIME_RE = /(?:\b(?:at|@)\s*|@\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\w)|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(\d{1,2}):(\d{2})\b/i;
     // Stored category names stay Class / Recruiting / Events / Personal (saves and the database use them); people
     // see Work & Study / Growth / Social / Personal (catLabel). Rules cover school and work words.
@@ -1711,6 +1724,20 @@
       }
       return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
     }
+    // A time typed without am/pm follows the words around it: "tonight at 9" is 21:00, "morning at 7" stays 07:00.
+    function dayPartTime(time, hourText, text) {
+      let h = Number(time.slice(0, 2));
+      if (/\b(?:tonight|evening|night|afternoon)\b/i.test(text) && h < 12) h += 12;
+      else if (/\bmorning\b/i.test(text) && h > 12 && Number(hourText) <= 7) h -= 12;
+      return String(h).padStart(2, "0") + time.slice(2);
+    }
+    function rangeStart(m) {
+      const sh = Number(m[1]), eh = Number(m[4]), min = Number(m[2] || 0);
+      if (sh < 1 || sh > 12 || eh < 1 || eh > 12 || min > 59) return null;
+      let mer = (m[3] || m[6]).toLowerCase();
+      if (!m[3] && mer === "pm" && sh > eh && sh !== 12) mer = "am";   // "11-1pm" starts at 11 am
+      return String((sh % 12) + (mer === "pm" ? 12 : 0)).padStart(2, "0") + ":" + String(min).padStart(2, "0");
+    }
     function monthDay(month, day, today) {
       const year = parseDate(today).getFullYear();
       const d = new Date(year, month, day);
@@ -1720,26 +1747,50 @@
     }
     // "by end of week", "EOW", "end of the month", "end of day", "this weekend": deadlines people actually say.
     // End of week is Friday (Sunday once the weekend has started); end of month is its last day.
-    const END_OF_RE = /(?:^|\s)(?:(by|due(?:\s+(?:on|by))?|before)\s+)?(?:the\s+)?(?:end\s+of\s+(?:the\s+)?(?:(this|next)\s+)?(week|month|day)|(eow|eod|eom)|(this|next)\s+weekend)(?!\w)/i;
+    const END_OF_RE = /(?:^|\s)(?:(by|due(?:\s+(?:on|by))?|before)\s+)?(?:the\s+)?(?:end\s+of\s+(?:the\s+)?(?:(this|next)\s+)?(week|month|day|quarter|year)|(eow|eod|eom|eoq|eoy|cob|close\s+of\s+business)|(this|next)\s+weekend)(?!\w)/i;
     function resolveEndOf(m, today) {
       const monday = weekDays(today)[0], dow = parseDate(today).getDay();
       if (m[5]) {   // weekend: Saturday (today, if it's already Sunday)
         if (m[5].toLowerCase() === "next") return addDays(monday, 12);
         return dow === 0 ? today : addDays(monday, 5);
       }
-      const unit = m[3] ? m[3].toLowerCase() : { eow: "week", eod: "day", eom: "month" }[m[4].toLowerCase()];
+      const word = m[4] ? m[4].toLowerCase().replace(/\s+/g, " ") : "";
+      const unit = m[3] ? m[3].toLowerCase() : { eow: "week", eod: "day", cob: "day", "close of business": "day", eom: "month", eoq: "quarter", eoy: "year" }[word];
       const next = (m[2] || "").toLowerCase() === "next";
       if (unit === "day") return next ? addDays(today, 1) : today;
       if (unit === "week") return next ? addDays(monday, 11) : (dow === 0 || dow === 6 ? addDays(monday, 6) : addDays(monday, 4));
-      const d = parseDate(today), last = new Date(d.getFullYear(), d.getMonth() + (next ? 2 : 1), 0);
-      return dateStr(last);
+      const d = parseDate(today), y = d.getFullYear(), mo = d.getMonth();
+      if (unit === "year") return (y + (next ? 1 : 0)) + "-12-31";
+      const endMonth = unit === "quarter" ? Math.floor(mo / 3) * 3 + 3 + (next ? 3 : 0) : mo + (next ? 2 : 1);
+      return dateStr(new Date(y, endMonth, 0));   // day 0 = the last day of the month before
     }
     function resolveDate(raw, today) {
-      const t = raw.toLowerCase().replace(/\s+/g, " ").replace(/\./g, "");
-      if (t === "today" || t === "tonight") return today;
+      const t = raw.toLowerCase().replace(/\s+/g, " ").replace(/\./g, "").replace(/ (?:morning|afternoon|evening|night)$/, "");
+      if (t === "today" || t === "tonight" || t === "this") return today;   // "this" is what's left of "this afternoon"
+      if (/^(?:the )?day after (?:tomorrow|tmrw|tmr)$/.test(t)) return addDays(today, 2);
       if (t === "tomorrow" || t === "tmrw" || t === "tmr") return addDays(today, 1);
       if (t === "next week") return addDays(weekDays(today)[0], 7);
-      let m = t.match(/^(next |this )?([a-z]{3})[a-z]*$/);
+      const d0 = parseDate(today);
+      if (t === "next month") return dateStr(new Date(d0.getFullYear(), d0.getMonth() + 1, 1));
+      let m = t.match(/^in (\d{1,3}|a|an|one|two|three|four|five|six|seven) (day|week|month)s?$/);
+      if (m) {
+        const n = /^\d/.test(m[1]) ? Number(m[1]) : (WORD_NUMS[m[1]] || 1);
+        if (m[2] === "day") return addDays(today, n);
+        if (m[2] === "week") return addDays(today, 7 * n);
+        const last = new Date(d0.getFullYear(), d0.getMonth() + n + 1, 0).getDate();   // Jan 31 + 1 month = Feb 28
+        return dateStr(new Date(d0.getFullYear(), d0.getMonth() + n, Math.min(d0.getDate(), last)));
+      }
+      m = t.match(/^(?:the )?(\d{1,2})(?:st|nd|rd|th)$/);   // "the 15th": this month, or next month once it's passed
+      if (m) {
+        for (let k = 0; k < 3; k++) {
+          const d = new Date(d0.getFullYear(), d0.getMonth() + k, Number(m[1]));
+          if (d.getDate() === Number(m[1]) && dateStr(d) >= today) return dateStr(d);
+        }
+        return null;
+      }
+      m = t.match(/^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3})[a-z]*$/);   // "20 Dec"
+      if (m && MONTHS.includes(m[2])) return monthDay(MONTHS.indexOf(m[2]), Number(m[1]), today);
+      m = t.match(/^(next |this )?([a-z]{3})[a-z]*$/);
       if (m && m[2] in DAY_INDEX) {
         const idx = DAY_INDEX[m[2]];
         if (m[1] === "next ") return addDays(weekDays(today)[0], 7 + (idx + 6) % 7);
@@ -1767,9 +1818,16 @@
         difficulty = found.match[1].charAt(0).toUpperCase() + found.match[1].slice(1).toLowerCase();
         name = found.rest;
       }
-      if ((found = take(name, TIME_RE))) {
+      if ((found = take(name, NOON_RE))) {
+        time = found.match[1].toLowerCase() === "midnight" ? "23:59" : "12:00"; name = found.rest;
+      } else if ((found = take(name, RANGE_RE)) && rangeStart(found.match)) {
+        time = rangeStart(found.match); name = found.rest;
+      } else if ((found = take(name, TIME_RE))) {
         const resolved = resolveTime(found.match);
-        if (resolved) { time = resolved; name = found.rest; }
+        if (resolved) {
+          time = found.match[3] || found.match[6] ? resolved : dayPartTime(resolved, found.match[1] || found.match[4] || found.match[7], text);
+          name = found.rest;
+        }
       }
       if ((found = take(name, COUNT_RE))) {
         const word = (found.match[1] || found.match[2]).toLowerCase();
@@ -1785,6 +1843,10 @@
           days = [...new Set(found.match[1].toLowerCase().match(/[a-z]+/g).filter((w) => w !== "and").map((w) => DAY_INDEX[w.slice(0, 3)]))].sort((a, b) => a - b);
           name = found.rest;
         }
+        else if ((found = take(name, DAY_LIST_RE)) && !/^[A-Z]{3}\b/.test(found.match[1])) {
+          days = [...new Set(found.match[1].toLowerCase().match(/[a-z]+/g).filter((w) => w !== "and").map((w) => DAY_INDEX[w.slice(0, 3)]))].sort((a, b) => a - b);
+          name = found.rest;
+        }
       }
       if (target === null && days === null && (found = take(name, END_OF_RE))) {
         date = resolveEndOf(found.match, today); name = found.rest; dated = true;
@@ -1793,10 +1855,15 @@
       if (target === null && days === null && !dated) {
         for (const [re, type] of [[DUE_RE, "due"], [ON_RE, "day"], [START_RE, "day"], [END_RE, "day"]]) {
           found = take(name, re);
+          if (found && re === END_RE && /^[A-Z]{3}$/.test(found.match[1])) continue;   // "SAT" the exam, not Saturday
           const resolved = found && resolveDate(found.match[1], today);
           if (resolved) { date = resolved; dateType = type; name = found.rest; dated = true; break; }
         }
       }
+      if (target === null && days === null && !dated && (found = take(name, ASAP_RE))) {   // "ASAP", "urgent:" = due today
+        date = today; dateType = "due"; name = found.rest; dated = true;
+      }
+      if (dated) name = name.replace(/\s+(?:later|sometime|some\s+time|(?:the\s+)?week\s+of)$/i, "");   // "groceries later today"
       name = cleanName(name);
       if (!name) return { kind: "quest", name: cleanName(text), category: "Personal", difficulty: "Medium", date: today, dateType: "day", target: null, days: null, time: null };
       return { kind: target !== null || days !== null ? "goal" : "quest", name, category: guessCategory(name), difficulty, date, dateType, target, days, time, dated };
