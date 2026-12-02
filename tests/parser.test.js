@@ -110,3 +110,21 @@ test("two sample journals (working and student) share one shape, so stripping sa
   assert.equal(work.quests.length, 6);
   assert.equal(work.goals.length, 2);
 });
+
+test("deadlines like 'by end of week', 'EOW', 'end of the month' and 'this weekend' are understood", () => {
+  // TODAY is Wednesday 2026-11-25
+  const due = (t) => { const p = parse(t); return [p.name, p.date, p.dateType]; };
+  assert.deepEqual(due("finish report by end of week"), ["Finish report", "2026-11-27", "due"], "end of week = Friday");
+  assert.deepEqual(due("finish report by the end of the week"), ["Finish report", "2026-11-27", "due"]);
+  assert.deepEqual(due("report due end of week"), ["Report", "2026-11-27", "due"]);
+  assert.deepEqual(due("send invoice by EOW"), ["Send invoice", "2026-11-27", "due"]);
+  assert.deepEqual(due("draft plan by end of next week"), ["Draft plan", "2026-12-04", "due"]);
+  assert.deepEqual(due("expense report by end of the month"), ["Expense report", "2026-11-30", "due"]);
+  assert.deepEqual(due("reply to Sam by end of day"), ["Reply to Sam", "2026-11-25", "due"]);
+  assert.deepEqual(due("clean the garage this weekend"), ["Clean the garage", "2026-11-28", "day"]);
+  assert.deepEqual(due("book flights by next weekend"), ["Book flights", "2026-12-05", "due"]);
+  // On a Saturday, "end of week" means Sunday, not a Friday that's already gone
+  assert.equal(plain(app.parseEntry("tidy desk by end of week", "2026-11-28")).date, "2026-11-29");
+  // The words still work inside a name that isn't about dates
+  assert.equal(parse("read The End of the Affair").date, TODAY);
+});
