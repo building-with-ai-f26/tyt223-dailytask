@@ -107,3 +107,14 @@ test("a locked boss isn't hit and pays nothing", () => {
   assert.equal(r.boss, null);
   assert.equal(s.boss.hp, hp);
 });
+
+test("reward ideas: the player's own list replaces the suggestions; bad rows, repeats and extras are dropped", () => {
+  const s = app.newState();
+  assert.equal(app.rewardIdeas(s).length, 4, "suggestions until the player edits them");
+  const clean = plain(app.cleanIdeas([["  Pho night ", "180.4"], ["", 50], ["Spa", 0], ["pho night", 99], ["Game", "abc"], ["Concert", 900]]));
+  assert.deepEqual(clean, [["Pho night", 180], ["Concert", 900]]);
+  assert.equal(app.cleanIdeas(Array.from({ length: 30 }, (_, i) => ["Idea " + i, 10])).length, 20, "at most 20");
+  s.rewardIdeas = clean;
+  app.addReward(s, "Pho night", 180);
+  assert.deepEqual(plain(app.rewardIdeas(s)), [["Concert", 900]], "ideas already in the Shop are hidden");
+});

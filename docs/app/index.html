@@ -1389,6 +1389,9 @@
     .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 1%; white-space: nowrap; padding-left: 12px; }
     .ledger td:first-child { white-space: nowrap; }
     .ledger-note { font-size: 12px; margin: 6px 0 0; }
+    .ideas-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 12px 0 6px; }
+    .idea-row { display: grid; grid-template-columns: 1fr 92px 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .idea-row input { width: 100%; }
     .chips.reward-ideas { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
     .reward-ideas .chip { display: inline-flex; align-items: center; gap: 6px; }
     .reward-ideas .idea-cost { display: inline-flex; align-items: center; gap: 2px; font-family: var(--sans); font-size: 12px; color: #8A6424; font-variant-numeric: lining-nums tabular-nums; }
@@ -2636,9 +2639,22 @@
     // One-tap ideas for the Shop (testers found inventing a reward felt like more work). Prices match the sample journal.
     const REWARD_IDEAS = [["Fancy coffee", 150], ["An episode of my show", 150], ["Boba run", 200], ["Dessert I've been craving", 250], ["Guilt-free nap", 250],
       ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Something on my wishlist", 2000]];
+    // The player's own idea list (state.rewardIdeas, optional: older saves fall back to the suggestions).
+    function ideaList(state) { return Array.isArray(state.rewardIdeas) ? state.rewardIdeas : REWARD_IDEAS; }
     function rewardIdeas(state, n = 4) {
       const have = new Set(state.rewards.map((r) => r.name.trim().toLowerCase()));
-      return REWARD_IDEAS.filter(([name]) => !have.has(name.toLowerCase())).slice(0, n);
+      return ideaList(state).filter(([name]) => !have.has(name.toLowerCase())).slice(0, n);
+    }
+    // Cleans what the Edit ideas sheet sends: names 1-80 characters, whole prices 1-100000, no repeats, at most 20.
+    function cleanIdeas(rows) {
+      const seen = new Set(), out = [];
+      for (const [name, cost] of rows) {
+        const n = String(name || "").trim().slice(0, 80), c = Math.round(Number(cost));
+        if (!n || !(c >= 1 && c <= 100000) || seen.has(n.toLowerCase())) continue;
+        seen.add(n.toLowerCase()); out.push([n, c]);
+        if (out.length === 20) break;
+      }
+      return out;
     }
     function addReward(state, name, cost) {
       const reward = { id: state.nextId++, name, cost, art: rewardEmoji(name) };
@@ -3239,7 +3255,8 @@
             <input style="flex:1 1 90px;width:auto" id="rCost" type="number" min="1" step="1" placeholder="Coins" required aria-label="Coin price" />
             <button class="btn">Add</button>
           </form>
-          ${rewardIdeas(state).length ? `<p class="muted" style="margin:12px 0 6px">No ideas? Tap one to add it:</p>
+          <div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
+          ${rewardIdeas(state).length ? `
           <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)} <span class="idea-cost">${px("coin", 13)}${cost}</span></button>`).join("")}</div>` : ""}
         </div>
         ${featureOpen(state, "gear") ? `<h3 style="margin-top:18px">Power-ups</h3>
@@ -3516,6 +3533,20 @@
         if (account.user) account.client.rpc("leave_shared_quest", { p_quest: gone.sharedId }).then(() => refreshShared(), () => {});
       }
       state.quests = state.quests.filter((q) => q.id !== id);
+    }
+    // Edit ideas: the player's own quick-add rewards for the Shop, kept for next time.
+    function ideaRow(name, cost) {
+      return `<div class="idea-row"><input data-idea-name value="${esc(name)}" maxlength="80" placeholder="Reward" aria-label="Reward idea" />
+        <input data-idea-cost type="number" min="1" max="100000" step="1" value="${esc(cost)}" placeholder="Coins" aria-label="Coin price" />
+        <button type="button" class="iconbtn del" data-action="idea-remove" aria-label="Remove this idea">×</button></div>`;
+    }
+    function openIdeasEditor(list) {
+      openSheet(`<div class="sheet-head"><h2>Your reward ideas</h2><button type="button" class="sheet-x" data-action="close-sheet" aria-label="Close">×</button></div>
+        <p class="muted" style="margin:-4px 0 10px">Treats you'd like to earn. They show up under Stock the shop, one tap to add.</p>
+        <form id="ideasForm"><div id="ideaRows">${list.map(([n, c]) => ideaRow(n, c)).join("")}</div>
+          <button type="button" class="linkbtn" data-action="idea-add" style="margin:6px 0 12px">+ Add an idea</button>
+          <div class="toolbar"><button class="btn">Save ideas</button><button type="button" class="btn soft" data-action="close-sheet">Cancel</button></div>
+          <div class="sheet-more"><button type="button" class="linkbtn" data-action="ideas-reset">Start over from the suggestions</button></div></form>`);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
     function focusCapture() {
@@ -6075,9 +6106,17 @@
             track("install_tip", { action: "dismiss" });
             break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
+          case "ideas-edit": openIdeasEditor(ideaList(state)); return;
+          case "ideas-reset": openIdeasEditor(REWARD_IDEAS); return;
+          case "idea-remove": btn.closest(".idea-row").remove(); return;
+          case "idea-add": {
+            $("ideaRows").insertAdjacentHTML("beforeend", ideaRow("", ""));
+            const rows = $("ideaRows").querySelectorAll("[data-idea-name]"); rows[rows.length - 1].focus();
+            return;
+          }
           case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
-            const idea = REWARD_IDEAS.find(([n]) => n === btn.dataset.name);
+            const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
             if (!idea) return;
             addReward(state, idea[0], idea[1]);
             state.onboard = Object.assign({}, state.onboard, { reward: true });
@@ -6247,6 +6286,11 @@
           state.templates.push({ text: $("tText").value.trim(), category: $("tCategory").value, difficulty: $("tDifficulty").value });
           save(); render(); openTemplateManager();
           return;
+        } else if (e.target.id === "ideasForm") {
+          state.rewardIdeas = cleanIdeas([...e.target.querySelectorAll(".idea-row")].map((r) => [r.querySelector("[data-idea-name]").value, r.querySelector("[data-idea-cost]").value]));
+          track("reward_ideas_saved", { count: state.rewardIdeas.length });
+          closeSheet();
+          toast("Reward ideas saved", "gift");
         } else if (e.target.id === "rewardForm") {
           addReward(state, $("rName").value.trim(), Number($("rCost").value));
           state.onboard = Object.assign({}, state.onboard, { reward: true });

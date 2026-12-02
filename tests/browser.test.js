@@ -788,3 +788,26 @@ test("Week strip: tapping a day shows that day's quests (a quest moved to tomorr
     return r;` });
   allTrue(out);
 });
+
+test("Reward ideas can be edited and are kept for next time", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    tab = "shop"; render(); await w(30);
+    q('#view [data-action="ideas-edit"]').click(); await w(40);
+    r.opens = !sheet().hidden && sheet().querySelectorAll(".idea-row").length === 12;
+    sheet().querySelectorAll('[data-action="idea-remove"]').forEach((b, i) => { if (i > 0) b.click(); });
+    sheet().querySelector("[data-idea-name]").value = "Pho night"; sheet().querySelector("[data-idea-cost]").value = "180";
+    q('#sheetOverlay [data-action="idea-add"]').click(); await w(20);
+    const rows = sheet().querySelectorAll(".idea-row"); rows[1].querySelector("[data-idea-name]").value = "Concert <b>"; rows[1].querySelector("[data-idea-cost]").value = "900";
+    sheet().querySelector("#ideasForm button.btn:not(.soft)").click(); await w(60);
+    r.saved = JSON.stringify(state.rewardIdeas) === JSON.stringify([["Pho night", 180], ["Concert <b>", 900]]);
+    r.kept = JSON.parse(localStorage.getItem("dailyquest.v2")).rewardIdeas.length === 2;
+    const chips = [...document.querySelectorAll('#view [data-action="reward-idea"]')];
+    r.chips = chips.length === 2 && /Concert <b>/.test(chips[1].textContent) && !q("#view .reward-ideas b");
+    chips[0].click(); await w(40);
+    r.adds = state.rewards.some((x) => x.name === "Pho night" && x.cost === 180);
+    return r;` });
+  allTrue(out);
+});
