@@ -767,3 +767,24 @@ test("Drop quest: the card's move menu can drop a quest without XP, and Undo bri
     return r;` });
   allTrue(out);
 });
+
+test("Week strip: tapping a day shows that day's quests (a quest moved to tomorrow is easy to find)", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    const t = getToday(), qq = addQuest(state, { name: "Call the dentist", category: "Personal", difficulty: "Easy", date: t, dateType: "day" }, t);
+    rescheduleQuest(state, qq.id, addDays(t, 1), t);
+    const tomorrow = addDays(t, 1), inWeek = weekDays(t).includes(tomorrow);
+    tab = "week"; render(); await w(30);
+    r.hint = !!q("#view .ws-hint");
+    const day = inWeek ? tomorrow : t;
+    q('#view .week-strip [data-action="week-day"][data-day="' + day + '"]').click(); await w(40);
+    const panel = q("#view .week-day-panel");
+    r.panel = !!panel && q('#view .week-strip [data-day="' + day + '"]').getAttribute("aria-pressed") === "true";
+    r.showsQuest = !inWeek || /Call the dentist/.test(panel.textContent);
+    q('#view .wd-head [data-action="week-day"]').click(); await w(40);
+    r.closes = !q("#view .week-day-panel");
+    return r;` });
+  allTrue(out);
+});

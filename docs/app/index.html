@@ -1256,6 +1256,16 @@
     /* Week at a glance */
     .week-strip { list-style: none; margin: 2px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .ws-day { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 0 7px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); min-height: 70px; }
+    .week-strip li { display: grid; }
+    button.ws-day { border: 0; font: inherit; color: inherit; width: 100%; cursor: pointer; }
+    button.ws-day:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+    .ws-day.picked, .ws-day.past.picked { box-shadow: inset 0 0 0 2px var(--accent); background: #FFFDF8; }
+    .ws-hint { font-size: 12px; margin: -8px 0 12px; text-align: center; }
+    .week-day-panel { margin: -4px 0 16px; padding: 10px 12px 12px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); }
+    .wd-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .wd-head h3 { margin: 0; font-variant-numeric: lining-nums; }
+    .wd-done { list-style: none; margin: 4px 0 0; padding: 0; }
+    .wd-done li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
     .ws-dow { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .ws-day b { font-family: var(--sans); font-size: 17px; font-variant-numeric: lining-nums; line-height: 1.1; }
     .ws-dots { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--accent); height: 12px; }
@@ -3143,8 +3153,8 @@
         const dots = open ? `<span class="ws-dots" aria-hidden="true">${open > 3 ? "<i></i>" + open : "<i></i>".repeat(open)}</span>` : "";
         const done = s.completed ? `<span class="ws-done">✓${s.completed}</span>` : "";
         const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
-        return `<li class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</li>`;
-      }).join("")}</ol>`;
+        return `<li><button type="button" class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}${d === weekPick ? " picked" : ""}" data-action="week-day" data-day="${d}" aria-pressed="${d === weekPick}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</button></li>`;
+      }).join("")}</ol>${weekDays(today).includes(weekPick) ? weekDayPanel(weekPick, today) : '<p class="muted ws-hint">Tap a day to see its quests.</p>'}`;
       const rows = weekDays(today).map((d) => {
         const s = daySummary(state, d);
         totals.completed += s.completed; totals.xp += s.xp; totals.claimed += s.claimed;
@@ -5175,6 +5185,22 @@
         <span>Feast together until Monday 6:00 AM. Every quest you finish brings food to the table.</span>
         ${friends.length ? '<span class="tav-cta">Start a feast</span>' : '<span class="hand">Add a friend below, then gather here</span>'}</button>`;
     }
+    // One day of the week, opened from the strip: what's planned (or what got done, for past days).
+    function weekDayPanel(d, today) {
+      const title = d === today ? "Today" : nice(d, { weekday: "long", month: "short", day: "numeric" });
+      const holidays = state.events.filter((e) => e.source === "holiday" && e.date === d).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">Public holiday</span></div>`).join("");
+      let body;
+      if (d < today) {
+        const done = state.quests.filter((q) => q.completedOn === d).map((q) => q.name).concat(state.goals.filter((g) => g.log.some((l) => l.date === d)).map((g) => g.name));
+        body = done.length ? `<ul class="wd-done">${done.map((n) => `<li>${px("check", 14)}${esc(n)}</li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Nothing finished that day.</p>';
+      } else {
+        const quests = state.quests.filter((q) => !q.done && q.day === d), goals = state.goals.filter((g) => routineDue(g, d));
+        body = quests.map((q) => questCard(q, today)).join("") +
+          (goals.length ? `<ul class="wd-done wd-goals">${goals.map((g) => `<li>${px("repeat", 14)}${esc(g.name)}</li>`).join("")}</ul>` : "") ||
+          `<p class="muted" style="margin:0">Nothing planned yet. Type a quest with "${esc(nice(d, { weekday: "long" }))}" in it to add one here.</p>`;
+      }
+      return `<div class="week-day-panel"><div class="wd-head"><h3>${esc(title)}</h3><button class="linkbtn" data-action="week-day" data-day="${d}">Close</button></div>${holidays}${body}</div>`;
+    }
     function feastCard(f, phase, today) {
       const players = f.players || [], t = feastTable(players, f);
       const seated = players.filter((p) => p.status === "accepted"), invited = players.filter((p) => p.status === "invited");
@@ -5783,6 +5809,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
+    let weekPick = null;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6048,6 +6075,7 @@
             track("install_tip", { action: "dismiss" });
             break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
+          case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
             const idea = REWARD_IDEAS.find(([n]) => n === btn.dataset.name);
             if (!idea) return;
