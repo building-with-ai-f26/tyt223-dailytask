@@ -59,8 +59,9 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     q("[data-action='stats-info']").click(); await w(50);
     r.heroStatsExplained = /Scholar/.test(q("#sheetOverlay").textContent) && /Ambition/.test(q("#sheetOverlay").textContent);
     closeSheet(); tab = "today"; render(); await w(50);
-    const box2 = q("#captureInput"); box2.value = "pay rent on dec 3"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
-    r.previewIsChips = !!q("#preview .pv-chips") && q("#preview").textContent.includes("Dec 3") && q("#preview").textContent.includes(" XP") && !q("[data-pv='date']");
+    const later = nice(addDays(getToday(), 9), { month: "short", day: "numeric" });   // never "Today", whatever the date
+    const box2 = q("#captureInput"); box2.value = "pay rent on " + later.toLowerCase(); box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
+    r.previewIsChips = !!q("#preview .pv-chips") && q("#preview").textContent.includes(later) && q("#preview").textContent.includes(" XP") && !q("[data-pv='date']");
     q('#preview [data-action="pv-open"][data-field="dateType"]').click(); await w(50);   // tapping a chip opens the fields
     const dateField = q("[data-pv='date']"); dateField.value = "2026-12-04"; dateField.dispatchEvent(new Event("change", { bubbles: true })); await w(50);
     r.datePickerNotRedrawn = q("[data-pv='date']") === dateField;
@@ -641,9 +642,9 @@ test("Design round 5: wax seal on finish, 44px circle tap, edit sheet × and Del
     r.restored = await until(() => state.quests.some((x) => x.id === b.id));
     // Shop: when nothing can be claimed, the cheapest reward leads
     state.spendableXp = 0; tab = "shop"; render();
-    r.treasure = await until(() => !!q(".treasure-next"));
+    r.treasure = await until(() => document.querySelectorAll(".item.closest").length === 1);
     const cheapest = state.rewards.slice().sort((x, y) => x.cost - y.cost)[0];
-    r.treasureIsCheapest = q(".treasure-next b").textContent === cheapest.name;
+    r.treasureIsCheapest = q(".item.closest .title").textContent === cheapest.name;
     // Templates: five chips, then More…
     tab = "today"; render();
     r.fiveChips = document.querySelectorAll('#chips [data-action="use-template"]').length === 5 && !!q('#chips [data-action="more-templates"]');
@@ -888,6 +889,30 @@ test("Fewer taps: one quest that levels up and earns an achievement shows ONE ca
     pvOverrides.category = "Class"; q("#captureForm .addbtn").click(); await w(80);
     i.value = "renew passport friday"; i.dispatchEvent(new Event("input", { bubbles: true })); await w(60);
     r.remembered = currentEntry().category === "Class";
+    return r;` });
+  allTrue(out);
+});
+
+test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headings, sidebar boss + landmark, stars under XP", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const s = q('[data-action="welcome-sample"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true }; const t = getToday();
+    // move menu: no "Today" for a quest already on today
+    const qt = state.quests.find((x) => !x.done && x.day === t); reschedFor = qt.id; tab = "today"; render(); await w(30);
+    r.noTodayOption = !q('.resched-row [data-when="today"]') && !!q('.resched-row [data-when="tomorrow"]'); reschedFor = null;
+    r.starsUnderXp = !!q('#view .qcard .reward .xp-stars');
+    // Week: the opened day isn't repeated in Coming up
+    const later = addQuest(state, { name: "Later thing", category: "Personal", difficulty: "Easy", date: addDays(t, 2), dateType: "day" }, t);
+    tab = "week"; weekPick = addDays(t, 2); render(); await w(30);
+    r.weekNoRepeat = [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Later thing")).length === 1; weekPick = null;
+    // Shop: the closest treasure is one tile, not a banner + tile
+    state.spendableXp = 0; tab = "shop"; render(); await w(30);
+    r.oneClosest = document.querySelectorAll('#view .item.closest .closest-tag').length === 1 && !q('.treasure-next');
+    // numbers in headings use the sans/pixel face
+    state.lifetimeXp = levelStart(4); tab = "profile"; profileMode = "journey"; render(); await w(30);
+    r.achCount = [...document.querySelectorAll('#view h3')].some((h) => /Achievements/.test(h.textContent) && h.querySelector('.h-count'));
+    r.sideExtra = !!q('#sideExtra .boss-strip') && !!q('#sideExtra .side-next');
     return r;` });
   allTrue(out);
 });

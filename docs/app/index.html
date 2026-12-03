@@ -1320,14 +1320,6 @@
     /* Shop: rewards stay in colour while you save up; the closest one leads */
     .item.locked .art, .item.locked .price { filter: none; opacity: 1; }
     .item.locked .price { color: var(--muted); }
-    .treasure-next { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; position: relative;
-      background: linear-gradient(180deg, #FFF8E6, #F7E7C2); border: 1px solid #D9B66A; border-radius: 4px; box-shadow: 0 2px 6px rgba(120, 80, 20, .12); }
-    .treasure-next .art { flex: none; filter: drop-shadow(0 2px 2px rgba(120, 80, 20, .25)); }
-    .tn-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-    .tn-body b { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.15; }
-    .tn-bar { height: 8px; margin: 2px 0; border-radius: 99px; background: #EAD9B2; box-shadow: inset 0 1px 1px rgba(90, 60, 20, .2); overflow: hidden; }
-    .tn-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(180deg, #E8C468, var(--gold)); }
-    .tn-left { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
     /* Hero: the next two avatars are silhouettes; the rest wait as a number */
     .avatar-pick:disabled > svg { filter: brightness(0); opacity: .6; }
     .page .avatar-pick:disabled { background: rgba(240, 226, 198, .55); }
@@ -1403,8 +1395,8 @@
     .page .qmeta .pill.red { font-size: 11.5px; }
     .page .qmeta .pill:not(.red) + .pill::before { content: none; }
     .page .qmeta .pill.diff { background: #FBEFD3; color: #8A6424; padding: 1px 6px; border-radius: 2px; }
-    .page .qmeta .diff .stars { display: inline; color: #C69A50; margin-right: 3px; }
-    .page .qmeta .diff .stars .off { color: #E0CDA6; }
+    .page .qmeta .diff .stars { display: inline; color: #9A6F2A; margin-right: 3px; }   /* 3.9:1 on the gold chip */
+    .page .qmeta .diff .stars .off { color: #CDB27A; }   /* desktop: the word beside them carries the meaning; phones use .xp-stars */
     .page .qmeta .pill[class*="cat-"] .px { display: inline-block; }
     .addbtn { border-radius: 25px; }
     /* Shop: tap a reward's picture to change it */
@@ -1428,6 +1420,50 @@
     .ledger td.zero { color: var(--muted); font-weight: 400; }
     /* Desktop: the reading column stays narrow enough that XP sits near the quest title */
     @media (min-width: 1024px) { #view, .quick { max-width: 820px; } }
+    /* ===== Dec 3 critique fixes ===== */
+    /* Phones: difficulty is stars only (the word stays for screen readers), so card details fit on one line */
+    @media (max-width: 640px) {
+      .page .qmeta .pill.diff { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
+      .xp-stars { display: block; margin-top: 3px; font-size: 13px; line-height: 1; letter-spacing: 1px; color: #9A6F2A; text-align: right; }
+      .xp-stars .off { color: #A87A30; }
+      .qname { line-height: 1.02; }
+    }
+    @media (max-width: 520px) {   /* the arrow's box is smaller so it fits under XP + stars; ::after keeps a 44px tap area */
+      .page .qcard .resched-btn { min-height: 28px; padding: 2px 4px; margin-bottom: -4px; }
+      .page .qcard .resched-btn::after { content: ""; position: absolute; inset: -8px -2px; }
+    }
+    .xp-stars { display: none; }
+    @media (max-width: 640px) { .xp-stars { display: block; } }
+    /* Phones: the full castle on Today and Profile; Week, Shop and Tavern use the slim bar so the page starts higher */
+    @media (max-width: 1023px) {
+      body[data-screen="week"] #player, body[data-screen="shop"] #player, body[data-screen="tavern"] #player { display: none; }
+      body[data-screen="week"] #miniHud, body[data-screen="shop"] #miniHud, body[data-screen="tavern"] #miniHud { transform: none; transition: none; }
+      body[data-screen="week"] .wrap, body[data-screen="shop"] .wrap, body[data-screen="tavern"] .wrap { padding-top: 46px; }
+      body[data-screen="today"] #view { padding-bottom: 76px; }   /* the last card can scroll clear of the quill */
+    }
+    /* Numbers inside serif headings use the pixel face (the serif's old-style 0 reads as "o") */
+    .mo-num { font-family: var(--display); font-size: 1.05em; letter-spacing: .02em; }
+    .feast-steps li b::before { font-family: var(--sans); font-weight: 700; font-size: 13px; }
+    /* Bigger tap areas */
+    .advmap .lm-btn::after { inset: -12px; }
+    .analytics-note a { display: inline-block; padding: 12px 4px; margin: -12px 0; }
+    .item .price-edit { min-height: 44px; }
+    /* Shop: the closest reward is marked on its own tile instead of repeated in a banner */
+    .item.closest { border-color: #C69A50; box-shadow: var(--shadow), 0 0 0 3px rgba(198, 154, 80, .18); }
+    .item.closest .art, .item.closest .price { filter: none; opacity: 1; }
+    .save-bar { background: #EAD9B2; box-shadow: inset 0 1px 1px rgba(90, 60, 20, .2); }   /* the empty track shows, not just a dot */
+    .closest-tag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 9px; font: 700 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #6B4A12; background: #FBEFD3; border: 1px solid #C69A50; border-radius: 2px; }
+    /* Desktop: the sidebar carries the boss and the next landmark under the tabs */
+    .side-extra { display: none; }
+    @media (min-width: 1024px) {
+      .side-extra { display: grid; gap: 10px; margin: 16px 14px 2px 0; }
+      .side-extra:empty { display: none; }
+      .side-extra .boss-strip { margin: 0; }
+      .side-next { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 1px solid rgba(226, 193, 127, .45); border-radius: 2px; background: rgba(0, 0, 0, .14); color: #F4E7CC; font-size: 13px; text-align: left; cursor: pointer; }
+      .side-next:hover { background: rgba(0, 0, 0, .24); }
+      .side-next b { color: #F2D58A; font-weight: 600; }
+      #view .boss-strip { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -1525,6 +1561,7 @@
       <button data-tab="shop"><span data-px="chest"></span>Shop</button>
       <button data-tab="profile"><span id="tabAvatar"></span>Profile</button>
     </nav>
+    <div class="side-extra" id="sideExtra"></div>
   </div>
 
   <div class="overlay" id="sheetOverlay" hidden></div>
@@ -2990,6 +3027,8 @@
       return `<span class="pill ${catClass(item.category)}">${px(CATEGORY[item.category].icon, 14)}${esc(catLabel(item.category))}</span>` +
         `<span class="pill diff"><span class="stars">${starsHtml(item.difficulty)}</span><span class="dtext"> ${esc(item.difficulty)}</span></span>`;
     }
+    // Phones show difficulty as stars under the XP (the details line keeps the word for screen readers).
+    function xpStars(item) { return `<span class="xp-stars" aria-hidden="true">${starsHtml(item.difficulty)}</span>`; }
     function questCard(q, today) {
       const overdue = isOverdue(q, today);
       const extras = (overdue ? '<span class="pill red">Overdue</span>' : "") +
@@ -3003,11 +3042,11 @@
           <span class="qname">${esc(q.name)}</span>
           <span class="qmeta">${extras}${metaHtml(q)}</span>
         </button>
-        ${!q.done && hardCapped(state, q, today) ? `<div class="reward capped" title="You've finished ${HARD_FULL_PER_DAY} Hard quests today; more pay Medium XP until tomorrow">+${questXpToday(state, q, today)} XP</div>` : `<div class="reward">+${q.done ? q.xpEarned : questXp(q)} XP</div>`}
+        ${!q.done && hardCapped(state, q, today) ? `<div class="reward capped" title="You've finished ${HARD_FULL_PER_DAY} Hard quests today; more pay Medium XP until tomorrow">+${questXpToday(state, q, today)} XP${xpStars(q)}</div>` : `<div class="reward">+${q.done ? q.xpEarned : questXp(q)} XP${xpStars(q)}</div>`}
         ${q.done ? "" : `<button class="resched-btn ${reschedFor === q.id ? "on" : ""}" data-action="resched-menu" data-id="${q.id}" aria-expanded="${reschedFor === q.id}" aria-label="Reschedule ${esc(q.name)}" title="Move to another day">${px("arrow", 16)}</button>`}
         ${!q.done && reschedFor === q.id ? `<div class="resched-row">
           <span class="muted">Move to</span>
-          ${[["today", "Today"], ["tomorrow", "Tomorrow"], ["next-week", "Next week"]].map(([w, l]) => `<button data-action="resched" data-when="${w}" data-id="${q.id}">${l}</button>`).join("")}
+          ${[["today", "Today"], ["tomorrow", "Tomorrow"], ["next-week", "Next week"]].filter(([w]) => w !== "today" || q.day !== today).map(([w, l]) => `<button data-action="resched" data-when="${w}" data-id="${q.id}">${l}</button>`).join("")}
           <input type="date" data-resched-date="${q.id}" min="${today}" aria-label="Pick a date for ${esc(q.name)}" />
           <button class="drop-btn" data-action="drop-quest" data-id="${q.id}" aria-label="Drop ${esc(q.name)}, no XP">Drop quest <span>(no XP)</span></button>
         </div>` : ""}
@@ -3029,7 +3068,7 @@
           <span class="qname">${esc(g.name)}</span>
           <span class="qmeta">${late}${pips}${progress}<span class="pill">${px("repeat", 13)}${esc(repeatLabel(g))}</span>${time}${metaHtml(g)}</span>
         </button>
-        <div class="reward">+${questXp(g)} XP</div>
+        <div class="reward">+${questXp(g)} XP${xpStars(g)}</div>
       </article>`;
     }
     function sortKey(entry, today) {
@@ -3256,7 +3295,7 @@
     function renderWeek(today) {
       const weekly = state.goals.filter((g) => !g.days);
       const routines = state.goals.filter((g) => g.days);
-      const upcoming = state.quests.filter((q) => !q.done && q.day > today).sort((a, b) => a.day.localeCompare(b.day));
+      const upcoming = state.quests.filter((q) => !q.done && q.day > today && q.day !== weekPick).sort((a, b) => a.day.localeCompare(b.day));
       const holidays = state.events.filter((e) => e.source === "holiday" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
       const totals = { completed: 0, xp: 0, claimed: 0 };
       // The week at a glance: one cell per day, dots for what's open, ✓N for what's done
@@ -3281,8 +3320,9 @@
         ${feeds.length ? '<button class="linkbtn" data-action="mode" data-mode="schedule">Manage calendars</button>' : '<button class="btn soft sm" data-action="mode" data-mode="schedule">Connect a calendar</button>'}</div>`;
       // What you can act on comes first (coming up, goals), then the boss and chronicle, then calendars and totals.
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
-        ${strip}${feeds.length ? "" : calLine}
+        ${strip}
         ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
+        ${feeds.length ? "" : calLine}
         ${weekly.length ? `<h3 style="margin-top:14px">Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
         ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
@@ -3311,9 +3351,12 @@
       }).join("");
     }
     function renderShop() {
+      // When nothing is claimable yet, the cheapest reward is marked as the closest treasure on its own tile.
+      const locked = state.rewards.filter((r) => r.cost > state.spendableXp);
+      const next = locked.length === state.rewards.length && locked.length ? locked.slice().sort((a, b) => a.cost - b.cost)[0] : null;
       const items = state.rewards.map((r) => {
         const short2 = r.cost - state.spendableXp;
-        return `<div class="item ${short2 > 0 ? "locked" : ""}" data-reward="${r.id}">
+        return `<div class="item ${short2 > 0 ? "locked" : ""}${r === next ? " closest" : ""}" data-reward="${r.id}">${r === next ? '<span class="closest-tag">Closest treasure</span>' : ""}
           <button class="iconbtn del" data-action="delete-reward" data-id="${r.id}" aria-label="Delete ${esc(r.name)}">×</button>
           <button type="button" class="art art-pick" data-action="reward-icon" data-id="${r.id}" aria-label="Change the picture for ${esc(r.name)}" title="Change picture">${px(rewardArt(r), 44)}</button>
           <div class="title">${esc(r.name)}</div>
@@ -3323,14 +3366,7 @@
             : `<button class="btn" data-action="claim" data-id="${r.id}">Claim</button>`}
         </div>`;
       }).join("");
-      const locked = state.rewards.filter((r) => r.cost > state.spendableXp);
-      const next = locked.length === state.rewards.length && locked.length ? locked.slice().sort((a, b) => a.cost - b.cost)[0] : null;
-      const treasure = next ? `<div class="treasure-next">
-          <div class="art">${px(rewardArt(next), 48)}</div>
-          <div class="tn-body"><b>${esc(next.name)}</b>
-            <div class="tn-bar" role="progressbar" aria-label="Coins saved toward ${esc(next.name)}" aria-valuemin="0" aria-valuemax="${next.cost}" aria-valuenow="${state.spendableXp}"><i style="width:${Math.max(3, Math.round((state.spendableXp / next.cost) * 100))}%"></i></div>
-            <span class="tn-left">Closest treasure · ${next.cost - state.spendableXp} coins to go</span></div>
-        </div>` : "";
+
       const claims = state.claims.slice().reverse().map((c) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(c.name)}</span><span class="muted">${px("coin", 13)}${c.cost} · ${nice(c.date, { month: "short", day: "numeric" })}</span></div>`).join("");
       const shieldShort = SHIELD_PRICE - state.spendableXp;
       const shieldFull = state.shields >= SHIELD_MAX;
@@ -3344,7 +3380,7 @@
       return `<div class="board-head"><h2>Reward Shop</h2><div class="counters">${px("coin", 18)}${state.spendableXp} coins</div></div><div class="page">
         <h3>Your rewards</h3>
         <p class="muted" style="margin:-4px 0 10px">Treat yourself for real: set a price in coins, then claim it when you've earned it.</p>
-        ${treasure}${items ? `<div class="shop">${items}</div>` : ""}
+        ${items ? `<div class="shop">${items}</div>` : ""}
         <div class="panel"><h3>Stock the shop</h3>
           <form id="rewardForm" style="display:flex;flex-wrap:wrap;gap:8px">
             <input style="flex:2 1 170px;width:auto" id="rName" placeholder="e.g. Boba run" required maxlength="80" aria-label="Reward name" />
@@ -3425,7 +3461,7 @@
       return head + `
         ${featureOpen(state, "map") ? adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">') : lockedFeature("map", adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">'))}
         <div class="panel"><h3>Badges</h3><p class="muted" style="margin:-4px 0 10px">Tap a badge to see what it means.</p><div class="badges">${badges}</div></div>
-        <div class="panel"><h3>Achievements · ${earnedCount} of ${ACHIEVEMENTS.length}</h3><p class="muted" style="margin:-4px 0 10px">Each one pays ${ACHIEVEMENT_COINS} coins. Tap to see how to earn it.</p><div class="badges">${achievements}</div></div></div>`;
+        <div class="panel"><h3>Achievements <span class="h-count">${earnedCount} of ${ACHIEVEMENTS.length}</span></h3><p class="muted" style="margin:-4px 0 10px">Each one pays ${ACHIEVEMENT_COINS} coins. Tap to see how to earn it.</p><div class="badges">${achievements}</div></div></div>`;
     }
     // Demo tools show for the sample journal, on the builder's computer, or with ?demo in the address.
     function demoMode() { return state.sample || /^(localhost|127.0.0.1)$/.test(location.hostname) || /[?&]demo/.test(location.search); }
@@ -3573,11 +3609,25 @@
         <span class="mh-bar"><div style="width:${(into / span) * 100}%"></div></span>
         <span class="mh-n" id="mhCoins">${px("coin", 16)}${state.spendableXp}</span><span class="mh-n">${px("flame", 16)}${currentStreak(state, getToday())}</span>`;
     }
+    // Week, Shop and Tavern show the slim bar all the time on phones (CSS); keep screen readers in step with it.
+    const SLIM_SCREENS = ["week", "shop", "tavern"];
+    function syncMiniHudLabel() {
+      const el = $("miniHud");
+      if (el) el.setAttribute("aria-hidden", String(!(el.classList.contains("show") || SLIM_SCREENS.includes(tab))));
+    }
+    // Desktop sidebar: the weekly boss and the next map landmark, under the tabs (hidden on phones).
+    function renderSideExtra(today) {
+      const el = $("sideExtra");
+      if (!el) return;
+      const m = mapProgress(state.lifetimeXp);
+      const next = featureOpen(state, "map") ? `<button type="button" class="side-next" data-action="open-journey">${px(m.next.icon || "compass", 18)}<div>${m.toNext} XP to <b>${esc(m.next.name)}</b></div></button>` : "";
+      el.innerHTML = bossStrip(today) + next;
+    }
     // Shows the compact header on phones once the big one has scrolled out of view.
     function phoneLayout() { return !!(window.matchMedia && window.matchMedia("(max-width: 1023px)").matches); }
     function watchHud() {
       if (!("IntersectionObserver" in window) || !$("player") || !$("miniHud")) return;
-      new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top < 0; $("miniHud").classList.toggle("show", show); $("miniHud").setAttribute("aria-hidden", String(!show)); document.body.classList.toggle("past-header", show); }, { threshold: 0 }).observe($("player"));
+      new IntersectionObserver(([e]) => { const show = !e.isIntersecting && e.boundingClientRect.top < 0; $("miniHud").classList.toggle("show", show); document.body.classList.toggle("past-header", show); syncMiniHudLabel(); }, { threshold: 0 }).observe($("player"));
     }
     // Counts a number up in place (coins after a quest); instant with reduced motion.
     function countUp(el, from, to, prefix) {
@@ -3663,6 +3713,8 @@
       renderPlayer();
       document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
       document.body.dataset.screen = tab;   // not data-tab: clicks treat [data-tab] as a tab button
+      syncMiniHudLabel();
+      renderSideExtra(today);
       document.body.classList.toggle("today-compact", tab === "today");   // phones: a slimmer Today heading
       $("quickAdd").hidden = tab !== "today";
       renderChips();
@@ -3835,7 +3887,7 @@
         reachedMarks.forEach((l) => track("landmark_reached", { landmark: l.name }));
         if (reachedMarks.length) save();
         moments.push({
-          art: mascotSvg(newAvatars.length ? newAvatars[newAvatars.length - 1].id : state.avatar), title: "Level " + result.levelAfter + "!", button: "Awesome",
+          art: mascotSvg(newAvatars.length ? newAvatars[newAvatars.length - 1].id : state.avatar), title: `Level <span class="mo-num">${result.levelAfter}</span>!`, button: "Awesome",
           body: (unlocked.length ? "Badge unlocked: " + unlocked.map((b) => px(b.icon, 20) + "<b>" + esc(b.name) + "</b>").join(", ") : "You're getting stronger.") +
             (newAvatars.length ? "<br>New avatar: <b>" + newAvatars.map((a) => esc(a.name)).join(", ") + "</b>. Pick it in Profile." : "") +
             (themes.length ? "<br>New theme: <b>" + themes.map((t) => esc(t.name)).join(", ") + "</b>" : "") +
@@ -5325,7 +5377,7 @@
       const friends = social.friends.filter((x) => x.status === "accepted");
       return `<button class="tav-hero" data-action="feast-new" ${friends.length ? "" : "disabled"} aria-label="Gather your friends for a feast">${pixelTavern()}
         <b>Gather your friends</b>
-        <span>Feast together until Monday 6:00 AM. Every quest you finish brings food to the table.</span>
+        <span>Feast together until Monday 6:00 AM.</span>
         ${friends.length ? '<span class="tav-cta">Start a feast</span>' : '<span class="hand">Add a friend below, then gather here</span>'}</button>`;
     }
     // One day of the week, opened from the strip: what's planned (or what got done, for past days).
