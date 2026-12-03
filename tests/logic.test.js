@@ -73,12 +73,22 @@ test("levels: every 100 lifetime XP; spending coins never lowers the level", () 
   assert.equal(app.levelOf(s.lifetimeXp), 2);
 });
 
-test("level curve: 100 XP per level up to level 5, then each level needs 25 XP more; nobody below 400 XP changes level", () => {
-  assert.deepEqual([2, 3, 4, 5, 6, 7, 8].map(app.levelStart), [100, 200, 300, 400, 525, 675, 850]);
-  for (let xp = 0; xp < 400; xp += 7) assert.equal(app.levelOf(xp), Math.floor(xp / 100) + 1, "old flat levels kept at " + xp + " XP");
-  assert.equal(app.levelOf(524), 5);
-  assert.equal(app.levelOf(525), 6);
-  assert.equal(app.levelOf(1275), 10);
+test("level curve: 100 XP per level up to level 5, then each level needs 40 XP more; Level 10 is 1,500 XP", () => {
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9, 10].map(app.levelStart), [100, 200, 300, 400, 540, 720, 940, 1200, 1500]);
+  for (let xp = 0; xp < 400; xp += 7) assert.equal(app.levelOf(xp), Math.floor(xp / 100) + 1, "quick early levels at " + xp + " XP");
+  assert.equal(app.levelOf(539), 5);
+  assert.equal(app.levelOf(540), 6);
+  assert.equal(app.levelOf(1500), 10);
+});
+
+test("Hard soft cap: the first 3 Hard quests a day pay Hard XP, later ones pay Medium; tomorrow it resets", () => {
+  const s = app.newState(), day = "2026-12-02";
+  const add = (n) => app.addQuest(s, { name: "Big " + n, category: "Personal", difficulty: "Hard", date: day, dateType: "day" }, day);
+  const qs = [1, 2, 3, 4].map(add);
+  const xp = qs.map((q) => app.completeQuest(s, q.id, day) && s.quests.find((x) => x.id === q.id).xpEarned);
+  assert.deepEqual(xp, [50, 50, 50, 25]);
+  const next = add(5);
+  assert.equal(app.questXpToday(s, next, "2026-12-03"), 50, "a new day pays full Hard XP again");
 });
 
 test("rewards: can't claim without enough coins; claiming records it", () => {

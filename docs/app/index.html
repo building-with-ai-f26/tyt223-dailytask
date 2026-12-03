@@ -1389,6 +1389,8 @@
     .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 1%; white-space: nowrap; padding-left: 12px; }
     .ledger td:first-child { white-space: nowrap; }
     .ledger-note { font-size: 12px; margin: 6px 0 0; }
+    .badge-more span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed #C69A50; font-family: var(--sans); font-weight: 700; font-size: 17px; color: #8A6424; }
+    .reward.capped { color: var(--muted); }
     /* ===== Journal look restored (Dec 2, user request): handwritten titles, small-caps details, category icons, gold stars ===== */
     .qname { font-family: var(--hand); font-weight: 600; font-size: 23px; line-height: 1.1; letter-spacing: .005em; }
     .featured .qname { font-size: 27px; }
@@ -1629,7 +1631,13 @@
       { level: 5, icon: "shield", name: "Task Tamer", avatar: "grape", desc: "Reach level 5. Your to-do list answers to you." },
       { level: 6, icon: "medal", name: "Reliable Hero", avatar: "night", desc: "Reach level 6. People can count on you." },
       { level: 8, icon: "crown", name: "Quest Master", avatar: "royal", desc: "Reach level 8. You run your week like a pro." },
-      { level: 10, icon: "star", name: "Legend of Stern", avatar: "golden", desc: "Reach level 10. A true Stern legend." },
+      { level: 10, icon: "star", name: "Legend of the Realm", avatar: "golden", desc: "Reach level 10. The realm tells stories about you." },
+      { level: 12, icon: "compass", name: "Pathfinder", desc: "Reach level 12. You find a way through any week." },
+      { level: 15, icon: "chest", name: "Treasure Keeper", desc: "Reach level 15. Your habits are paying off." },
+      { level: 18, icon: "scroll", name: "Lorekeeper", desc: "Reach level 18. Your journal is full of finished quests." },
+      { level: 21, icon: "trophy", name: "Champion", desc: "Reach level 21. A whole journey across the map." },
+      { level: 25, icon: "sun", name: "Dawnbringer", desc: "Reach level 25. Every morning starts with a plan." },
+      { level: 30, icon: "book", name: "Grand Chronicler", desc: "Reach level 30. A legend, written in your own hand." },
     ];
     // Avatars are the crowned mascot in different colors.
     const AVATARS = [
@@ -2423,10 +2431,22 @@
     }
     // XP needed to reach a level. Levels 1-5 take 100 XP each; after that each level needs 25 XP more than the one
     // before (user testing: levels came too easily). Nobody's current level drops: below 400 XP nothing changed.
-    function levelStart(level) { let xp = 0; for (let l = 1; l < level; l++) xp += l < 5 ? XP_PER_LEVEL : XP_PER_LEVEL + 25 * (l - 4); return xp; }
+    // Levels 1-4 cost 100 XP each (quick early wins); from Level 5 each level costs LEVEL_STEP more than the last.
+    // Steepened Dec 2 (was +25) during testing, when badges ran out in about 3 weeks.
+    const LEVEL_STEP = 40;
+    function levelStart(level) { let xp = 0; for (let l = 1; l < level; l++) xp += l < 5 ? XP_PER_LEVEL : XP_PER_LEVEL + LEVEL_STEP * (l - 4); return xp; }
     function levelOf(lifetimeXp) { let level = 1; while (levelStart(level + 1) <= lifetimeXp) level++; return level; }
     function questXp(q) {
       return XP_BY_DIFFICULTY[q.difficulty] + (q.category === "Recruiting" ? RECRUITING_BONUS : 0);
+    }
+    // Soft cap: the first HARD_FULL_PER_DAY Hard quests finished each day pay Hard XP; later ones pay Medium,
+    // so marking everything Hard doesn't race through the levels.
+    const HARD_FULL_PER_DAY = 3;
+    function hardCapped(state, q, today) {
+      return q.difficulty === "Hard" && state.quests.filter((x) => x.done && x.completedOn === today && x.difficulty === "Hard" && x.id !== q.id).length >= HARD_FULL_PER_DAY;
+    }
+    function questXpToday(state, q, today) {
+      return hardCapped(state, q, today) ? questXp(Object.assign({}, q, { difficulty: "Medium" })) : questXp(q);
     }
     function isOverdue(q, today) { return !q.done && !!q.dueDate && q.dueDate < today; }
     function currentStreak(state, today) {
@@ -2488,7 +2508,7 @@
     function completeQuest(state, id, today) {
       const q = state.quests.find((x) => x.id === id);
       if (!q || q.done) return null;
-      const result = award(state, questXp(q), today, q.category);
+      const result = award(state, questXpToday(state, q, today), today, q.category);
       q.done = true;
       q.completedOn = today;
       q.completedHour = new Date().getHours();   // feasts count before-6-AM quests for the day before
@@ -2949,7 +2969,7 @@
           <span class="qname">${esc(q.name)}</span>
           <span class="qmeta">${extras}${metaHtml(q)}</span>
         </button>
-        <div class="reward">+${q.done ? q.xpEarned : questXp(q)} XP</div>
+        ${!q.done && hardCapped(state, q, today) ? `<div class="reward capped" title="You've finished ${HARD_FULL_PER_DAY} Hard quests today; more pay Medium XP until tomorrow">+${questXpToday(state, q, today)} XP</div>` : `<div class="reward">+${q.done ? q.xpEarned : questXp(q)} XP</div>`}
         ${q.done ? "" : `<button class="resched-btn ${reschedFor === q.id ? "on" : ""}" data-action="resched-menu" data-id="${q.id}" aria-expanded="${reschedFor === q.id}" aria-label="Reschedule ${esc(q.name)}" title="Move to another day">${px("arrow", 16)}</button>`}
         ${!q.done && reschedFor === q.id ? `<div class="resched-row">
           <span class="muted">Move to</span>
@@ -3328,7 +3348,11 @@
           <div class="hs-foot"><span class="hs-lv">Lv ${st.level}</span><span class="muted">${st.xp} XP</span></div>
         </div>`;
       }).join("");
-      const badges = BADGES.map((b) => `<button class="badge ${level >= b.level ? "" : "locked"}" data-action="badge-info" data-level="${b.level}"><span>${px(b.icon, 40)}</span>${level >= b.level ? esc(b.name) : "Level " + b.level}</button>`).join("");
+      const badgeBtn = (b) => `<button class="badge ${level >= b.level ? "" : "locked"}" data-action="badge-info" data-level="${b.level}"><span>${px(b.icon, 40)}</span>${level >= b.level ? esc(b.name) : "Level " + b.level}</button>`;
+      // Earned badges plus the next one; the rest fold behind "Show all" so the list doesn't take over the page.
+      const firstLocked = BADGES.findIndex((b) => level < b.level), shownCount = firstLocked < 0 ? BADGES.length : firstLocked + 1;
+      const badges = (badgesAll ? BADGES : BADGES.slice(0, shownCount)).map(badgeBtn).join("") +
+        (BADGES.length > shownCount ? `<button class="badge badge-more" data-action="badges-all" aria-expanded="${badgesAll}"><span>${badgesAll ? "−" : "+" + (BADGES.length - shownCount)}</span>${badgesAll ? "Show fewer" : "Show all"}</button>` : "");
       const earnedCount = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
       const achievements = ACHIEVEMENTS.map((a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`).join("");
       if (account.status !== "off" && !account.user) return sealedProfile(avatars, heroStats);
@@ -3555,7 +3579,7 @@
       $("levelLine").innerHTML = "Level " + level + (title ? ` <span class="gear-title">· ${esc(title.name)}</span>` : "");
       $("tabAvatar").innerHTML = mascotSvg(state.avatar);
       if (!$("thumbAdd").firstChild) $("thumbAdd").innerHTML = px("quill", 28);
-      $("hudBadges").innerHTML = BADGES.filter((b) => level >= b.level).map((b) => `<button class="hud-badge" data-action="badge-info" data-level="${b.level}" title="${esc(b.name)}" aria-label="Badge: ${esc(b.name)}">${px(b.icon, 14)}</button>`).join("");
+      $("hudBadges").innerHTML = BADGES.filter((b) => level >= b.level).slice(-4).map((b) => `<button class="hud-badge" data-action="badge-info" data-level="${b.level}" title="${esc(b.name)}" aria-label="Badge: ${esc(b.name)}">${px(b.icon, 14)}</button>`).join("");
       $("coinLine").innerHTML = px("coin", 18) + state.spendableXp;
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
       $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
@@ -5882,7 +5906,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
-    let weekPick = null;   // the day opened from the Week strip
+    let weekPick = null, badgesAll = false;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6188,6 +6212,7 @@
             const rows = $("ideaRows").querySelectorAll("[data-idea-name]"); rows[rows.length - 1].focus();
             return;
           }
+          case "badges-all": badgesAll = !badgesAll; render(); return;
           case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);

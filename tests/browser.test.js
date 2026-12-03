@@ -852,3 +852,19 @@ test("Shop: idea chips show no price but add the default one; a reward's name an
     return r;` });
   allTrue(out);
 });
+
+test("Badges: earned ones plus the next show first; Show all opens the rest; the header shows at most 4", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true }; state.lifetimeXp = levelStart(11);
+    tab = "profile"; profileMode = "journey"; render(); await w(40);
+    const earned = BADGES.filter((b) => b.level <= 11).length;
+    const panelBadges = () => [...document.querySelectorAll('#view [data-action="badge-info"]')].filter((b) => !b.closest(".hud-badges"));
+    r.folded = panelBadges().length === earned + 1 && !!q('#view [data-action="badges-all"]');
+    q('#view [data-action="badges-all"]').click(); await w(40);
+    r.all = panelBadges().length === BADGES.length;
+    r.hud = document.querySelectorAll("#hudBadges .hud-badge").length === 4;
+    return r;` });
+  allTrue(out);
+});
