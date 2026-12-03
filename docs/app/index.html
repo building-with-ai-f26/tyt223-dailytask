@@ -1389,6 +1389,29 @@
     .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 1%; white-space: nowrap; padding-left: 12px; }
     .ledger td:first-child { white-space: nowrap; }
     .ledger-note { font-size: 12px; margin: 6px 0 0; }
+    /* ===== Journal look restored (Dec 2, user request): handwritten titles, small-caps details, category icons, gold stars ===== */
+    .qname { font-family: var(--hand); font-weight: 600; font-size: 23px; line-height: 1.1; letter-spacing: .005em; }
+    .featured .qname { font-size: 27px; }
+    .event .qname { font-size: 20px; }
+    .page .qmeta { column-gap: 10px; row-gap: 3px; }
+    .page .qmeta .pill { text-transform: uppercase; letter-spacing: .07em; font-size: 11.5px; }
+    .page .qmeta .pill.red { font-size: 11.5px; }
+    .page .qmeta .pill:not(.red) + .pill::before { content: none; }
+    .page .qmeta .pill.diff { background: #FBEFD3; color: #8A6424; padding: 1px 6px; border-radius: 2px; }
+    .page .qmeta .diff .stars { display: inline; color: #C69A50; margin-right: 3px; }
+    .page .qmeta .diff .stars .off { color: #E0CDA6; }
+    .page .qmeta .pill[class*="cat-"] .px { display: inline-block; }
+    .addbtn { border-radius: 25px; }
+    /* Shop: tap a reward's picture to change it */
+    .item .price-edit { border: 0; background: none; font-family: var(--display); font-size: 22px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 2px; }
+    .item .price-edit:hover { background: #FBEFD3; }
+    .item .pe-pen { font-size: 12px; color: #A97E35; }
+    .item .art-pick { border: 0; padding: 0; cursor: pointer; font: inherit; }
+    .item .art-pick:hover { outline: 1px dashed #C69A50; outline-offset: 4px; }
+    .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+    .icon-opt { display: grid; place-items: center; height: 56px; border: 1px solid var(--border); border-radius: 4px; background: #FFFDF8; cursor: pointer; }
+    .icon-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #EEF4EF; }
+    .map-line { display: flex; align-items: center; gap: 6px; margin: -4px 0 4px; }
     .ideas-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 12px 0 6px; }
     .idea-row { display: grid; grid-template-columns: 1fr 92px 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
     .idea-row input { width: 100%; }
@@ -1565,6 +1588,12 @@
       compass: ["....KKKKK....", "..KKNNNNNKK..", ".KNCCCRCCCNK.", ".KNCCCRCCCNK.", "KNCCCRRRCCCNK", "KNCCCRRRCCCNK", "KNCCCCYCCCCNK", "KNCCCSSSCCCNK", "KNCCCSSSCCCNK", ".KNCCCSCCCNK.", ".KNCCCSCCCNK.", "..KKNNNNNKK..", "....KKKKK...."],
       scroll: [".KKKKKKKKKK..", "KNNKCCCCCCCK.", "KNNKCCCCCCCK.", ".KKCNNNNNCCK.", "...KCCCCCCCK.", "...KCNNNNCCK.", "...KCCCCCCCK.", "...KCNNNCCCK.", "...KCCCCCCCKK", "..KKKKKKKKNNK", "..KCCCCCCKNNK", "...KKKKKKKKK."],
       tankard: ["..KKKKKK....", ".KWWWWWWK...", "KWWWWWWWWK..", "KKKKKKKKKKK.", ".KYYYYYYKNNK", ".KYOYYYYK..K", ".KYYYYOYK..K", ".KYYYYYYK..K", ".KYOYYYYKNNK", ".KYYYYYYKK..", ".KKKKKKKK..."],
+      game: ["............", "..KKKKKKKK..", ".KMMMMMMMMK.", "KMMWMMMMRMMK", "KMWWWMMRMRMK", "KMMWMMMMRMMK", "KMMMMKKMMMMK", ".KMMK..KMMK.", "..KK....KK.."],
+      bag: ["....KKKK....", "...K....K...", "...K....K...", ".KKKKKKKKKK.", ".KPPPPPPPPK.", ".KPPPPPPPPK.", ".KPPWWWWPPK.", ".KPPPPPPPPK.", ".KPPPPPPPPK.", ".KPPPPPPPPK.", ".KKKKKKKKKK."],
+      flower: [".....KK.....", "....KPPK....", "..KKKPPKKK..", ".KPPKYYKPPK.", ".KPPKYYKPPK.", "..KKKPPKKK..", "....KPPK....", ".....KK.....", ".....T......", "..GG.T.GG...", "...GGTGG....", ".....T......"],
+      cake: [".....R......", "....KKK.....", "..KKWWWKK...", ".KWWWWWWWK..", ".KWPWWPWWK..", "KKKKKKKKKKK.", ".KNONONONK..", ".KONONONOK..", ".KNONONONK..", "..KKKKKKK..."],
+      suitcase: ["....KKKK....", "....K..K....", ".KKKKKKKKKK.", ".KNNNNNNNNK.", ".KNYNNNNYNK.", ".KNNNNNNNNK.", ".KKKKKKKKKK.", ".KNNNNNNNNK.", ".KNYNNNNYNK.", ".KNNNNNNNNK.", ".KKKKKKKKKK.", "..K......K.."],
+      note: ["....KKKKKKKK", "....KDDDDDDK", "....KKKKKKKK", "....K......K", "....K......K", "....K......K", "....K......K", "..KKK....KKK", ".KDDK...KDDK", ".KDDK...KDDK", "..KK.....KK."],
       quill: ["........KKK.", ".......KWWWK", "......KWWCWK", ".....KWWCWK.", "....KWWCWK..", "...KWWCWK...", "...KWCWK....", "..KYCKK.....", "..KYK.......", ".KYK........", ".KK.........", "K..........."],
       vine: ["...........TT.", ".........TTGGT", "........TGGGT.", "....TT..TGGT..", "...TGGT.TT....", "..TGGGGTT.....", "...TGGTN......", "....TTN.......", "......N..TT...", ".....N..TGGT..", "....N..TGGGGT.", "...N....TGGT..", "..N......TT...", ".N............"],
     };
@@ -2629,16 +2658,24 @@
       return p;
     }
     function rewardEmoji(name) {
-      const rules = [[/boba|tea|coffee/i, "boba"], [/netflix|movie|tv|show/i, "popcorn"], [/sleep|nap|rest/i, "moon"], [/brunch|dinner|food|pizza|eat|pancake/i, "pancake"]];
+      const rules = [[/\b(concert|ticket|festival|theat(er|re)|musical|gig|game day|match)/i, "ticket"], [/\b(music|album|song|vinyl|karaoke|spotify)/i, "note"],
+        [/\b(trip|travel|vacation|getaway|flight|hotel|weekend away)/i, "suitcase"], [/\b(spa|massage|bath|facial|nails|manicure|pedicure|self-care)/i, "flower"],
+        [/\b(dessert|cake|ice cream|cookie|chocolate|sweet|donut|cupcake|bakery|pastry|craving)/i, "cake"], [/\b(shop|shopping|clothes|shoes|outfit|splurge|wishlist|buy)/i, "bag"],
+        [/\b(video ?game|gaming|game|switch|xbox|playstation|steam)/i, "game"], [/\b(book|read|kindle|comic|novel)/i, "book"],
+        [/\b(drinks?|beer|wine|cocktail|happy hour|pub)\b/i, "tankard"], [/\b(boba|tea|coffee|latte|matcha|cafe)/i, "boba"],
+        [/\b(netflix|movie|tv|show|episode|cinema|series|film)/i, "popcorn"], [/\b(sleep|nap|rest|lie-? ?in)\b/i, "moon"],
+        [/\b(brunch|dinner|lunch|food|pizza|eat|pancake|takeout|sushi|restaurant|burger|pho|ramen)/i, "pancake"]];
       for (const [re, art] of rules) if (re.test(name)) return art;
       return "gift";
     }
     // Older saves stored an emoji; map those to the matching pixel art.
     const LEGACY_REWARD_ART = { "🧋": "boba", "🍿": "popcorn", "😴": "moon", "🥞": "pancake" };
+    // The icons a player can pick for a reward (tap its picture in the Shop).
+    const REWARD_ICONS = ["gift", "boba", "cake", "pancake", "tankard", "popcorn", "game", "book", "note", "ticket", "bag", "flower", "suitcase", "moon", "sun", "star", "crown", "trophy"];
     function rewardArt(r) { return SPRITES[r.art] ? r.art : LEGACY_REWARD_ART[r.emoji] || "gift"; }
     // One-tap ideas for the Shop (testers found inventing a reward felt like more work). Prices match the sample journal.
-    const REWARD_IDEAS = [["Fancy coffee", 150], ["An episode of my show", 150], ["Boba run", 200], ["Dessert I've been craving", 250], ["Guilt-free nap", 250],
-      ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Something on my wishlist", 2000]];
+    const REWARD_IDEAS = [["Fancy coffee", 150], ["TV episode", 150], ["Boba run", 200], ["Dessert treat", 250], ["Guilt-free nap", 250],
+      ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Wishlist item", 2000]];
     // The player's own idea list (state.rewardIdeas, optional: older saves fall back to the suggestions).
     function ideaList(state) { return Array.isArray(state.rewardIdeas) ? state.rewardIdeas : REWARD_IDEAS; }
     function rewardIdeas(state, n = 4) {
@@ -2860,10 +2897,15 @@
     }
 
     // ---------- Page code ----------
+    // The Dec 1 sample said "Fancy NYC brunch"; not everyone is in New York.
+    function tidyOldSample(s) {
+      (s.rewards || []).forEach((r) => { if (r.name === "Fancy NYC brunch") r.name = "Fancy brunch"; });
+      return s;
+    }
     function load() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (saved) return Object.assign(newState(), saved);
+        if (saved) return tidyOldSample(Object.assign(newState(), saved));
       } catch (e) { /* storage unavailable: run for this visit only */ }
       firstVisit = true;
       return sampleState(dateStr(new Date()));
@@ -3219,9 +3261,9 @@
         const short2 = r.cost - state.spendableXp;
         return `<div class="item ${short2 > 0 ? "locked" : ""}" data-reward="${r.id}">
           <button class="iconbtn del" data-action="delete-reward" data-id="${r.id}" aria-label="Delete ${esc(r.name)}">×</button>
-          <div class="art">${px(rewardArt(r), 44)}</div>
+          <button type="button" class="art art-pick" data-action="reward-icon" data-id="${r.id}" aria-label="Change the picture for ${esc(r.name)}" title="Change picture">${px(rewardArt(r), 44)}</button>
           <div class="title">${esc(r.name)}</div>
-          <div class="price">${px("coin", 18)}${r.cost}</div>
+          <button type="button" class="price price-edit" data-action="reward-edit" data-id="${r.id}" aria-label="${esc(r.name)}: ${r.cost} coins. Change name or price" title="Change name or price">${px("coin", 18)}${r.cost}<span class="pe-pen" aria-hidden="true">✎</span></button>
           ${short2 > 0
             ? `<div class="save-up" aria-label="${short2} more coins to claim"><div class="save-bar"><i style="width:${Math.max(4, Math.round((state.spendableXp / r.cost) * 100))}%"></i></div><span>${px("lock", 12)}${short2} more coins</span></div>`
             : `<button class="btn" data-action="claim" data-id="${r.id}">Claim</button>`}
@@ -3257,7 +3299,7 @@
           </form>
           <div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
           ${rewardIdeas(state).length ? `
-          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)} <span class="idea-cost">${px("coin", 13)}${cost}</span></button>`).join("")}</div>` : ""}
+          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}
         </div>
         ${featureOpen(state, "gear") ? `<h3 style="margin-top:18px">Power-ups</h3>
         <div class="shop">${shieldItem}</div>
@@ -4094,7 +4136,7 @@
     }
     // Replaces this browser's quests with the account's copy.
     function applyCloud(row, message) {
-      state = Object.assign(newState(), row.data);
+      state = tidyOldSample(Object.assign(newState(), row.data));
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* still usable this visit */ }
       writeMeta({ user: account.user.id, syncedAt: row.updated_at, pending: false });
       account.sync = "saved";
@@ -4463,7 +4505,7 @@
 
       const hero = along(p.step);
       return `<div class="panel"><h3>Adventure map${p.lap > 1 ? " · journey " + p.lap : ""}</h3>
-        <p class="muted" style="margin:-4px 0 2px">Your hero walks as you earn XP; each stone is a level, and every ${MAP_LEVEL_GAP} levels is a landmark. You're past <b>${esc(p.reached.name)}</b>, ${p.toNext} XP from <b>${esc(p.next.name)}</b> (Level ${p.nextLevel}). Tap a landmark to see its reward.</p>
+        <p class="map-line">${p.toNext} XP to <b>${esc(p.next.name)}</b> <span class="muted">· Level ${p.nextLevel}</span><button type="button" class="feast-help" data-action="map-how" aria-label="How the map works">?</button></p>
         <div class="advmap" role="group" aria-label="Adventure map: Level ${p.level}, past ${esc(p.reached.name)}, ${p.toNext} XP to ${esc(p.next.name)}">
           <svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
             <defs>
@@ -6106,6 +6148,38 @@
             track("install_tip", { action: "dismiss" });
             break;
           case "landmark-info": openLandmark(Number(btn.dataset.at)); return;
+          case "map-how":
+            openSheet(`<div class="info"><div style="margin:0 auto 8px;width:56px">${px("compass", 56)}</div><h2>How the map works</h2>
+              <ul class="how-list"><li>Your hero walks the trail as you earn XP, as far along as your XP bar.</li>
+                <li>Each small stone is a level. Every <b>${MAP_LEVEL_GAP} levels</b> (from Level ${MAP_START_LEVEL}) your hero reaches a landmark.</li>
+                <li>Landmarks pay coins or gear the moment you reach them. Tap one on the map to see its reward.</li>
+                <li>After the Treasure Vault a new journey begins, and the landmarks pay again.</li></ul>
+              <button class="btn" data-action="close-sheet">Got it</button></div>`);
+            return;
+          case "reward-edit": {
+            const r = state.rewards.find((x) => x.id === id); if (!r) return;
+            openSheet(`<div class="sheet-head"><h2>Edit reward</h2><button type="button" class="sheet-x" data-action="close-sheet" aria-label="Close">×</button></div>
+              <form id="rewardEditForm" data-id="${r.id}">
+                <label class="muted" for="reName">Reward</label><input id="reName" value="${esc(r.name)}" maxlength="80" required />
+                <label class="muted" for="reCost" style="display:block;margin-top:10px">Price in coins</label><input id="reCost" type="number" min="1" max="100000" step="1" value="${esc(r.cost)}" required />
+                <div class="toolbar" style="margin-top:14px"><button class="btn">Save</button><button type="button" class="btn soft" data-action="close-sheet">Cancel</button></div>
+                <div class="sheet-more"><button type="button" class="linkbtn" data-action="reward-icon" data-id="${r.id}">Change picture</button></div></form>`);
+            return;
+          }
+          case "reward-icon": {
+            const r = state.rewards.find((x) => x.id === id); if (!r) return;
+            openSheet(`<div class="sheet-head"><h2>Pick a picture</h2><button type="button" class="sheet-x" data-action="close-sheet" aria-label="Close">×</button></div>
+              <p class="muted" style="margin:-4px 0 10px">For <b>${esc(r.name)}</b></p>
+              <div class="icon-grid">${REWARD_ICONS.map((ic) => `<button type="button" class="icon-opt${rewardArt(r) === ic ? " on" : ""}" data-action="reward-icon-set" data-id="${r.id}" data-icon="${ic}" aria-label="${ic}" aria-pressed="${rewardArt(r) === ic}">${px(ic, 32)}</button>`).join("")}</div>`);
+            return;
+          }
+          case "reward-icon-set": {
+            const r = state.rewards.find((x) => x.id === id);
+            if (!r || !REWARD_ICONS.includes(btn.dataset.icon)) return;
+            r.art = btn.dataset.icon; r.artPicked = true; delete r.emoji;
+            closeSheet(); save(); render();
+            return;
+          }
           case "ideas-edit": openIdeasEditor(ideaList(state)); return;
           case "ideas-reset": openIdeasEditor(REWARD_IDEAS); return;
           case "idea-remove": btn.closest(".idea-row").remove(); return;
@@ -6122,7 +6196,7 @@
             state.onboard = Object.assign({}, state.onboard, { reward: true });
             track("reward_idea_added", { cost: idea[1] });
             save(); render();
-            toast(`Added to your Shop: ${idea[0]} (${idea[1]} coins).`, "gift");   // toast() escapes
+            toast(`Added: ${idea[0]} for ${idea[1]} coins. Tap its price to change it.`, rewardEmoji(idea[0]));   // toast() escapes
             return;
           }
           case "paste-open": if (!account.user) { openAuth("login", "Log in to paste notes and let AI find your quests.", true); return; } openPaste(); return;
@@ -6286,6 +6360,15 @@
           state.templates.push({ text: $("tText").value.trim(), category: $("tCategory").value, difficulty: $("tDifficulty").value });
           save(); render(); openTemplateManager();
           return;
+        } else if (e.target.id === "rewardEditForm") {
+          const r = state.rewards.find((x) => x.id === Number(e.target.dataset.id));
+          const name = $("reName").value.trim().slice(0, 80), cost = Math.round(Number($("reCost").value));
+          if (!r || !name || !(cost >= 1 && cost <= 100000)) return;
+          const renamed = name !== r.name;
+          r.name = name; r.cost = cost;
+          if (renamed && !r.artPicked) r.art = rewardEmoji(name);   // a picked picture stays
+          track("reward_edited", { cost });
+          closeSheet();
         } else if (e.target.id === "ideasForm") {
           state.rewardIdeas = cleanIdeas([...e.target.querySelectorAll(".idea-row")].map((r) => [r.querySelector("[data-idea-name]").value, r.querySelector("[data-idea-cost]").value]));
           track("reward_ideas_saved", { count: state.rewardIdeas.length });

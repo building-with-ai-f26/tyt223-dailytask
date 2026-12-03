@@ -811,3 +811,44 @@ test("Reward ideas can be edited and are kept for next time", { skip, timeout: 1
     return r;` });
   allTrue(out);
 });
+
+test("Journal look: handwritten titles, gold stars on phones; reward pictures match the name and can be picked; the map has a short line and a ?", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-sample"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    tab = "today"; render(); await w(30);
+    r.hand = /Caveat|Segoe Print|cursive/.test(getComputedStyle(q("#view .qcard .qname")).fontFamily);
+    r.stars = getComputedStyle(q("#view .qmeta .diff .stars")).display !== "none";
+    r.autoArt = rewardEmoji("Concert tickets") === "ticket" && rewardEmoji("A massage") === "flower" && rewardEmoji("Restaurant night") === "pancake" && rewardEmoji("Rest day") === "moon";
+    tab = "shop"; render(); await w(30);
+    const rw = state.rewards[0]; q('#view [data-action="reward-icon"][data-id="' + rw.id + '"]').click(); await w(40);
+    r.picker = !sheet().hidden && sheet().querySelectorAll(".icon-opt").length === REWARD_ICONS.length;
+    q('#sheetOverlay [data-icon="game"]').click(); await w(40);
+    r.picked = state.rewards[0].art === "game" && sheet().hidden;
+    tab = "profile"; profileMode = "journey"; render(); await w(60);
+    r.mapLine = !!q("#view .map-line") && !!q('#view [data-action="map-how"]');
+    q('#view [data-action="map-how"]').click(); await w(40);
+    r.mapHow = !sheet().hidden && /every/i.test(sheet().textContent) && /landmark/i.test(sheet().textContent);
+    return r;` });
+  allTrue(out);
+});
+
+test("Shop: idea chips show no price but add the default one; a reward's name and price can be changed; old NYC sample name is tidied", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const sheet = () => document.getElementById("sheetOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    tab = "shop"; render(); await w(30);
+    const chip = q('#view [data-action="reward-idea"]');
+    r.noPrice = !/\d/.test(chip.textContent);
+    const name = chip.dataset.name, cost = Number(chip.dataset.cost); chip.click(); await w(40);
+    const rw = state.rewards.find((x) => x.name === name);
+    r.defaultCost = !!rw && rw.cost === cost && new RegExp(cost + " coins").test(document.getElementById("toast").textContent);
+    q('#view [data-action="reward-edit"][data-id="' + rw.id + '"]').click(); await w(40);
+    r.sheet = !sheet().hidden && !!q("#rewardEditForm");
+    q("#reName").value = "Concert night"; q("#reCost").value = "777"; q("#rewardEditForm .btn:not(.soft)").click(); await w(60);
+    r.edited = rw.name === "Concert night" && rw.cost === 777 && rw.art === "ticket" && sheet().hidden;
+    r.tidy = tidyOldSample({ rewards: [{ name: "Fancy NYC brunch" }] }).rewards[0].name === "Fancy brunch";
+    return r;` });
+  allTrue(out);
+});
