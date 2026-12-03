@@ -1389,6 +1389,9 @@
     .ledger .num { text-align: right; font-variant-numeric: tabular-nums lining-nums; width: 1%; white-space: nowrap; padding-left: 12px; }
     .ledger td:first-child { white-space: nowrap; }
     .ledger-note { font-size: 12px; margin: 6px 0 0; }
+    .mo-more { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px dashed #D8C29A; text-align: left; }
+    .mo-more li { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
+    .mo-more li .px { flex: none; margin-top: 1px; }
     .badge-more span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed #C69A50; font-family: var(--sans); font-weight: 700; font-size: 17px; color: #8A6424; }
     .reward.capped { color: var(--muted); }
     /* ===== Journal look restored (Dec 2, user request): handwritten titles, small-caps details, category icons, gold stars ===== */
@@ -2663,6 +2666,30 @@
       if (p.days.join() === "1,2,3,4,5") return "weekdays";
       return "custom";
     }
+    // Remembers a player's corrections: if they change the category or difficulty of "renew passport", the next
+    // quest whose first two meaningful words match gets their choice. state.learned is optional (older saves have none).
+    const LEARN_SKIP = new Set(["the", "a", "an", "to", "for", "my", "with", "on", "at", "and", "of", "in", "about", "some", "our", "your"]);
+    function learnKey(name) {
+      return String(name || "").toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").split(/\s+/).filter((w) => w && !LEARN_SKIP.has(w)).slice(0, 2).join(" ");
+    }
+    function learnChoice(state, name, choice) {
+      const key = learnKey(name);
+      if (!key) return;
+      const learned = Object.assign({}, state.learned);
+      delete learned[key];   // re-insert so the newest stays at the end
+      learned[key] = Object.assign({}, state.learned && state.learned[key], choice);
+      const keys = Object.keys(learned);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 200))) delete learned[k];   // keep the newest 200
+      state.learned = learned;
+    }
+    function applyLearned(state, parsed) {
+      const hit = state.learned && state.learned[learnKey(parsed.name)];
+      if (!hit) return parsed;
+      const p = Object.assign({}, parsed);
+      if (CATEGORY[hit.category]) p.category = hit.category;
+      if (XP_BY_DIFFICULTY[hit.difficulty]) p.difficulty = hit.difficulty;
+      return p;
+    }
     function applyOverrides(parsed, ov) {
       const p = Object.assign({}, parsed);
       if (ov.name && ov.name.trim()) p.name = ov.name.trim();
@@ -2693,6 +2720,13 @@
     // The icons a player can pick for a reward (tap its picture in the Shop).
     const REWARD_ICONS = ["gift", "boba", "cake", "pancake", "tankard", "popcorn", "game", "book", "note", "ticket", "bag", "flower", "suitcase", "moon", "sun", "star", "crown", "trophy"];
     function rewardArt(r) { return SPRITES[r.art] ? r.art : LEGACY_REWARD_ART[r.emoji] || "gift"; }
+    // A fresh journal starts with three rewards so the reward loop works with no setup (they can be edited or deleted).
+    const STARTER_REWARDS = [["Fancy coffee", 150], ["TV episode", 150], ["Takeout dinner", 400]];
+    function starterState() {
+      const s = newState();
+      STARTER_REWARDS.forEach(([n, c]) => addReward(s, n, c));
+      return s;
+    }
     // One-tap ideas for the Shop (testers found inventing a reward felt like more work). Prices match the sample journal.
     const REWARD_IDEAS = [["Fancy coffee", 150], ["TV episode", 150], ["Boba run", 200], ["Dessert treat", 250], ["Guilt-free nap", 250],
       ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Wishlist item", 2000]];
@@ -3443,7 +3477,7 @@
     }
     // A typed quest with no date words starts as "No date" (user testing: tasks without a timeline).
     function currentEntry() {
-      const today = getToday(), p = applyOverrides(parseEntry(input().value, today), pvOverrides);
+      const today = getToday(), p = applyOverrides(applyLearned(state, parseEntry(input().value, today)), pvOverrides);
       if (p.kind === "quest" && !p.dated && !pvOverrides.dateType && !pvOverrides.date) p.dateType = "none";
       if (p.dateType === "none") p.date = today;
       return p;
@@ -3791,6 +3825,7 @@
       $("momentOverlay").querySelector("button").focus();
     }
     function queueMoments(result, today) {
+      const start = moments.length;
       if (result.levelAfter > result.levelBefore) {
         track("level_up", { level: result.levelAfter });
         const unlocked = BADGES.filter((b) => b.level > result.levelBefore && b.level <= result.levelAfter);
@@ -3810,30 +3845,41 @@
       }
       if (result.boss && result.boss.defeated) {
         track("boss_defeated", { boss: state.boss.id });
-        moments.push({ art: `<div class="boss-art" style="margin:0 auto">${spriteSvg(bossInfo(state.boss.id).sprite)}</div>`, title: "Boss defeated!",
+        moments.push({ small: px("sword", 22), art: `<div class="boss-art" style="margin:0 auto">${spriteSvg(bossInfo(state.boss.id).sprite)}</div>`, title: "Boss defeated!",
           body: `<b>${esc(result.boss.name)}</b> is vanquished. Loot chest: ${px("coin", 18)}<b>+${result.boss.loot} coins</b>. A new boss appears Monday.`, button: "Claim loot" });
       }
       // The first finished quest is a good moment to suggest the home screen (once, phones only).
       if (wantsInstall() && !state.installAsked && state.quests.filter((q) => q.done).length + state.goals.reduce((n, g) => n + g.log.length, 0) === 1) {
         state.installAsked = true;
         track("install_asked", { source: "first-quest" });
-        moments.push({ art: `<img class="app-icon" src="icons/apple-touch-icon.png" alt="" style="width:72px;height:72px;margin:0 auto 6px;display:block;border-radius:16px" />`, title: "Nice, your first quest!",
+        moments.push({ install: true, art: `<img class="app-icon" src="icons/apple-touch-icon.png" alt="" style="width:72px;height:72px;margin:0 auto 6px;display:block;border-radius:16px" />`, title: "Nice, your first quest!",
           body: `Keep DailyQuest one tap away. ${INSTALL_WHY}<br><button class="btn" style="margin-top:12px" data-action="get-app" data-where="first-quest">${installPrompt ? "Install DailyQuest" : "Add to home screen"}</button>`, button: "Later" });
       }
       if (checkDayCleared(state, today)) {
         track("day_cleared");
         // The full celebration is for a real day's work (3+ finished today); a single small quest doesn't need a pop-up.
         const doneToday = state.quests.filter((q) => q.done && q.completedOn === today).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === today).length, 0);
-        if (doneToday >= 3) moments.push({ art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
+        if (doneToday >= 3) moments.push({ small: px("trophy", 22), art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
       }
-      queueAchievements(today);
+      queueAchievements(today, start);
     }
-    // Checks for newly earned achievements and shows one celebration per achievement.
-    function queueAchievements(today) {
-      for (const a of checkAchievements(state, today)) {
-        track("achievement_unlocked", { id: a.id });
-        moments.push({ art: px(a.icon, 96), title: "Achievement!", body: `<b>${esc(a.name)}</b>: ${esc(a.desc)}<br>+${ACHIEVEMENT_COINS} coins`, button: "Nice" });
+    // Busy people shouldn't tap through a stack of pop-ups: everything one quest earned goes on ONE card (the biggest
+    // news on top, the rest listed below it). Achievements on their own are a toast that needs no tap. The home-screen
+    // prompt keeps its own card because it has its own button.
+    function queueAchievements(today, start = moments.length) {
+      const achs = checkAchievements(state, today);
+      achs.forEach((a) => track("achievement_unlocked", { id: a.id }));
+      const fresh = moments.splice(start), install = fresh.filter((m) => m.install), big = fresh.filter((m) => !m.install);
+      const extras = big.slice(1).map((m) => ({ art: m.small || "", text: `<b>${m.title}</b> ${m.body}` }))
+        .concat(achs.map((a) => ({ art: px(a.icon, 22), text: `<b>Achievement: ${esc(a.name)}</b> +${ACHIEVEMENT_COINS} coins` })));
+      if (big.length) {
+        const card = Object.assign({}, big[0]);
+        if (extras.length) card.body += `<ul class="mo-more">${extras.map((x) => `<li>${x.art}<span>${x.text}</span></li>`).join("")}</ul>`;
+        moments.push(card);
+      } else if (achs.length) {
+        setTimeout(() => toast(achs.map((a) => "Achievement: " + a.name).join(" · ") + ` (+${ACHIEVEMENT_COINS * achs.length} coins)`, achs[0].icon), 700);
       }
+      moments.push(...install);
       save();
       renderPlayer();
       if (moments.length && $("momentOverlay").hidden) nextMoment();
@@ -5775,6 +5821,9 @@
     }
     function addParsed(parsed, today, source) {
       const item = parsed.kind === "goal" ? addGoal(state, parsed) : addQuest(state, parsed, today);
+      if (source !== "template" && (pvOverrides.category || pvOverrides.difficulty)) {   // the player corrected the guess: remember it
+        learnChoice(state, parsed.name, Object.assign({}, pvOverrides.category && { category: parsed.category }, pvOverrides.difficulty && { difficulty: parsed.difficulty }));
+      }
       state.onboard = Object.assign({}, state.onboard, { added: ((state.onboard || {}).added || 0) + 1 });
       // A guest's 5th quest: their journal only lives in this browser, so suggest an account once.
       if (account.status === "out" && !state.sample && !state.guestNudged && state.quests.length + state.goals.length >= 5) {
@@ -6033,7 +6082,7 @@
           }
           case "welcome-fresh":
             track("welcome_choice", { choice: "fresh" });
-            resetTo(newState());
+            resetTo(starterState());
             closeSheet();
             maybeStartTour();
             break;
@@ -6344,7 +6393,7 @@
             break;
           case "reset-empty":
             if (!confirm("Delete all quests, XP, rewards, and calendar events?")) return;
-            resetTo(newState());
+            resetTo(starterState());
             break;
         }
         save();
@@ -6379,6 +6428,10 @@
         } else if (e.target.id === "editForm") {
           const f = readEditForm();
           if (!f.name) return;
+          { const before = (editing.kind === "goal" ? state.goals : state.quests).find((x) => x.id === editing.id);
+            if (before && (before.category !== f.category || before.difficulty !== f.difficulty)) {
+              learnChoice(state, f.name, Object.assign({}, before.category !== f.category && { category: f.category }, before.difficulty !== f.difficulty && { difficulty: f.difficulty }));
+            } }
           applyEdit(state, editing.kind, editing.id, f, today);
           closeSheet();
         } else if (e.target.id === "newTemplateForm") {

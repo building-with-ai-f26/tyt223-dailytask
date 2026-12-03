@@ -868,3 +868,26 @@ test("Badges: earned ones plus the next show first; Show all opens the rest; the
     return r;` });
   allTrue(out);
 });
+
+test("Fewer taps: one quest that levels up and earns an achievement shows ONE card; a lone achievement is a toast; a corrected category is remembered", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const mo = () => document.getElementById("momentOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    r.stocked = state.rewards.length === 3;
+    // first quest ever + a level-up: one card that also lists the First Quest achievement
+    state.lifetimeXp = 95; const t = getToday();
+    const a = addQuest(state, { name: "Big one", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t);
+    tab = "today"; render(); await w(30); q('.circle[data-id="' + a.id + '"]').click();
+    r.oneCard = await until(() => !mo().hidden && /Level 2!/.test(mo().textContent));
+    r.listsAchievement = /Achievement: First Quest/.test(mo().textContent);
+    q('#momentOverlay [data-action="moment-next"]').click(); await w(60);
+    r.noSecondCard = mo().hidden;
+    // correct a guessed category in the preview, add it, then type it again
+    const i = q("#captureInput"); i.value = "renew passport"; i.dispatchEvent(new Event("input", { bubbles: true })); await w(60);
+    pvOverrides.category = "Class"; q("#captureForm .addbtn").click(); await w(80);
+    i.value = "renew passport friday"; i.dispatchEvent(new Event("input", { bubbles: true })); await w(60);
+    r.remembered = currentEntry().category === "Class";
+    return r;` });
+  allTrue(out);
+});

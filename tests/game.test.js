@@ -118,3 +118,22 @@ test("reward ideas: the player's own list replaces the suggestions; bad rows, re
   app.addReward(s, "Pho night", 180);
   assert.deepEqual(plain(app.rewardIdeas(s)), [["Concert", 900]], "ideas already in the Shop are hidden");
 });
+
+test("learned corrections: a changed category or difficulty is remembered by the first two meaningful words", () => {
+  const s = app.newState(), today = "2026-12-02";
+  assert.equal(app.learnKey("Renew the passport friday!"), "renew passport");
+  assert.equal(app.parseEntry("renew passport", today).category, "Personal", "the guess before learning");
+  app.learnChoice(s, "Renew passport", { category: "Class" });
+  app.learnChoice(s, "renew passport", { difficulty: "Hard" });
+  const p = app.applyLearned(s, app.parseEntry("renew passport by friday", today));
+  assert.deepEqual([p.category, p.difficulty], ["Class", "Hard"], "both corrections kept, matched despite the date words");
+  assert.equal(app.applyLearned(s, app.parseEntry("buy milk", today)).category, "Personal", "other quests are untouched");
+  for (let i = 0; i < 230; i++) app.learnChoice(s, "task " + i, { category: "Events" });
+  assert.equal(Object.keys(s.learned).length, 200, "only the newest 200 are kept");
+});
+
+test("a fresh journal starts with three rewards in the Shop", () => {
+  const s = app.starterState();
+  assert.deepEqual(plain(s.rewards).map((r) => [r.name, r.cost]), [["Fancy coffee", 150], ["TV episode", 150], ["Takeout dinner", 400]]);
+  assert.equal(s.lifetimeXp, 0);
+});
