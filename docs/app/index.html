@@ -1422,6 +1422,8 @@
     @media (min-width: 1024px) { #view, .quick { max-width: 820px; } }
     /* ===== Dec 3 open items + magical welcome ===== */
     #streakLine.cold .px, .mh-n.cold .px, .lb-name .cold .px { filter: grayscale(1); opacity: .45; }
+    .shop-dress { margin: 12px 0 0; font-size: 14px; }
+    .ledger-empty { margin: 4px 0 0; }
     .paste-link { flex-basis: 100%; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); text-align: left; text-decoration: underline; text-decoration-color: rgba(37, 74, 64, .35); text-underline-offset: 3px; cursor: pointer; }   /* no streak yet: the flame is unlit */
     .item .pe-pen { display: inline-flex; color: var(--gold-ink); margin-left: 2px; }
     .item .pe-pen svg { width: 15px; height: 15px; }
@@ -1941,7 +1943,7 @@
     const FEATURE_LEVELS = { boss: 2, gear: 3, map: MAP_START_LEVEL };
     const FEATURE_INFO = {
       boss: { name: "Weekly Boss", where: "Week tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
-      gear: { name: "Adventurer gear", where: "Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer, plus streak shields that save your streak on a missed day." },
+      gear: { name: "Adventurer gear", where: "Profile → Hero and the Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer (Profile → Hero), plus streak shields in the Shop that save your streak on a missed day." },
       map: { name: "Adventure Map", where: "Profile", text: "Your level becomes a journey: your hero walks a storybook trail as you earn XP, and every 3 levels reaches a landmark that pays coins or gear." },
     };
     function featureOpen(s, f) {
@@ -3184,10 +3186,11 @@
       const empty = entries.length || fresh ? "" : state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
-      const weeklyLink = weekly.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("repeat", 14)}${weekly.length} weekly ${weekly.length === 1 ? "goal" : "goals"} on the Week tab</button></div>` : "";
+      // One line points to Week for what's later (it used to be two: quests later, and weekly goals).
       const later = state.quests.filter((q) => !q.done && q.day > today && q.day <= addDays(today, 7)).length;
-      const laterLink = later ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn" data-tab="week">${px("calendar", 14)}${later} more ${later === 1 ? "quest" : "quests"} later this week · see Week</button></div>` : "";
-      return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + laterLink + weeklyLink + feedbackLink();
+      const laterBits = (later ? [later + (later === 1 ? " quest" : " quests")] : []).concat(weekly.length ? [weekly.length + " weekly " + (weekly.length === 1 ? "goal" : "goals")] : []);
+      const laterLink = laterBits.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn later-link" data-tab="week">${px("calendar", 14)}Later this week: ${laterBits.join(" · ")} → Week</button></div>` : "";
+      return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + laterLink + feedbackLink();
     }
     // A brand-new journal shows three example quests to tap (they fill the quest box, nothing is added yet).
     const EXAMPLE_QUESTS = ["send the report friday 5pm", "coffee with Sam thursday 3pm", "gym 3 times a week"];
@@ -3344,7 +3347,7 @@
       return `<div class="board-head">
           <h2>Today's Quests${todayMode === "quests" ? ` <span class="h-count">(${total})</span>` : ""}</h2>
         </div>
-        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + renderTodayList(today, state.sample ? "" : checklistCard() || installTip()) + feastStrip(today) + bossStrip(today) : renderSchedule(today)}</div>
+        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + renderTodayList(today, state.sample ? "" : checklistCard() || installTip()) + feastStrip(today) : renderSchedule(today)}</div>
         <p class="analytics-note">Analytics help improve DailyQuest; what you type stays hidden. <a href="../privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
     }
     let bossHitAt = 0;
@@ -3387,13 +3390,13 @@
         const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
         return `<li><button type="button" class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}${d === weekPick ? " picked" : ""}" data-action="week-day" data-day="${d}" aria-pressed="${d === weekPick}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</button></li>`;
       }).join("")}</ol>${weekDays(today).includes(weekPick) ? weekDayPanel(weekPick, today) : '<p class="muted ws-hint">Tap a day to see its quests.</p>'}`;
+      // The ledger lists only days something got done (seven rows of zeros read like accounting; Dec 4 review).
       const rows = weekDays(today).map((d) => {
         const s = daySummary(state, d);
         totals.completed += s.completed; totals.xp += s.xp; totals.claimed += s.claimed;
-        const holidayNames = state.events.filter((e) => e.source === "holiday" && e.date === d).map((e) => px("calendar", 13) + esc(e.title));
-        const planned = holidayNames.concat(s.planned.map((q) => esc(q.name))).join("<br>") || '<span class="muted">—</span>';
+        if (!s.completed && !s.claimed) return "";
         const n = (v) => `<td class="num${v ? "" : " zero"}">${v}</td>`;   // ledger numbers line up; zeros stay quiet
-        return `<tr class="${d === today ? "today" : ""}"><td>${short(d)}</td><td>${planned}</td>${n(s.completed)}${n(s.xp)}${n(s.claimed)}</tr>`;
+        return `<tr class="${d === today ? "today" : ""}"><td>${short(d)}</td>${n(s.completed)}${n(s.xp)}${n(s.claimed)}</tr>`;
       }).join("");
       // Calendars are managed on Today -> Schedule; testers looked for them here, so point the way.
       const feeds = state.feeds || [];
@@ -3411,8 +3414,8 @@
         ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
         ${feeds.length ? calLine : ""}
         <div class="panel"><h3 class="stat-sum">${totals.completed} done · ${totals.xp} XP · ${totals.claimed} Shop reward${totals.claimed === 1 ? "" : "s"} claimed</h3>
-          <div class="scroll"><table class="ledger"><tr><th>Day</th><th>Still to do</th><th class="num">Done</th><th class="num">XP</th><th class="num" title="Shop rewards you claimed that day">Claimed</th></tr>${rows}</table></div>
-          <p class="muted ledger-note">Claimed: rewards you cashed in from the Shop that day.</p>
+          ${rows ? `<div class="scroll"><table class="ledger"><tr><th>Day</th><th class="num">Done</th><th class="num">XP</th><th class="num" title="Shop rewards you claimed that day">Claimed</th></tr>${rows}</table></div>
+          <p class="muted ledger-note">Claimed: rewards you cashed in from the Shop that day.</p>` : '<p class="hand-note ledger-empty">Nothing finished yet this week. Each day you finish a quest gets a line here.</p>'}
         </div></div>`;
     }
     function gearItems() {
@@ -3473,11 +3476,9 @@
           ${rewardIdeas(state).length ? `
           <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}
         </div>
-        ${featureOpen(state, "gear") ? `<h3 style="margin-top:18px">Power-ups</h3>
-        <div class="shop">${shieldItem}</div>
-        <h3 style="margin-top:18px">Adventurer gear</h3>
-        <p class="muted" style="margin:-4px 0 10px">Dress up your adventurer. One pet, frame and title at a time.</p>
-        <div class="shop">${gearItems()}</div>` : `<h3 style="margin-top:18px">Power-ups &amp; adventurer gear</h3>${lockedFeature("gear", `<div class="shop">${shieldItem}${gearItems()}</div>`)}`}
+        <h3 style="margin-top:18px">Power-ups</h3>
+        ${featureOpen(state, "gear") ? `<div class="shop">${shieldItem}</div>` : lockedFeature("gear", `<div class="shop">${shieldItem}</div>`)}
+        <p class="muted shop-dress">Pets, frames and titles for your hero: ${featureOpen(state, "gear") ? '<button class="linkbtn" data-action="goto-dress">Profile → Hero</button>' : "Profile → Hero"}</p>
         ${claims ? `<div class="panel"><h3>Claimed</h3>${claims}</div>` : ""}</div>`;
     }
     function renderProfile(today) {
@@ -3500,31 +3501,32 @@
           <div class="hs-foot"><span class="hs-lv">Lv ${st.level}</span><span class="muted">${st.xp} XP</span></div>
         </div>`;
       }).join("");
+      // Trophies (Dec 4 review): level badges and achievements in one collection. Earned ones first, then the
+      // next level badge and the next two achievements to go for; the rest fold behind "Show all".
       const badgeBtn = (b) => `<button class="badge ${level >= b.level ? "" : "locked"}" data-action="badge-info" data-level="${b.level}"><span>${px(b.icon, 40)}</span>${level >= b.level ? esc(b.name) : "Level " + b.level}</button>`;
-      // Earned badges plus the next one; the rest fold behind "Show all" so the list doesn't take over the page.
-      const firstLocked = BADGES.findIndex((b) => level < b.level), shownCount = firstLocked < 0 ? BADGES.length : firstLocked + 1;
-      const badges = (badgesAll ? BADGES : BADGES.slice(0, shownCount)).map(badgeBtn).join("") +
-        (BADGES.length > shownCount ? `<button class="badge badge-more" data-action="badges-all" aria-expanded="${badgesAll}"><span>${badgesAll ? "−" : "+" + (BADGES.length - shownCount)}</span>${badgesAll ? "Show fewer" : "Show all"}</button>` : "");
-      const earnedCount = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
-      // Earned ones plus the next two to go for; a wall of grey locks on day one felt discouraging (Dec 3 review).
-      const achShown = achAll ? ACHIEVEMENTS : ACHIEVEMENTS.filter((a) => state.achievements[a.id]).concat(ACHIEVEMENTS.filter((a) => !state.achievements[a.id]).slice(0, 2));
-      const achHidden = ACHIEVEMENTS.length - ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length - 2;
-      const achievements = achShown.map((a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`).join("") +
-        (achHidden > 0 ? `<button class="badge badge-more" data-action="achs-all" aria-expanded="${achAll}"><span>${achAll ? "−" : "+" + achHidden}</span>${achAll ? "Show fewer" : "Show all"}</button>` : "");
+      const achBtn = (a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`;
+      const badgesEarned = BADGES.filter((b) => level >= b.level), badgesLeft = BADGES.filter((b) => level < b.level);
+      const achEarned = ACHIEVEMENTS.filter((a) => state.achievements[a.id]), achLeft = ACHIEVEMENTS.filter((a) => !state.achievements[a.id]);
+      const earnedCount = badgesEarned.length + achEarned.length, trophyTotal = BADGES.length + ACHIEVEMENTS.length;
+      const shownTrophies = badgesEarned.map(badgeBtn).concat(achEarned.map(achBtn)).concat(
+        trophiesAll ? badgesLeft.map(badgeBtn).concat(achLeft.map(achBtn)) : badgesLeft.slice(0, 1).map(badgeBtn).concat(achLeft.slice(0, 2).map(achBtn)));
+      const trophyHidden = badgesLeft.length + achLeft.length - Math.min(1, badgesLeft.length) - Math.min(2, achLeft.length);
+      const trophies = shownTrophies.join("") + (trophyHidden > 0 || trophiesAll ? `<button class="badge badge-more" data-action="trophies-all" aria-expanded="${trophiesAll}"><span>${trophiesAll ? "−" : "+" + trophyHidden}</span>${trophiesAll ? "Show fewer" : "Show all"}</button>` : "");
       if (account.status !== "off" && !account.user) return sealedProfile(avatars, heroStats);
       const acct = accountPanel();
       const head = `<div class="board-head"><h2>Hero Profile</h2></div>${profileTabs(profileMode)}<div class="page tabbed">`;
       if (profileMode === "hero") return head + `
         <div class="panel" style="margin-top:0"><h3>Your avatar</h3><p class="muted" style="margin:-4px 0 10px">Each level badge unlocks a new one.</p><div class="avatars">${avatars}</div></div>
+        <div class="panel" id="dressUp"><h3>Dress up <span class="h-count">${px("coin", 14)}${state.spendableXp}</span></h3><p class="muted" style="margin:-4px 0 10px">Spend coins on a pet, a portrait frame and a title. One of each at a time.</p>
+          ${featureOpen(state, "gear") ? `<div class="shop">${gearItems()}</div>` : lockedFeature("gear", `<div class="shop">${gearItems()}</div>`)}</div>
         <div class="panel"><h3>Hero stats <button class="linkbtn" data-action="stats-info" aria-label="What are hero stats?">ⓘ What's this?</button></h3><div class="hero-stats">${heroStats}</div></div>
         <div class="panel"><h3>Stats</h3>${questsDone || state.lifetimeXp ? `<div class="stats">${stats.map(([k, v]) => `<div class="stat"><b>${v}</b>${k}</div>`).join("")}</div>` : `<p class="hand-note stats-empty">Your story starts with your first quest. XP, streaks and days cleared fill in here as you go.</p>`}</div></div>`;
       if (profileMode === "settings") return head + `
         ${acct || ""}
         ${installPanel()}
-        <div class="panel" ${acct ? "" : 'style="margin-top:0"'}><label class="field" style="margin-top:0">Theme<select id="themeSelect">${themes}</select></label></div>
-        <div class="panel"><h3>Sound</h3>
-          <label class="feed-toggle" style="white-space:normal"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Play a short chime when you finish a quest or level up</label>
-          <p class="muted" style="margin:8px 0 0">Phones that support it also give a light buzz.</p>
+        <div class="panel" ${acct ? "" : 'style="margin-top:0"'}><h3>Look &amp; sound</h3>
+          <label class="field" style="margin-top:0">Journal theme<select id="themeSelect">${themes}</select></label>
+          <label class="feed-toggle" style="white-space:normal;margin-top:10px"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Chime when you finish a quest or level up (phones also buzz)</label>
         </div>
         ${helpPanel()}
         ${demoMode() ? `<details class="panel builder-tools"><summary>Builder tools</summary>
@@ -3539,8 +3541,7 @@
         </div></div>`;
       return head + `
         ${featureOpen(state, "map") ? adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">') : lockedFeature("map", adventureMap().replace('<div class="panel">', '<div class="panel" style="margin-top:0">'))}
-        <div class="panel"><h3>Badges</h3><p class="muted" style="margin:-4px 0 10px">Tap a badge to see what it means.</p><div class="badges">${badges}</div></div>
-        <div class="panel"><h3>Achievements <span class="h-count">${earnedCount} of ${ACHIEVEMENTS.length}</span></h3><p class="muted" style="margin:-4px 0 10px">Each one pays ${ACHIEVEMENT_COINS} coins. Tap to see how to earn it.</p><div class="badges">${achievements}</div></div></div>`;
+        <div class="panel"><h3>Trophies <span class="h-count">${earnedCount} of ${trophyTotal}</span></h3><p class="muted" style="margin:-4px 0 10px">Level badges unlock avatars; other trophies pay ${ACHIEVEMENT_COINS} coins. Tap one to see how to earn it.</p><div class="badges">${trophies}</div></div></div>`;
     }
     // Demo tools show for the sample journal, on the builder's computer, or with ?demo in the address.
     function demoMode() { return state.sample || /^(localhost|127.0.0.1)$/.test(location.hostname) || /[?&]demo/.test(location.search); }
@@ -3954,7 +3955,7 @@
       const av = newAvatars[newAvatars.length - 1];
       const wear = av ? ` <button class="btn soft mo-wear" data-action="pick-avatar" data-avatar="${av.id}">Wear ${esc(av.name)} now</button>` : "";
       const marks = reachedMarks.map((l) => ({ big: px(l.icon, 96), art: px(l.icon, 22),
-        text: `Your hero reached <b>${esc(l.name)}</b>! Reward: <b>${esc(l.label)}</b>` + (/coins/.test(l.label) ? "" : " (equip it in the Shop)") }));
+        text: `Your hero reached <b>${esc(l.name)}</b>! Reward: <b>${esc(l.label)}</b>` + (/coins/.test(l.label) ? "" : " (equip it in Profile → Hero)") }));
       const badge = unlocked.length ? { big: mascotSvg(av ? av.id : state.avatar), art: px(unlocked[unlocked.length - 1].icon, 22),
         text: "Badge unlocked: " + unlocked.map((b) => "<b>" + esc(b.name) + "</b>").join(", ") + (av ? `. New avatar: <b>${esc(av.name)}</b>.` : "") + wear } : null;
       const feats = featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => ({ art: px("star", 22), text: "Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")" }));
@@ -6132,7 +6133,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
-    let weekPick = null, badgesAll = false, achAll = false;   // the day opened from the Week strip
+    let weekPick = null, trophiesAll = false;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6445,8 +6446,7 @@
             const rows = $("ideaRows").querySelectorAll("[data-idea-name]"); rows[rows.length - 1].focus();
             return;
           }
-          case "badges-all": badgesAll = !badgesAll; render(); return;
-          case "achs-all": achAll = !achAll; render(); return;
+          case "trophies-all": trophiesAll = !trophiesAll; render(); return;
           case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
@@ -6476,6 +6476,7 @@
             break;
           }
           case "goto-week": tab = "week"; render(); window.scrollTo(0, 0); return;
+          case "goto-dress": { tab = "profile"; profileMode = "hero"; render(); const d = document.getElementById("dressUp"); if (d) d.scrollIntoView({ block: "start" }); return; }
           case "push-on": pushOn(); return;
           case "push-off": pushOff(); return;
           case "push-test": pushTest(); return;

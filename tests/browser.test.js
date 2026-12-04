@@ -738,7 +738,10 @@ test("Clearer Week and Tavern: the ledger says what Claimed means, feasts explai
     const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
     state.onboard = { hidden: true };
     tab = "week"; render(); await w(30);
-    r.ledger = /Shop rewards? claimed/.test(q("#view .stat-sum").textContent) && /Claimed: rewards you cashed in from the Shop/.test(q("#view").textContent);
+    r.ledgerEmpty = /Shop rewards? claimed/.test(q("#view .stat-sum").textContent) && !!q("#view .ledger-empty") && !q("#view .ledger");
+    state.quests.push({ id: 991, name: "Done thing", category: "Class", difficulty: "Easy", day: getToday(), done: true, completedOn: getToday(), xp: 10 }); render(); await w(30);
+    r.ledger = !!q("#view .ledger") && /Claimed: rewards you cashed in from the Shop/.test(q("#view").textContent);
+    state.quests = state.quests.filter((x) => x.id !== 991); render();
     // a feast that started on a Wednesday: the ? explains why it's short
     social.feasts = [{ id: 9, start_day: "2026-12-02", end_day: "2026-12-06", status: "active", players: [{ me: true, name: "Me", status: "accepted", xp: 0 }, { name: "Ana", status: "accepted", xp: 0 }] }];
     r.help = !!feastCard(social.feasts[0], "active", "2026-12-02").match(/data-action="how-feast"/);
@@ -859,6 +862,27 @@ test("Shop: idea chips show no price but add the default one; a reward's name an
   allTrue(out);
 });
 
+test("Review cleanup: one Trophies section, gear lives in Profile → Hero, no boss strip on Today, one later-this-week line, Look & sound panel", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const b = q('[data-action="welcome-sample"]'); if (b) b.click();
+    await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();   // wait for the tour, then skip it
+    tab = "today"; render(); await w(30);
+    r.noBossOnToday = !q("#view .boss-strip");
+    r.oneLaterLine = document.querySelectorAll("#view .later-link").length === 1 && /Later this week:/.test(q("#view .later-link").textContent);
+    tab = "shop"; render(); await w(30);
+    r.shopNoGear = !q('#view [data-action="buy-gear"]') && !q('#view [data-action="equip-gear"]') && !!q('#view [data-action="buy-shield"], #view .item');
+    q('#view [data-action="goto-dress"]').click(); await w(40);
+    r.dressUp = tab === "profile" && profileMode === "hero" && !!q('#dressUp [data-action="buy-gear"], #dressUp [data-action="equip-gear"]');
+    profileMode = "journey"; render(); await w(30);
+    const h3s = [...document.querySelectorAll("#view h3")].map((h) => h.textContent);
+    r.trophies = h3s.some((x) => /Trophies/.test(x)) && !h3s.some((x) => /^Badges|^Achievements/.test(x)) && !!q('#view [data-action="badge-info"]') && !!q('#view [data-action="ach-info"]');
+    profileMode = "settings"; render(); await w(30);
+    r.lookSound = [...document.querySelectorAll("#view h3")].some((h) => /Look & sound/.test(h.textContent)) && !!q("#themeSelect") && !!q('[data-setting="sound"]');
+    return r;` });
+  allTrue(out);
+});
+
 test("Badges: earned ones plus the next show first; Show all opens the rest; the header shows at most 4", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
@@ -867,8 +891,8 @@ test("Badges: earned ones plus the next show first; Show all opens the rest; the
     tab = "profile"; profileMode = "journey"; render(); await w(40);
     const earned = BADGES.filter((b) => b.level <= 11).length;
     const panelBadges = () => [...document.querySelectorAll('#view [data-action="badge-info"]')].filter((b) => !b.closest(".hud-badges"));
-    r.folded = panelBadges().length === earned + 1 && !!q('#view [data-action="badges-all"]');
-    q('#view [data-action="badges-all"]').click(); await w(40);
+    r.folded = panelBadges().length === earned + 1 && !!q('#view [data-action="trophies-all"]');
+    q('#view [data-action="trophies-all"]').click(); await w(40);
     r.all = panelBadges().length === BADGES.length;
     r.hud = document.querySelectorAll("#hudBadges .hud-badge").length === 4;
     return r;` });
@@ -916,7 +940,7 @@ test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headi
     r.oneClosest = document.querySelectorAll('#view .item.closest .closest-tag').length === 1 && !q('.treasure-next');
     // numbers in headings use the sans/pixel face
     state.lifetimeXp = levelStart(4); tab = "profile"; profileMode = "journey"; render(); await w(30);
-    r.achCount = [...document.querySelectorAll('#view h3')].some((h) => /Achievements/.test(h.textContent) && h.querySelector('.h-count'));
+    r.achCount = [...document.querySelectorAll('#view h3')].some((h) => /Trophies/.test(h.textContent) && h.querySelector('.h-count'));
     r.sideExtra = !!q('#sideExtra .boss-strip') && !!q('#sideExtra .side-next');
     return r;` });
   allTrue(out);
@@ -933,8 +957,8 @@ test("Dec 3 open items: cold flame, Wear it now, drawn pencil, empty stats line,
     tab = "profile"; profileMode = "hero"; render(); await w(30);
     r.emptyStats = !!q("#view .stats-empty") && !q("#view .stats");
     profileMode = "journey"; render(); await w(30);
-    r.achFold = document.querySelectorAll('#view [data-action="ach-info"]').length === 2 && !!q('#view [data-action="achs-all"]');
-    q('#view [data-action="achs-all"]').click(); await w(30);
+    r.achFold = document.querySelectorAll('#view [data-action="ach-info"]').length === 2 && !!q('#view [data-action="trophies-all"]');
+    q('#view [data-action="trophies-all"]').click(); await w(30);
     r.achAll = document.querySelectorAll('#view [data-action="ach-info"]').length === ACHIEVEMENTS.length;
     tab = "today"; state.quests.push({ id: 900, name: "Standup", category: "Class", difficulty: "Easy", day: getToday(), time: "15:00", done: false });
     state.lifetimeXp = levelStart(6) - 5; state.landmarksClaimed = [5, 10, 15, 20, 25, 30, 35]; render(); await w(30);
