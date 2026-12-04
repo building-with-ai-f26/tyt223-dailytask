@@ -350,6 +350,11 @@ test("Signed-out visitors get a pop-up each visit: the full welcome first, then 
     const r = {}; const sheet = () => document.getElementById("sheetOverlay");
     r.signedOut = await until(() => account.status === "out");
     r.firstVisitWelcome = !sheet().hidden && /Welcome to DailyQuest/.test(sheet().textContent) && !/Welcome back/.test(sheet().textContent);
+    // the two big buttons are Create account and Log in; the sample opens its working/student switch on tap
+    r.bigTwo = [...document.querySelectorAll("#welcomeSheet .wl-main .wl-btn")].map((b) => b.dataset.action + (b.dataset.mode || "")).join() === "welcome-signup,auth-openlogin";
+    r.sampleFolded = q("#wlSample").hidden && !!q('#welcomeSheet .wl-link[data-action="welcome-fresh"]');
+    q('[data-action="welcome-explore"]').click();
+    r.sampleOpens = !q("#wlSample").hidden && q('[data-action="welcome-explore"]').getAttribute("aria-expanded") === "true" && !!q('#wlSample [data-action="sample-kind"]');
     // a later visit (new browser session) from someone who used the app before
     closeSheet(); firstVisit = false; sessionStorage.removeItem("dailyquest.welcomed");
     await onAuthChange("INITIAL_SESSION", null); await w(30);
@@ -913,6 +918,34 @@ test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headi
     state.lifetimeXp = levelStart(4); tab = "profile"; profileMode = "journey"; render(); await w(30);
     r.achCount = [...document.querySelectorAll('#view h3')].some((h) => /Achievements/.test(h.textContent) && h.querySelector('.h-count'));
     r.sideExtra = !!q('#sideExtra .boss-strip') && !!q('#sideExtra .side-next');
+    return r;` });
+  allTrue(out);
+});
+
+test("Dec 3 open items: cold flame, Wear it now, drawn pencil, empty stats line, bold time, achievements fold", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true }; render(); await w(50);
+    r.coldFlame = q("#streakLine").classList.contains("cold");
+    tab = "shop"; render(); await w(30);
+    r.pencil = !!q("#view .pe-pen svg") && !/✎/.test(q("#view").textContent);
+    tab = "profile"; profileMode = "hero"; render(); await w(30);
+    r.emptyStats = !!q("#view .stats-empty") && !q("#view .stats");
+    profileMode = "journey"; render(); await w(30);
+    r.achFold = document.querySelectorAll('#view [data-action="ach-info"]').length === 2 && !!q('#view [data-action="achs-all"]');
+    q('#view [data-action="achs-all"]').click(); await w(30);
+    r.achAll = document.querySelectorAll('#view [data-action="ach-info"]').length === ACHIEVEMENTS.length;
+    tab = "today"; state.quests.push({ id: 900, name: "Standup", category: "Class", difficulty: "Easy", day: getToday(), time: "15:00", done: false });
+    state.lifetimeXp = levelStart(6) - 5; state.landmarksClaimed = [5, 10, 15, 20, 25, 30, 35]; render(); await w(30);
+    r.boldTime = !!q("#view .qmeta .pill.when");
+    q('.circle[data-action="complete"]').click();
+    r.levelCard = await until(() => !document.getElementById("momentOverlay").hidden);
+    const wear = q('#momentOverlay [data-action="pick-avatar"]');
+    r.wearButton = !!wear && !/Pick it in Profile/.test(q("#momentOverlay").textContent);
+    wear.click(); await w(30);
+    r.worn = state.avatar === wear.dataset.avatar && /Now wearing/.test(q("#momentOverlay").textContent) && !document.getElementById("momentOverlay").hidden;
+    r.warmFlame = !q("#streakLine").classList.contains("cold");
     return r;` });
   allTrue(out);
 });

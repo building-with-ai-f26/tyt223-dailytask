@@ -1420,6 +1420,62 @@
     .ledger td.zero { color: var(--muted); font-weight: 400; }
     /* Desktop: the reading column stays narrow enough that XP sits near the quest title */
     @media (min-width: 1024px) { #view, .quick { max-width: 820px; } }
+    /* ===== Dec 3 open items + magical welcome ===== */
+    #streakLine.cold .px, .mh-n.cold .px { filter: grayscale(1); opacity: .45; }   /* no streak yet: the flame is unlit */
+    .item .pe-pen { display: inline-flex; color: var(--gold-ink); margin-left: 2px; }
+    .item .pe-pen svg { width: 15px; height: 15px; }
+    .stats-empty { margin: 2px 0 0; font-size: 21px; }
+    .page .qmeta .pill.when { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums; }
+    #chips { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+    .mo-lead { display: block; font-size: 16px; line-height: 1.45; }
+    .mo-wear { display: flex; width: max-content; margin: 12px auto 0; }
+    .mo-worn { display: flex; width: max-content; margin-left: auto; margin-right: auto; align-items: center; gap: 4px; margin-top: 10px; font-weight: 700; color: var(--accent); }
+    @media (max-width: 640px) {   /* Shop: smaller tiles so two rows of rewards fit on a phone screen */
+      .shop { gap: 8px; }
+      .page .item { padding: 10px 8px 10px; }
+      .item .art { width: 50px; height: 50px; margin-bottom: 4px; }
+      .item .art svg { width: 30px; height: 30px; }
+      .item .title { min-height: 0; font-size: 14px; line-height: 1.25; margin: 2px 0 0; }
+      .item .price-edit { font-size: 19px; margin-bottom: 4px; }
+      .item .btn { min-height: 38px; padding: 6px 14px; }
+    }
+    /* Welcome: the first page of a storybook. An arched window onto the castle at night, the mascot in a gold medallion */
+    #welcomeSheet { position: relative; padding-top: 2px; }
+    .wl-window { position: relative; height: 128px; margin: 0 6px; overflow: hidden; border-radius: 160px 160px 3px 3px / 112px 112px 3px 3px;
+      background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 58%, var(--leather)); }
+    .wl-window::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      box-shadow: inset 0 0 0 2px #C69A50, inset 0 0 0 5px rgba(27, 56, 48, .9), inset 0 0 0 6px rgba(233, 207, 149, .55), inset 0 -24px 30px rgba(10, 22, 18, .35); }
+    .wl-window svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: -1; }
+    .wl-window { isolation: isolate; }
+    .wl-star { position: absolute; width: 9px; height: 9px; background: #F1DCA8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: wl-twinkle 3.2s ease-in-out infinite; }
+    @keyframes wl-twinkle { 0%, 100% { opacity: .25; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
+    .wl-medal { position: relative; width: 84px; height: 84px; margin: -46px auto 6px; border-radius: 50%; display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 38%, #FFFDF7, #F1E2C2 72%); box-shadow: 0 0 0 2px #C69A50, 0 0 0 5px #FFF8EC, 0 0 0 6px #DCC28F, 0 6px 16px rgba(48, 40, 32, .25); }
+    .wl-medal svg { width: 56px; height: 56px; display: block; margin: 0 0 4px; }
+    .wl-title { font-family: var(--serif); font-size: 32px; font-weight: 400; line-height: 1.1; margin: 12px 0 4px; letter-spacing: .005em; color: var(--ink); }
+    #welcomeSheet .wl-flourish { display: block; width: 150px; height: 14px; margin: 0 auto 10px; }
+    #welcomeSheet .wl-lede { max-width: 32ch; margin: 0 auto; font-family: var(--serif); font-size: 18px; line-height: 1.45; color: #4A3D30; }
+    .wl-main { display: grid; gap: 10px; margin: 20px 4px 0; }
+    #welcomeSheet .wl-btn { min-height: 52px; border-radius: 4px; font-size: 16px; font-weight: 700; letter-spacing: .01em; }
+    #welcomeSheet .wl-primary { background: linear-gradient(180deg, #2C5649, var(--accent) 55%, var(--accent-dark)); color: #FFF8EC; border: 1px solid #13291F;
+      box-shadow: inset 0 0 0 2px rgba(233, 207, 149, .5), 0 2px 0 #13291F, 0 8px 18px rgba(27, 56, 48, .28); }
+    #welcomeSheet .wl-primary:hover { background: linear-gradient(180deg, #33604F, #2A5246 55%, var(--accent-dark)); }
+    #welcomeSheet .wl-second { background: #FFFBF2; color: var(--ink); border: 1.5px solid #C69A50; box-shadow: inset 0 0 0 3px #FFFBF2, inset 0 0 0 4px rgba(198, 154, 80, .45), 0 2px 6px rgba(48, 40, 32, .08); }
+    #welcomeSheet .wl-second:hover { background: #FBF0D9; box-shadow: inset 0 0 0 3px #FBF0D9, inset 0 0 0 4px rgba(198, 154, 80, .6), 0 2px 6px rgba(48, 40, 32, .1); }
+    #welcomeSheet .wl-btn:active { transform: translateY(1px); }
+    .wl-or { display: flex; align-items: center; gap: 10px; margin: 20px 8px 6px; font-family: var(--hand); font-size: 20px; color: var(--muted); }
+    .wl-or::before, .wl-or::after { content: ""; flex: 1; height: 6px; background: var(--ink-wave) repeat-x center / 48px 6px; }
+    .wl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; }
+    .wl-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent);
+      text-decoration: underline; text-decoration-color: rgba(37, 74, 64, .35); text-underline-offset: 4px; cursor: pointer; }
+    .wl-link:hover { text-decoration-color: currentColor; }
+    .wl-link .px { margin: 0; }
+    .wl-link[aria-expanded="true"] { text-decoration-color: currentColor; }
+    .wl-sample { display: grid; gap: 10px; margin: 8px 4px 0; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 3px; background: rgba(244, 231, 204, .35); }
+    .wl-sample[hidden] { display: none; }
+    .wl-sample .kind-switch { margin: 0 auto; }
+    .wl-note { margin: 16px 0 0; font-family: var(--hand); font-size: 18px; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) { .wl-star { animation: none; opacity: .8; } }
     /* ===== Dec 3 critique fixes ===== */
     /* Phones: difficulty is stars only (the word stays for screen readers), so card details fit on one line */
     @media (max-width: 640px) {
@@ -3032,7 +3088,7 @@
     function questCard(q, today) {
       const overdue = isOverdue(q, today);
       const extras = (overdue ? '<span class="pill red">Overdue</span>' : "") +
-        (q.time ? `<span class="pill">${px("clock", 13)}${fmtTime(q.time)}</span>` : "") +
+        (q.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(q.time)}</span>` : "") +
         (q.dueDate && !overdue ? `<span class="pill due">Due ${nice(q.dueDate, { month: "short", day: "numeric" })}</span>` : "") +
         (q.sharedId ? sharedPill(q) : "") +
         (q.autoFrom ? `<span class="pill auto">${px("calendar", 13)}${esc(((state.feeds || []).find((x) => x.id === q.autoFrom) || { name: "Calendar" }).name)}</span>` : "");
@@ -3059,7 +3115,7 @@
       const pips = !g.days && g.target <= 10
         ? `<span class="pips">${Array.from({ length: g.target }, (_, i) => `<i class="${i < count ? "on" : ""}"></i>`).join("")}</span>` : "";
       const progress = g.days ? "" : `<span class="pill">${count} / ${g.target}</span>`;
-      const time = g.time ? `<span class="pill">${px("clock", 13)}${fmtTime(g.time)}</span>` : "";
+      const time = g.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(g.time)}</span>` : "";
       const missed = !finished && missedRepeat(g, today);
       const late = missed ? `<span class="pill red">Overdue</span><span class="pill due">Was due ${nice(missed, { month: "short", day: "numeric" })}</span>` : "";
       return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" ${canCheck ? `data-swipe="goal" data-id="${g.id}"` : ""}>
@@ -3350,6 +3406,7 @@
           ${button}</div>`;
       }).join("");
     }
+    const PENCIL_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.6 2.6l2.8 2.8-7.7 7.7-3.5.7.7-3.5z"/><path d="M9.2 4l2.8 2.8"/></svg>';
     function renderShop() {
       // When nothing is claimable yet, the cheapest reward is marked as the closest treasure on its own tile.
       const locked = state.rewards.filter((r) => r.cost > state.spendableXp);
@@ -3360,7 +3417,7 @@
           <button class="iconbtn del" data-action="delete-reward" data-id="${r.id}" aria-label="Delete ${esc(r.name)}">×</button>
           <button type="button" class="art art-pick" data-action="reward-icon" data-id="${r.id}" aria-label="Change the picture for ${esc(r.name)}" title="Change picture">${px(rewardArt(r), 44)}</button>
           <div class="title">${esc(r.name)}</div>
-          <button type="button" class="price price-edit" data-action="reward-edit" data-id="${r.id}" aria-label="${esc(r.name)}: ${r.cost} coins. Change name or price" title="Change name or price">${px("coin", 18)}${r.cost}<span class="pe-pen" aria-hidden="true">✎</span></button>
+          <button type="button" class="price price-edit" data-action="reward-edit" data-id="${r.id}" aria-label="${esc(r.name)}: ${r.cost} coins. Change name or price" title="Change name or price">${px("coin", 18)}${r.cost}<span class="pe-pen" aria-hidden="true">${PENCIL_SVG}</span></button>
           ${short2 > 0
             ? `<div class="save-up" aria-label="${short2} more coins to claim"><div class="save-bar"><i style="width:${Math.max(4, Math.round((state.spendableXp / r.cost) * 100))}%"></i></div><span>${px("lock", 12)}${short2} more coins</span></div>`
             : `<button class="btn" data-action="claim" data-id="${r.id}">Claim</button>`}
@@ -3424,14 +3481,18 @@
       const badges = (badgesAll ? BADGES : BADGES.slice(0, shownCount)).map(badgeBtn).join("") +
         (BADGES.length > shownCount ? `<button class="badge badge-more" data-action="badges-all" aria-expanded="${badgesAll}"><span>${badgesAll ? "−" : "+" + (BADGES.length - shownCount)}</span>${badgesAll ? "Show fewer" : "Show all"}</button>` : "");
       const earnedCount = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
-      const achievements = ACHIEVEMENTS.map((a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`).join("");
+      // Earned ones plus the next two to go for; a wall of grey locks on day one felt discouraging (Dec 3 review).
+      const achShown = achAll ? ACHIEVEMENTS : ACHIEVEMENTS.filter((a) => state.achievements[a.id]).concat(ACHIEVEMENTS.filter((a) => !state.achievements[a.id]).slice(0, 2));
+      const achHidden = ACHIEVEMENTS.length - ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length - 2;
+      const achievements = achShown.map((a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`).join("") +
+        (achHidden > 0 ? `<button class="badge badge-more" data-action="achs-all" aria-expanded="${achAll}"><span>${achAll ? "−" : "+" + achHidden}</span>${achAll ? "Show fewer" : "Show all"}</button>` : "");
       if (account.status !== "off" && !account.user) return sealedProfile(avatars, heroStats);
       const acct = accountPanel();
       const head = `<div class="board-head"><h2>Hero Profile</h2></div>${profileTabs(profileMode)}<div class="page tabbed">`;
       if (profileMode === "hero") return head + `
         <div class="panel" style="margin-top:0"><h3>Your avatar</h3><p class="muted" style="margin:-4px 0 10px">Each level badge unlocks a new one.</p><div class="avatars">${avatars}</div></div>
         <div class="panel"><h3>Hero stats <button class="linkbtn" data-action="stats-info" aria-label="What are hero stats?">ⓘ What's this?</button></h3><div class="hero-stats">${heroStats}</div></div>
-        <div class="panel"><h3>Stats</h3><div class="stats">${stats.map(([k, v]) => `<div class="stat"><b>${v}</b>${k}</div>`).join("")}</div></div></div>`;
+        <div class="panel"><h3>Stats</h3>${questsDone || state.lifetimeXp ? `<div class="stats">${stats.map(([k, v]) => `<div class="stat"><b>${v}</b>${k}</div>`).join("")}</div>` : `<p class="hand-note stats-empty">Your story starts with your first quest. XP, streaks and days cleared fill in here as you go.</p>`}</div></div>`;
       if (profileMode === "settings") return head + `
         ${acct || ""}
         ${installPanel()}
@@ -3470,9 +3531,11 @@
     let chipsAll = false;
     function renderChips() {
       const all = allTemplates();
-      $("chips").innerHTML = all.slice(0, chipsAll ? all.length : CHIPS_SHOWN).map((t, i) =>
+      // The chips wrap instead of running off the edge, so phones show 3 before More… (Dec 3 review)
+      const shown = window.matchMedia && window.matchMedia("(max-width: 640px)").matches ? 3 : CHIPS_SHOWN;
+      $("chips").innerHTML = all.slice(0, chipsAll ? all.length : shown).map((t, i) =>
         `<button class="chip ${catClass(t.category)}" data-action="use-template" data-index="${i}">${px(CATEGORY[t.category].icon, 14)}${esc(t.text)}</button>`
-      ).join("") + (!chipsAll && all.length > CHIPS_SHOWN ? `<button class="chip more" data-action="more-templates">More… (${all.length - CHIPS_SHOWN})</button>` : "") + (account.status !== "off" ? '<button class="chip ai-chip" data-action="paste-open" title="Paste an email, announcement or notes and let AI find the quests">✦ Paste notes</button>' : "") +
+      ).join("") + (!chipsAll && all.length > shown ? `<button class="chip more" data-action="more-templates">More… (${all.length - shown})</button>` : "") + (account.status !== "off" ? '<button class="chip ai-chip" data-action="paste-open" title="Paste an email, announcement or notes and let AI find the quests">✦ Paste notes</button>' : "") +
         '<button class="chip new" data-action="manage-templates">+ My template</button>';
     }
     // The preview shows how DailyQuest read the typed text, as fields the user can correct before saving.
@@ -3607,7 +3670,7 @@
       if (!el) return;
       el.innerHTML = `<span class="mh-face">${mascotSvg(state.avatar)}</span><span class="mh-lv">Lv ${level}</span>
         <span class="mh-bar"><div style="width:${(into / span) * 100}%"></div></span>
-        <span class="mh-n" id="mhCoins">${px("coin", 16)}${state.spendableXp}</span><span class="mh-n">${px("flame", 16)}${currentStreak(state, getToday())}</span>`;
+        <span class="mh-n" id="mhCoins">${px("coin", 16)}${state.spendableXp}</span><span class="mh-n${currentStreak(state, getToday()) ? "" : " cold"}">${px("flame", 16)}${currentStreak(state, getToday())}</span>`;
     }
     // Week, Shop and Tavern show the slim bar all the time on phones (CSS); keep screen readers in step with it.
     const SLIM_SCREENS = ["week", "shop", "tavern"];
@@ -3665,6 +3728,7 @@
       if (!$("thumbAdd").firstChild) $("thumbAdd").innerHTML = px("quill", 28);
       $("hudBadges").innerHTML = BADGES.filter((b) => level >= b.level).slice(-4).map((b) => `<button class="hud-badge" data-action="badge-info" data-level="${b.level}" title="${esc(b.name)}" aria-label="Badge: ${esc(b.name)}">${px(b.icon, 14)}</button>`).join("");
       $("coinLine").innerHTML = px("coin", 18) + state.spendableXp;
+      $("streakLine").classList.toggle("cold", !currentStreak(state, today));
       $("streakLine").innerHTML = px("flame", 18) + currentStreak(state, today) + (state.shields ? `<span class="shield-count" title="Streak shields">${px("shield", 16)}${state.shields}</span>` : "");
       $("barFill").style.width = forceWidth || (into / span) * 100 + "%";
       $("barLine").textContent = state.lifetimeXp ? into + " / " + span + " XP to level " + (level + 1) : "Finish a quest to earn your first XP";   // an empty bar reads as a hole otherwise
@@ -3876,6 +3940,22 @@
       sparkles();
       $("momentOverlay").querySelector("button").focus();
     }
+    // One headline per level-up card (Dec 3 review): a landmark beats a badge/avatar, which beats a feature; the rest
+    // become a short list under it. A new avatar gets a "Wear it now" button so nobody has to dig through Profile.
+    function levelMoment(result, unlocked, themes, newAvatars, reachedMarks) {
+      const av = newAvatars[newAvatars.length - 1];
+      const wear = av ? ` <button class="btn soft mo-wear" data-action="pick-avatar" data-avatar="${av.id}">Wear ${esc(av.name)} now</button>` : "";
+      const marks = reachedMarks.map((l) => ({ big: px(l.icon, 96), art: px(l.icon, 22),
+        text: `Your hero reached <b>${esc(l.name)}</b>! Reward: <b>${esc(l.label)}</b>` + (/coins/.test(l.label) ? "" : " (equip it in the Shop)") }));
+      const badge = unlocked.length ? { big: mascotSvg(av ? av.id : state.avatar), art: px(unlocked[unlocked.length - 1].icon, 22),
+        text: "Badge unlocked: " + unlocked.map((b) => "<b>" + esc(b.name) + "</b>").join(", ") + (av ? `. New avatar: <b>${esc(av.name)}</b>.` : "") + wear } : null;
+      const feats = featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => ({ art: px("star", 22), text: "Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")" }));
+      const themeItems = themes.map((t) => ({ art: px("star", 22), text: "New theme: <b>" + esc(t.name) + "</b> (Settings)" }));
+      const all = marks.slice().reverse().concat(badge ? [badge] : [], feats, themeItems);
+      const lead = all[0];
+      return { art: (lead && lead.big) || mascotSvg(state.avatar), title: `Level <span class="mo-num">${result.levelAfter}</span>!`, button: "Awesome",
+        body: lead ? `<span class="mo-lead">${lead.text}</span>` : "You're getting stronger.", list: all.slice(1) };
+    }
     function queueMoments(result, today) {
       const start = moments.length;
       if (result.levelAfter > result.levelBefore) {
@@ -3886,14 +3966,7 @@
         const reachedMarks = featureOpen(state, "map") ? claimLandmarks(state) : [];
         reachedMarks.forEach((l) => track("landmark_reached", { landmark: l.name }));
         if (reachedMarks.length) save();
-        moments.push({
-          art: mascotSvg(newAvatars.length ? newAvatars[newAvatars.length - 1].id : state.avatar), title: `Level <span class="mo-num">${result.levelAfter}</span>!`, button: "Awesome",
-          body: (unlocked.length ? "Badge unlocked: " + unlocked.map((b) => px(b.icon, 20) + "<b>" + esc(b.name) + "</b>").join(", ") : "You're getting stronger.") +
-            (newAvatars.length ? "<br>New avatar: <b>" + newAvatars.map((a) => esc(a.name)).join(", ") + "</b>. Pick it in Profile." : "") +
-            (themes.length ? "<br>New theme: <b>" + themes.map((t) => esc(t.name)).join(", ") + "</b>" : "") +
-            featuresUnlocked(result.levelBefore, result.levelAfter).map((f) => "<br>Unlocked: <b>" + FEATURE_INFO[f].name + "</b> (" + FEATURE_INFO[f].where + ")").join("") +
-            reachedMarks.map((l) => `<br>${px(l.icon, 20)}Your hero reached <b>${esc(l.name)}</b>! Reward: <b>${esc(l.label)}</b>` + (/coins/.test(l.label) ? "" : " (equip it in the Shop)")).join(""),
-        });
+        moments.push(levelMoment(result, unlocked, themes, newAvatars, reachedMarks));
       }
       if (result.boss && result.boss.defeated) {
         track("boss_defeated", { boss: state.boss.id });
@@ -3925,8 +3998,8 @@
       const extras = big.slice(1).map((m) => ({ art: m.small || "", text: `<b>${m.title}</b> ${m.body}` }))
         .concat(achs.map((a) => ({ art: px(a.icon, 22), text: `<b>Achievement: ${esc(a.name)}</b> +${ACHIEVEMENT_COINS} coins` })));
       if (big.length) {
-        const card = Object.assign({}, big[0]);
-        if (extras.length) card.body += `<ul class="mo-more">${extras.map((x) => `<li>${x.art}<span>${x.text}</span></li>`).join("")}</ul>`;
+        const card = Object.assign({}, big[0]), items = (card.list || []).concat(extras);
+        if (items.length) card.body += `<ul class="mo-more">${items.map((x) => `<li>${x.art}<span>${x.text}</span></li>`).join("")}</ul>`;
         moments.push(card);
       } else if (achs.length) {
         setTimeout(() => toast(achs.map((a) => "Achievement: " + a.name).join(" · ") + ` (+${ACHIEVEMENT_COINS * achs.length} coins)`, achs[0].icon), 700);
@@ -4115,21 +4188,31 @@
     }
 
     function openWelcome() {
-      openSheet(`<div class="info" id="welcomeSheet">${mascotSvg("mint")}
-        <h2>Welcome to DailyQuest</h2>
-        <p>Plan your week once, then open the app each day to see exactly what to do, and earn rewards for finishing it.</p>
-        <div class="sheet-actions" style="flex-direction:column">
-          ${account.status !== "off" ? '<button class="btn" data-action="welcome-signup">Create free account</button>' : ""}
-          <div class="sample-group">
-            <div class="kind-switch" role="radiogroup" aria-label="Sample journal for">
+      const accounts = account.status !== "off";
+      const kinds = `<div class="kind-switch" role="radiogroup" aria-label="Sample journal for">
               <button type="button" role="radio" aria-checked="${welcomeKind === "work"}" data-action="sample-kind" data-kind="work">I'm working</button><button type="button" role="radio" aria-checked="${welcomeKind === "student"}" data-action="sample-kind" data-kind="student">I'm a student</button>
-            </div>
-            <button class="btn${account.status !== "off" ? " soft" : ""}" data-action="welcome-sample">Explore a sample journal</button>
-          </div>
-          <button class="btn soft" data-action="welcome-fresh">Start fresh with my own quests</button>
-          ${account.status !== "off" ? '<button class="textlink" data-action="auth-open" data-mode="login">I already have an account: log in</button>' : ""}
+            </div>`;
+      const stars = [[12, 18, 0], [26, 44, 1.1], [71, 14, .5], [86, 40, 1.7], [58, 30, 2.3]].map(([x, y, d]) => `<i class="wl-star" style="left:${x}%;top:${y}%;animation-delay:${d}s"></i>`).join("");
+      openSheet(`<div class="info welcome" id="welcomeSheet">
+        <div class="wl-window" aria-hidden="true">${landscapeSvg(state.theme, CASTLE_WINDOWS, 4)}${stars}</div>
+        <div class="wl-medal" aria-hidden="true">${mascotSvg("mint")}</div>
+        <h2 class="wl-title">Your quest begins</h2>
+        <svg class="wl-flourish" viewBox="0 0 160 14" aria-hidden="true"><path d="M4 7h58M98 7h58" stroke="#C69A50" stroke-width="1"/><path d="M62 7c6-6 10-6 12 0-2 6-6 6-12 0zM98 7c-6-6-10-6-12 0 2 6 6 6 12 0z" fill="none" stroke="#C69A50" stroke-width="1"/><path d="M80 1.5l5 5.5-5 5.5-5-5.5z" fill="#C69A50"/></svg>
+        <p class="wl-lede">Welcome to DailyQuest. Turn your to-do list into daily quests. Finish them to earn XP, level up and claim real-life rewards.</p>
+        ${accounts ? `<div class="wl-main">
+          <button class="btn wl-btn wl-primary" data-action="welcome-signup">Create free account</button>
+          <button class="btn wl-btn wl-second" data-action="auth-open" data-mode="login">Log in</button>
         </div>
-        <p class="muted" style="margin-top:10px">A quick tour shows you around after you choose.</p></div>`);
+        <div class="wl-or"><span>or begin without an account</span></div>
+        <div class="wl-links">
+          <button type="button" class="wl-link" data-action="welcome-explore" aria-expanded="false" aria-controls="wlSample">${px("book", 16)}Explore a sample journal</button>
+          <button type="button" class="wl-link" data-action="welcome-fresh">${px("quill", 16)}Start fresh on this device</button>
+        </div>
+        <div class="wl-sample" id="wlSample" hidden>${kinds}<button class="btn wl-btn wl-second" data-action="welcome-sample">Open the sample journal</button></div>` : `<div class="wl-main">
+          <div class="wl-sample">${kinds}<button class="btn wl-btn wl-primary" data-action="welcome-sample">Explore a sample journal</button></div>
+          <button class="btn wl-btn wl-second" data-action="welcome-fresh">Start fresh with my own quests</button>
+        </div>`}
+        <p class="wl-note">A quick tour shows you around after you choose.</p></div>`);
     }
     // Signed-out visitors get a pop-up on every visit (once per browser session): first visits see the full welcome,
     // returning ones a "Welcome back" with Log in first. Not after an email link, and not over another pop-up.
@@ -6007,7 +6090,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
-    let weekPick = null, badgesAll = false;   // the day opened from the Week strip
+    let weekPick = null, badgesAll = false, achAll = false;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6115,6 +6198,7 @@
             state.avatar = pick.id;
             track("avatar_changed", { avatar: pick.id });
             toast("You're now " + pick.name + "!");
+            if (btn.closest("#momentOverlay")) { btn.outerHTML = `<span class="mo-worn">${px("check", 14)}Now wearing ${esc(pick.name)}</span>`; break; }
             if (!$("sheetOverlay").hidden) closeSheet();
             break;
           }
@@ -6131,6 +6215,12 @@
             closeSheet();
             maybeStartTour();
             break;
+          }
+          case "welcome-explore": {
+            const box = $("wlSample"), open = box.hidden;
+            box.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+            if (open) box.querySelector('[data-action="welcome-sample"]').focus();
+            return;
           }
           case "welcome-fresh":
             track("welcome_choice", { choice: "fresh" });
@@ -6314,6 +6404,7 @@
             return;
           }
           case "badges-all": badgesAll = !badgesAll; render(); return;
+          case "achs-all": achAll = !achAll; render(); return;
           case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
