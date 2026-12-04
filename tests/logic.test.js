@@ -287,7 +287,7 @@ test("move all overdue to tomorrow, and Undo puts every quest back as it was", (
 });
 
 test("the header castle lights one window per quest finished today, and the flag climbs with the streak", () => {
-  const lit = (n) => (app.landscapeSvg("classic", n, 0).match(/fill="#F3D489"/g) || []).length;
+  const lit = (n) => { const m = app.landscapeSvg("classic", n, 0).match(/fill="#F3D489" d="([^"]*)"/); return m ? (m[1].match(/M/g) || []).length : 0; };   // one path per colour; each window is one run
   assert.equal(lit(0), 0);
   assert.equal(lit(3), 3);
   assert.equal(lit(6), 6);
@@ -360,3 +360,17 @@ test("a missed monthly repeat (a bill) stays on Today as overdue until it's done
   assert.equal(app.routineDue({ days: ALL, every: { unit: "day", n: 3, start: "2026-11-25" }, log: [] }, "2026-11-26"), false);
   assert.equal(app.routineDue({ days: [1], log: [] }, "2026-11-25"), false);
 });
+
+test("Skip today: a skipped routine isn't due that day but is due on its next day; old saves have no skipped list", () => {
+  const g = { id: 1, name: "Gym", days: [0, 1, 2, 3, 4, 5, 6], log: [], category: "Personal", difficulty: "Easy" };
+  assert.equal(app.routineDue(g, TODAY), true);
+  const skipped = Object.assign({}, g, { skipped: [TODAY] });
+  assert.equal(app.routineDue(skipped, TODAY), false);
+  assert.equal(app.routineDue(skipped, day(1)), true);
+});
+
+test("pixelPaths merges same-colour runs into one path per colour", () => {
+  const out = app.pixelPaths(["AAB", ".BB"], (c) => ({ A: "#111", B: "#222" })[c]);
+  assert.equal(out, '<path fill="#111" d="M0 0h2v1h-2z"/><path fill="#222" d="M2 0h1v1h-1zM1 1h2v1h-2z"/>');
+});
+

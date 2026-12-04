@@ -1700,14 +1700,34 @@
       vine: ["...........TT.", ".........TTGGT", "........TGGGT.", "....TT..TGGT..", "...TGGT.TT....", "..TGGGGTT.....", "...TGGTN......", "....TTN.......", "......N..TT...", ".....N..TGGT..", "....N..TGGGGT.", "...N....TGGT..", "..N......TT...", ".N............"],
     };
     // Draws a sprite as a crisp inline SVG. Decorative: always paired with visible text.
+    // Pixel art as one <path> per colour (runs of same-colour pixels merged) instead of one <rect> per pixel.
+    // It draws exactly the same picture with far fewer page parts, so redraws (and session replay) are much lighter.
+    function pixelPaths(rows, colorOf) {
+      const by = new Map();
+      rows.forEach((row, y) => {
+        const cells = typeof row === "string" ? [...row] : row;
+        for (let x = 0; x < cells.length;) {
+          const c = colorOf(cells[x]);
+          if (!c) { x++; continue; }
+          let e = x;
+          while (e + 1 < cells.length && colorOf(cells[e + 1]) === c) e++;
+          by.set(c, (by.get(c) || "") + `M${x} ${y}h${e - x + 1}v1h-${e - x + 1}z`);
+          x = e + 1;
+        }
+      });
+      let out = "";
+      by.forEach((d, c) => { out += `<path fill="${c}" d="${d}"/>`; });
+      return out;
+    }
+    const pxCache = new Map();
     function px(name, size = 16) {
+      const key = name + "|" + size;
+      if (pxCache.has(key)) return pxCache.get(key);
       const rows = SPRITES[name] || SPRITES.star;
       const width = Math.max(...rows.map((r) => r.length));
-      let rects = "";
-      rows.forEach((row, y) => [...row].forEach((c, x) => {
-        if (ICON_PALETTE[c]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${ICON_PALETTE[c]}"/>`;
-      }));
-      return `<svg class="px" viewBox="0 0 ${width} ${rows.length}" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+      const out = `<svg class="px" viewBox="0 0 ${width} ${rows.length}" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${pixelPaths(rows, (c) => ICON_PALETTE[c])}</svg>`;
+      pxCache.set(key, out);
+      return out;
     }
     const CATEGORY = {
       Class: { icon: "book", slug: "class" },
@@ -1942,20 +1962,14 @@
     }
 
     function spriteSvg(rows) {
-      let rects = "";
-      rows.forEach((row, y) => [...row].forEach((c, x) => {
-        if (ICON_PALETTE[c]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${ICON_PALETTE[c]}"/>`;
-      }));
+      const rects = pixelPaths(rows, (c) => ICON_PALETTE[c]);
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
     }
     function mascotSvg(variant) {
       const a = AVATARS.find((x) => x.id === variant) || AVATARS[0];
       if (a.sprite) return spriteSvg(a.sprite);
       const colors = Object.assign({}, PALETTE, { G: a.body, P: a.cheek || PALETTE.P, Y: a.crown || PALETTE.Y, R: a.gem || PALETTE.R });
-      let rects = "";
-      MASCOT.forEach((row, y) => [...row].forEach((c, x) => {
-        if (colors[c]) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[c]}"/>`;
-      }));
+      const rects = pixelPaths(MASCOT, (c) => colors[c]);
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 12" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
     }
 
@@ -2677,6 +2691,7 @@
       return null;
     }
     function routineDue(goal, day) {
+      if ((goal.skipped || []).includes(day)) return false;   // "Skip today" (swipe right); back on its next day
       if (!goal.log.some((l) => l.date === day) && repeatsOn(goal, day)) return true;
       return !!missedRepeat(goal, day);
     }
@@ -3122,7 +3137,7 @@
       const time = g.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(g.time)}</span>` : "";
       const missed = !finished && missedRepeat(g, today);
       const late = missed ? `<span class="pill red">Overdue</span><span class="pill due">Was due ${nice(missed, { month: "short", day: "numeric" })}</span>` : "";
-      return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" >
+      return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" data-swipe="goal" data-id="${g.id}" data-what="${g.days ? "routine" : "goal"}"${g.days && canCheck ? " data-skip" : ""}>
         <button class="circle" data-action="check-in" data-id="${g.id}" ${canCheck ? "" : "disabled"} aria-label="Check in ${esc(g.name)}">${finished ? "✓" : ""}</button>
         <button class="qbody" data-action="edit" data-kind="goal" data-id="${g.id}">
           <span class="qname">${esc(g.name)}</span>
@@ -3161,7 +3176,7 @@
       const overdueN = entries.filter((e) => e.kind === "quest" && isOverdue(e.item, today)).length;
       const overdueBar = overdueN >= 2 ? `<div class="overdue-bar">${px("calendar", 16)}<span>${overdueN} overdue quests</span><button class="linkbtn" data-action="move-overdue">Move all to tomorrow</button></div>` : "";
       const hint = entries.some((e) => e.kind === "quest") && swipeHintDue()
-        ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to move it to tomorrow, <b>left</b> to delete it.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
+        ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to move it to tomorrow (a routine: skip today), <b>left</b> to delete it.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
       const list = hint + overdueBar + entries.map(cardFor).join("") + (extra || "");   // the checklist follows the quests, never splits them
       const fresh = !state.sample && state.quests.length + state.goals.length === 0;
       const empty = entries.length || fresh ? "" : state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
@@ -3899,16 +3914,7 @@
       });
       for (let x = 0; x < W; x++) { set(x, H - 2, P.ground); set(x, H - 1, P.ground); }   // ground blends into the header
       let rects = "";
-      for (let y = 0; y < H; y++) {
-        let x = 0;
-        while (x < W) {
-          const c = grid[y * W + x];
-          let run = 1;
-          while (x + run < W && grid[y * W + x + run] === c) run++;
-          if (c) rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${c}"/>`;
-          x += run;
-        }
-      }
+      rects += pixelPaths(Array.from({ length: H }, (_, y) => grid.slice(y * W, y * W + W)), (c) => c);
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${rects}</svg>`;
     }
     const moments = [];
@@ -5858,11 +5864,19 @@
       if (e.pointerType === "mouse" || modalOpen()) return;
       const card = e.target.closest(".qcard[data-swipe]");
       if (!card || e.target.closest("input, .resched-row")) return;
-      Object.assign(swipe, { card, under: null, x0: e.clientX, y0: e.clientY, dx: 0, mode: "", id: Number(card.dataset.id), kind: card.dataset.swipe, pointer: e.pointerId, shared: card.hasAttribute("data-shared") });
+      Object.assign(swipe, { card, under: null, x0: e.clientX, y0: e.clientY, dx: 0, mode: "", id: Number(card.dataset.id), kind: card.dataset.swipe, pointer: e.pointerId, shared: card.hasAttribute("data-shared"), what: card.dataset.what || "quest",
+        right: card.dataset.swipe === "quest" || card.hasAttribute("data-skip"), left: !card.hasAttribute("data-shared") });
     }
     // Right moves a quest to tomorrow; left deletes it (with Undo) and needs a longer pull. Shared quests only move:
     // deleting one you own calls it off for everyone. Finishing is the circle (Dec 3, user request).
     const TRASH_SVG = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.8 9h6.4l.8-9M6.8 7v4.5M9.2 7v4.5"/></svg>';
+    let lastSkip = null;   // { id, day } for the "Skip today" toast's Undo
+    function skipRoutine(g, day) {
+      if (!g.days || !routineDue(g, day)) return false;
+      g.skipped = (g.skipped || []).filter((d) => d >= addDays(day, -60)).concat(day);   // optional field, old saves have none
+      lastSkip = { id: g.id, day };
+      return true;
+    }
     const swipeNeed = (card, d) => card.offsetWidth * (d < 0 ? 0.45 : 0.33);
     function swipeMove(e) {
       if (!swipe.card || e.pointerId !== swipe.pointer) return;
@@ -5878,16 +5892,17 @@
         Object.assign(swipe.under.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
         document.body.appendChild(swipe.under);
       }
-      const d = swipe.shared ? Math.max(0, dx) : dx;
+      const d = !swipe.right ? Math.min(0, dx) : !swipe.left ? Math.max(0, dx) : dx;
       swipe.dx = d;
       swipe.card.style.transform = `translateX(${d}px)`;
       const ready = Math.abs(d) > swipeNeed(swipe.card, d);
       swipe.under.className = "swipe-under " + (d >= 0 ? "right" : "left") + (ready ? " ready" : "");
-      swipe.under.innerHTML = d >= 0 ? `<span>${px("calendar", 18)} ${ready ? "Release: move to tomorrow" : "Tomorrow"}</span>` : `<span>${ready ? "Release to delete" : "Delete"} ${TRASH_SVG}</span>`;
+      const rightText = swipe.kind === "goal" ? (ready ? "Release: skip today" : "Skip today") : ready ? "Release: move to tomorrow" : "Tomorrow";
+      swipe.under.innerHTML = d >= 0 ? `<span>${px("calendar", 18)} ${rightText}</span>` : `<span>${ready ? "Release to delete " + swipe.what : "Delete " + swipe.what} ${TRASH_SVG}</span>`;
     }
     function swipeEnd(e) {
       if (!swipe.card || e.pointerId !== swipe.pointer) return;
-      const { card, under, dx, mode, id, kind } = swipe;
+      const { card, under, dx, mode, id, kind, what } = swipe;
       swipe.card = null;
       if (mode !== "swiping") return;
       const blockTap = () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 350); };   // the finger lifting is not a tap
@@ -5904,12 +5919,22 @@
       cleanUp();
       track("quest_swiped", { direction: dx > 0 ? "right" : "left", kind });
       if (dx < 0) {
-        removeItem("quest", id);
+        removeItem(kind === "goal" ? "goal" : "quest", id);
         lastCompletion = null; reschedFor = null;
-        track("quest_dropped", { via: "swipe" });
+        track(kind === "goal" ? "goal_deleted" : "quest_dropped", { via: "swipe", what });
         save(); card.classList.add("leaving");
         setTimeout(render, 380);
-        if (undoDelete) toast("Quest deleted", "scroll", { id: "undo-delete", label: "Undo" });
+        if (undoDelete) toast(what[0].toUpperCase() + what.slice(1) + " deleted", "scroll", { id: "undo-delete", label: "Undo" });
+        blockTap();
+      } else if (kind === "goal") {
+        const today = getToday(), g = state.goals.find((x) => x.id === id);
+        if (g && skipRoutine(g, today)) {
+          lastCompletion = null;
+          track("routine_skipped", { via: "swipe" });
+          save(); card.classList.add("leaving");
+          setTimeout(render, 380);
+          toast("Skipped for today. It's back on its next day.", "calendar", { id: "undo-skip", label: "Undo" });
+        }
         blockTap();
       } else {
         const today = getToday(), q = state.quests.find((x) => x.id === id);
@@ -6485,6 +6510,12 @@
             save(); render(); openTemplateManager();
             if (gone) toast("Template deleted", "scroll", { id: "undo-delete", label: "Undo" });
             return;
+          }
+          case "undo-skip": {
+            const g = lastSkip && state.goals.find((x) => x.id === lastSkip.id);
+            if (g) g.skipped = (g.skipped || []).filter((d) => d !== lastSkip.day);
+            lastSkip = null;
+            break;
           }
           case "undo-delete": {
             const u = undoDelete; undoDelete = null;

@@ -1012,3 +1012,38 @@ test("Swipe right moves a quest to tomorrow, left deletes it with Undo; picking 
   allTrue(out);
 });
 
+test("Routines: swipe right skips today (with Undo), swipe left deletes (with Undo); weekly goals only swipe left", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    state.goals.push({ id: 601, name: "Stretch", category: "Personal", difficulty: "Easy", days: [0, 1, 2, 3, 4, 5, 6], log: [] },
+      { id: 602, name: "Read", category: "Class", difficulty: "Easy", target: 3, log: [] });
+    render(); await w(50);
+    const drag = async (sel, dist) => {
+      const card = q(sel); if (!card) return false; const b = card.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + 20;
+      const ev = (type, cx) => card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 9, pointerType: "touch", clientX: cx, clientY: y }));
+      ev("pointerdown", x); for (let i = 1; i <= 8; i++) { ev("pointermove", x + dist * b.width * i / 8); await w(5); } ev("pointerup", x + dist * b.width);
+      await w(500); return true;
+    };
+    const g = () => state.goals.find((x) => x.id === 601);
+    r.routineCard = !!q('.qcard[data-id="601"][data-what="routine"][data-skip]');
+    await drag('.qcard[data-id="601"]', 0.5);
+    r.skipped = (g().skipped || []).includes(getToday()) && !routineDue(g(), getToday()) && /Skipped for today/.test(q("#toast").textContent);
+    q('#toast [data-action="undo-skip"]').click(); await w(50);
+    r.unskipped = routineDue(g(), getToday());
+    render(); await w(30);
+    await drag('.qcard[data-id="601"]', -0.6);
+    r.deleted = !g() && /Routine deleted/.test(q("#toast").textContent);
+    q('#toast [data-action="undo-delete"]').click(); await w(50);
+    r.back = !!g();
+    tab = "week"; render(); await w(50);
+    const before = state.goals.length;
+    await drag('.qcard[data-id="602"]', 0.6);
+    r.goalNoRight = state.goals.length === before && !(state.goals.find((x) => x.id === 602).skipped);
+    await drag('.qcard[data-id="602"]', -0.6);
+    r.goalDeleted = !state.goals.find((x) => x.id === 602) && /Goal deleted/.test(q("#toast").textContent);
+    return r;` });
+  allTrue(out);
+});
+
