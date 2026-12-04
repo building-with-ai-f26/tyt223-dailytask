@@ -21,15 +21,15 @@ People juggling busy lives end up managing them across too many apps. Work lives
 - **Today's Quests:** only what's due today, with overdue quests on top in red. Tap a circle to finish one, and tap **Undo** in the message if you didn't mean to (XP and rewards are taken back).
 - **Edit and reschedule:** tap a quest to edit its title, dates, time, category, difficulty or repeat. The calendar button moves it to Today, Tomorrow, Next week or any date.
 - **Paste anything:** tap **✦ Paste notes**, paste an email, a Brightspace announcement or your notes, and AI finds the tasks with dates and categories. You review, fix and choose which to add (logged-in users).
-- **Weekly chronicle:** on the Week tab, your journal writes a short fantasy-style page about your week, what you finished, the boss you fought and your streak, plus one gentle focus for next week (logged-in users).
+- **Weekly chronicle:** on the Schedule tab, your journal writes a short fantasy-style page about your week, what you finished, the boss you fought and your streak, plus one gentle focus for next week (logged-in users).
 - **Smart compose:** like Gmail, a faint ending appears as you type, taken from your own past quests and templates. Press **Tab** or **→** to accept it (on a phone, tap the suggestion). When you're logged in, a small AI model suggests endings for new tasks too (capped per user and per day).
 - **Smart preview:** while you type, the fields DailyQuest understood appear below the box so you can fix them; Enter saves right away.
 - **Rewards:** earn XP, levels, badges, and streaks, then spend coins on real-life rewards you choose.
-- **Week view:** weekly goals, repeating quests, what's coming up, and a summary of the week.
-- **Schedule view:** a timeline of today's timed quests and calendar events, with untimed quests below.
-- **Connected calendars:** paste your Google Calendar's *Secret address in iCal format* (or an Outlook, iCloud or Brightspace link) under Schedule → **Connect a calendar**, and events keep updating on their own. Needs an account.
+- **Today:** one list of what to do today, including quests with no date (they stay until done).
+- **Schedule:** a day strip you can page up to 5 weeks ahead; the day you tap shows its calendar events and timed quests on an hour line, then that day's to-dos. Below: the weekly boss, weekly goals, repeating quests, your calendars and the weekly chronicle.
+- **Connected calendars:** paste your Google Calendar's *Secret address in iCal format* (or an Outlook, iCloud or Brightspace link) under Schedule → Your calendars → **Connect a calendar**, and events keep updating on their own. Needs an account.
 - **Calendar import:** load a `.ics` file exported from Google Calendar. Events show as read-only and earn no XP.
-- **Public holidays:** one tap adds upcoming US (and New York) holidays to your schedule and week.
+- **Public holidays:** one tap adds upcoming US (and New York) holidays to your Schedule.
 - **Game extras:** a daily loot chest of bonus coins, a streak shield you can buy to protect one missed day, hero stats that grow with each category, achievements that pay coins, and pixel avatars unlocked by level badges. Tap any badge or achievement to see what it means.
 - **Home-screen app:** on iPhone, open the app in Safari → **Share** → **Add to Home Screen** (Android and desktop Chrome offer **Install app**). It opens full-screen with the Sprout icon and works offline.
 - **Reminders:** in the home-screen app, log in and tap Profile → **Turn on reminders** for a morning summary at 8:00 AM and a nudge 30 minutes before quests with a time.
@@ -41,7 +41,7 @@ People juggling busy lives end up managing them across too many apps. Work lives
 
 | You type | What happens |
 | --- | --- |
-| `exercise 3 times a week` | Adds a weekly goal with a 0/3 tracker on the Week tab |
+| `exercise 3 times a week` | Adds a weekly goal with a 0/3 tracker on the Schedule tab |
 | `meditate every day` | Repeats on Today every day |
 | `yoga every mon and wed at 7am` | Repeats on those days at that time |
 | `thank-you note by friday` | Sets a due date and files it under Recruiting |

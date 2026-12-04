@@ -1261,7 +1261,7 @@
     button.ws-day:hover { box-shadow: inset 0 0 0 1px var(--accent); }
     .ws-day.picked, .ws-day.past.picked { box-shadow: inset 0 0 0 2px var(--accent); background: #FFFDF8; }
     .ws-hint { font-size: 12px; margin: -8px 0 12px; text-align: center; }
-    .week-day-panel { margin: -4px 0 16px; padding: 10px 12px 12px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); }
+    .week-day-panel, .day-view { margin: -4px 0 16px; padding: 10px 12px 12px; border-radius: 8px; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 1px var(--border); }
     .wd-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
     .wd-head h3 { margin: 0; font-variant-numeric: lining-nums; }
     .wd-done { list-style: none; margin: 4px 0 0; padding: 0; }
@@ -1418,6 +1418,19 @@
     /* ===== Dec 3 open items + magical welcome ===== */
     #streakLine.cold .px, .mh-n.cold .px, .lb-name .cold .px { filter: grayscale(1); opacity: .45; }
     .shop-dress { margin: 12px 0 0; font-size: 14px; }
+    /* Phones: every card and event already shows its own time, so the hour line drops the time column and keeps the rail */
+    @media (max-width: 640px) {
+      .day-view .tl-row { grid-template-columns: 14px minmax(0, 1fr); gap: 6px; }
+      .day-view .tl-time { display: none; }
+      .day-view { padding: 10px 8px 12px; }
+    }
+    .week-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 15px; }
+    .week-arrow { width: 44px; height: 36px; border: 1px solid var(--border); border-radius: 2px; background: transparent; font: 600 22px/1 var(--sans); color: var(--accent); cursor: pointer; }
+    .week-arrow:disabled { opacity: .3; cursor: default; }
+    .day-view { margin: 4px 0 16px; }
+    .day-view > h3 { margin: 0 0 8px; }
+    .day-anytime { margin: 8px 0 0; text-align: center; }
+    .further { margin: 14px 0 0; } .further summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
     .week-sofar { margin: -4px 0 12px; text-align: center; font-size: 14px; color: var(--muted); }
     .week-sofar b { font-variant-numeric: lining-nums tabular-nums; }
     .shelf-h { margin: 14px 0 2px; font: 600 15px/1.3 var(--sans, inherit); display: flex; align-items: baseline; gap: 6px; }
@@ -1618,7 +1631,7 @@
   <div class="tabs">
     <nav>
       <button data-tab="today"><span data-px="scroll"></span>Today</button>
-      <button data-tab="week"><span data-px="compass"></span>Week</button>
+      <button data-tab="week"><span data-px="compass"></span>Schedule</button>
       <button data-tab="tavern"><span data-px="tankard"></span>Tavern<i class="tab-dot" id="tavernDot" hidden></i></button>
       <button data-tab="shop"><span data-px="chest"></span>Shop</button>
       <button data-tab="profile"><span id="tabAvatar"></span>Profile</button>
@@ -1941,7 +1954,7 @@
     // everything (demos), and anyone who already used a feature keeps it.
     const FEATURE_LEVELS = { boss: 2, gear: 3, map: MAP_START_LEVEL };
     const FEATURE_INFO = {
-      boss: { name: "Weekly Boss", where: "Week tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
+      boss: { name: "Weekly Boss", where: "Schedule tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
       gear: { name: "Adventurer gear", where: "Profile → Hero and the Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer (Profile → Hero), plus streak shields in the Shop that save your streak on a missed day." },
       map: { name: "Adventure Map", where: "Profile", text: "Your level becomes a journey: your hero walks a storybook trail as you earn XP, and every 3 levels reaches a landmark that pays coins or gear." },
     };
@@ -3188,7 +3201,7 @@
       // One line points to Week for what's later (it used to be two: quests later, and weekly goals).
       const later = state.quests.filter((q) => !q.done && q.day > today && q.day <= addDays(today, 7)).length;
       const laterBits = (later ? [later + (later === 1 ? " quest" : " quests")] : []).concat(weekly.length ? [weekly.length + " weekly " + (weekly.length === 1 ? "goal" : "goals")] : []);
-      const laterLink = laterBits.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn later-link" data-tab="week">${px("calendar", 14)}Later this week: ${laterBits.join(" · ")} → Week</button></div>` : "";
+      const laterLink = laterBits.length ? `<div style="text-align:center;margin-top:6px"><button class="linkbtn later-link" data-tab="week">${px("calendar", 14)}Later: ${laterBits.join(" · ")} → Schedule</button></div>` : "";
       return (entries.length || done.length ? "" : emptyJournal()) + empty + list + completed + laterLink + feedbackLink();
     }
     // A brand-new journal shows three example quests to tap (they fill the quest box, nothing is added yet).
@@ -3294,14 +3307,21 @@
       closeSheet();
       toast("Thank you! Your feedback was sent.", "check");
     }
-    function renderSchedule(today) {
-      const dow = parseDate(today).getDay();
-      const nowTime = state.dayOffset === 0 ? new Date().toTimeString().slice(0, 5) : null;
+    // Schedule (Dec 4): one day at a time. Timed things on an hour-by-hour line (quests, routines, calendar events),
+    // then that day's to-dos with no time. Today's untimed to-dos live on Today, so they're one link, not a copy.
+    function dayView(d, today) {
+      const title = d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : nice(d, { weekday: "long", month: "short", day: "numeric" });
+      const events = state.events.filter((e) => occursOn(e, d));
+      const allDay = events.filter((e) => !e.start).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${e.source === "holiday" ? "Public holiday · no XP" : "All day · Calendar, no XP"}</span></div>`).join("");
+      if (d < today) {
+        const done = state.quests.filter((q) => q.completedOn === d).map((q) => q.name).concat(state.goals.filter((g) => g.log.some((l) => l.date === d)).map((g) => g.name));
+        return `<div class="day-view"><h3>${esc(title)}</h3>${allDay}${done.length ? `<ul class="wd-done">${done.map((n) => `<li>${px("check", 14)}${esc(n)}</li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Nothing finished that day.</p>'}</div>`;
+      }
+      const nowTime = d === today && state.dayOffset === 0 ? new Date().toTimeString().slice(0, 5) : null;
       const rows = [];
-      state.quests.filter((q) => q.time && q.day === today).forEach((q) => rows.push({ time: q.time, c: catClass(q.category), html: questCard(q, today) }));
-      state.goals.filter((g) => g.time && repeatsOn(g, today)).forEach((g) => rows.push({ time: g.time, c: catClass(g.category), html: goalCard(g, today) }));
-      const todaysEvents = state.events.filter((e) => occursOn(e, today));
-      todaysEvents.filter((e) => e.start).forEach((e) => rows.push({
+      state.quests.filter((q) => q.time && !q.done && q.day === d).forEach((q) => rows.push({ time: q.time, c: catClass(q.category), html: questCard(q, today) }));
+      state.goals.filter((g) => g.time && routineDue(g, d)).forEach((g) => rows.push({ time: g.time, c: catClass(g.category), html: d === today ? goalCard(g, today) : `<div class="event"><span class="qname">${px("repeat", 15)}${esc(g.name)}</span><span class="muted" style="color:inherit">${esc(repeatLabel(g))}</span></div>` }));
+      events.filter((e) => e.start).forEach((e) => rows.push({
         time: e.start, c: "",
         html: `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${fmtTime(e.start)}${e.end ? " – " + fmtTime(e.end) : ""}${e.location ? " · " + esc(e.location) : ""} · Calendar, no XP</span></div>`,
       }));
@@ -3312,41 +3332,39 @@
         if (nowTime && !nowShown && r.time > nowTime) { nowShown = true; now = '<div class="now">Now</div>'; }
         return `${now}<div class="tl-row ${r.c}"><div class="tl-time">${fmtTime(r.time)}</div><div class="tl-rail"></div><div>${r.html}</div></div>`;
       }).join("");
-      const allDay = todaysEvents.filter((e) => !e.start).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${e.source === "holiday" ? "Public holiday · no XP" : "All day · Calendar, no XP"}</span></div>`).join("");
+      let todos;
+      if (d === today) {
+        const n = state.quests.filter((q) => !q.done && !q.time && q.day && q.day <= today).length + state.goals.filter((g) => !g.time && routineDue(g, today)).length;
+        todos = n ? `<p class="day-anytime"><button class="linkbtn" data-tab="today">${px("scroll", 14)}+ ${n} ${n === 1 ? "to-do" : "to-dos"} with no set time → Today</button></p>` : "";
+      } else {
+        const quests = state.quests.filter((q) => !q.done && !q.time && q.day === d), goals = state.goals.filter((g) => !g.time && routineDue(g, d));
+        todos = quests.length || goals.length ? `<h4 class="shelf-h">To-dos that day</h4>${quests.map((q) => questCard(q, today)).join("")}${goals.length ? `<ul class="wd-done wd-goals">${goals.map((g) => `<li>${px("repeat", 14)}${esc(g.name)}</li>`).join("")}</ul>` : ""}` : "";
+      }
+      const empty = !allDay && !timeline && !todos ? `<p class="muted" style="margin:0">${d === today ? "Nothing on the clock today." : `Nothing planned yet. Type a quest with "${esc(nice(d, { weekday: "long" }))}" in it to add one here.`}</p>` : "";
+      return `<div class="day-view"><h3>${esc(title)}</h3>${allDay}${timeline}${todos}${empty}</div>`;
+    }
+    // Calendars live only here, at the bottom of Schedule: connect a feed, import a file, add holidays.
+    function calendarsPanel() {
       const hasHolidays = state.events.some((e) => e.source === "holiday");
-      const anytime = state.quests.filter((q) => !q.done && !q.time && q.day === today).map((q) => questCard(q, today))
-        .concat(state.goals.filter((g) => !g.time && routineDue(g, today)).map((g) => goalCard(g, today))).join("");
-      // Once a calendar is connected or imported, the day comes first and the setup buttons move to the bottom (Dec 3).
-      const hasCalendar = state.feeds.length > 0 || state.events.length > 0;
-      const tools = `<div class="toolbar">
-          ${account.status !== "off" ? `<button class="btn${hasCalendar ? " soft" : ""}" data-action="feed-add">${hasCalendar && state.feeds.length ? "Connect another calendar" : "Connect a calendar"}</button>` : ""}
+      const connect = account.status !== "off" ? `<button class="btn" data-action="feed-add">${state.feeds.length ? "Connect another calendar" : "Connect a calendar"}</button>` : "";
+      return `<div class="cal-setup" id="calendars"><h3>Your calendars</h3>${feedsPanel()}<div class="toolbar">
+          ${connect}
           <button class="btn soft" data-action="import-ics">Import calendar (.ics)</button>
           <button class="btn soft" data-action="import-holidays">${hasHolidays ? "Update US holidays" : "Add US holidays"}</button>
           ${state.events.length ? '<button class="linkbtn" data-action="clear-events">Clear calendar events</button>' : ""}
-        </div>`;
-      const day = `${allDay}
-        ${timeline || '<div class="empty">Nothing timed today. Add one like <b>coffee chat at 3pm</b>.</div>'}
-        <h3 style="margin-top:16px">Anytime today</h3>
-        ${anytime || '<div class="muted">No untimed quests left today.</div>'}`;
-      return hasCalendar
-        ? `${day}<div class="cal-setup"><h3>Your calendars</h3>${feedsPanel()}${tools}</div>`
-        : `${tools}${feedsPanel()}${day}`;
+        </div></div>`;
     }
     // Chapter tabs that sit on top of the journal page.
     function profileTabs(active) {
       const t = (id, label, icon) => `<button class="ptab ${active === id ? "on" : ""}" data-action="pmode" data-mode="${id}" aria-pressed="${active === id}">${px(icon, 16)}${label}</button>`;
       return `<div class="pagetabs" role="group" aria-label="Profile chapters">${t("journey", "Journey", "compass")}${t("hero", "Hero", "sword")}${t("settings", "Settings", "book")}</div>`;
     }
-    function pageTabs(active) {
-      const t = (id, label, icon, attrs) => `<button class="ptab ${active === id ? "on" : ""}" ${attrs} aria-pressed="${active === id}">${px(icon, 16)}${label}</button>`;
-      return `<div class="pagetabs" role="group" aria-label="Journal sections">${t("quests", "Quests", "scroll", 'data-action="mode" data-mode="quests"')}${t("schedule", "By the hour", "compass", 'data-action="mode" data-mode="schedule"')}</div>`;
-    }
     function renderToday(today) {
       const total = openToday(state, today);
       return `<div class="board-head">
-          <h2>Today's Quests${todayMode === "quests" ? ` <span class="h-count">(${total})</span>` : ""}</h2>
+          <h2>Today's Quests <span class="h-count">(${total})</span></h2>
         </div>
-        ${pageTabs(todayMode)}<div class="page tabbed">${todayMode === "quests" ? (state.sample ? sampleBanner() : "") + renderTodayList(today, state.sample ? "" : checklistCard() || installTip()) + feastStrip(today) : renderSchedule(today)}</div>
+        <div class="page">${(state.sample ? sampleBanner() : "") + renderTodayList(today, state.sample ? "" : checklistCard() || installTip()) + feastStrip(today)}</div>
         <p class="analytics-note">Analytics help improve DailyQuest; what you type stays hidden. <a href="../privacy.html" target="_blank" rel="noopener">Privacy</a></p>`;
     }
     let bossHitAt = 0;
@@ -3375,40 +3393,44 @@
         <span class="hp"><div style="width:${(b.hp / b.maxHp) * 100}%"></div></span><span>${b.hp}/${b.maxHp}</span></button>`;
     }
 
-    // The Week strip opens tomorrow by default (so what's next shows without a tap); weekPick undefined = that default.
+    // Schedule (was Week): the strip pages a week at a time, up to SCHEDULE_WEEKS ahead; the picked day opens below it.
+    const SCHEDULE_WEEKS = 5;
+    function weekBase(today) { return addDays(today, 7 * weekOffset); }
     function weekOpenDay(today) {
-      if (weekPick !== undefined) return weekDays(today).includes(weekPick) ? weekPick : null;
-      const tmr = addDays(today, 1);
-      return weekDays(today).includes(tmr) ? tmr : null;
+      const days = weekDays(weekBase(today));
+      if (weekPick && days.includes(weekPick)) return weekPick;
+      return days.includes(today) ? today : days[0];
     }
     function renderWeek(today) {
       const weekly = state.goals.filter((g) => !g.days);
       const routines = state.goals.filter((g) => g.days);
-      // Week = the days ahead. This week's days open from the strip; "Later" holds only quests after this Sunday.
-      const weekEnd = weekDays(today)[6], openDay = weekOpenDay(today);
-      const later = state.quests.filter((q) => !q.done && q.day > weekEnd).sort((a, b) => a.day.localeCompare(b.day));
-      const holidays = state.events.filter((e) => e.source === "holiday" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-      const totals = { completed: 0, xp: 0, claimed: 0 };
+      const days = weekDays(weekBase(today)), openDay = weekOpenDay(today), thisWeek = weekOffset === 0;
+      const lastShown = weekDays(addDays(today, 7 * SCHEDULE_WEEKS))[6];
+      const further = state.quests.filter((q) => !q.done && q.day > lastShown).sort((a, b) => a.day.localeCompare(b.day));
+      const span = thisWeek ? "This week" : weekOffset === 1 ? "Next week" : `${short(days[0])} – ${short(days[6])}`;
+      const nav = `<div class="week-nav"><button type="button" class="week-arrow" data-action="week-page" data-dir="-1" ${weekOffset <= 0 ? "disabled" : ""} aria-label="Previous week">‹</button>
+        <b>${esc(span)}</b><button type="button" class="week-arrow" data-action="week-page" data-dir="1" ${weekOffset >= SCHEDULE_WEEKS ? "disabled" : ""} aria-label="Next week">›</button></div>`;
       // The week at a glance: one cell per day, dots for what's open, ✓N for what's done
-      const strip = `<ol class="week-strip" aria-label="This week">${weekDays(today).map((d) => {
+      const strip = `<ol class="week-strip" aria-label="${esc(span)}">${days.map((d) => {
         const s = daySummary(state, d), open = d < today ? 0 : s.planned.length;
         const dots = open ? `<span class="ws-dots" aria-hidden="true">${open > 3 ? "<i></i>" + open : "<i></i>".repeat(open)}</span>` : "";
         const done = s.completed ? `<span class="ws-done">✓${s.completed}</span>` : "";
         const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
         return `<li><button type="button" class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}${d === openDay ? " picked" : ""}" data-action="week-day" data-day="${d}" aria-pressed="${d === openDay}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</button></li>`;
-      }).join("")}</ol>${openDay ? weekDayPanel(openDay, today) : '<p class="muted ws-hint">Tap a day to see its quests.</p>'}`;
+      }).join("")}</ol>`;
+      const totals = { completed: 0, xp: 0, claimed: 0 };
       for (const d of weekDays(today)) { const sm = daySummary(state, d); totals.completed += sm.completed; totals.xp += sm.xp; totals.claimed += sm.claimed; }
-      // Calendars are managed on Today -> Schedule; testers looked for them here, so point the way.
       // One upbeat line once something's done this week (the old table of zeros felt like a failing scorecard). Nothing when it's empty.
       const best = weekDays(today).map((d) => [d, daySummary(state, d).xp]).filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1])[0];
-      const soFar = totals.completed ? `<p class="week-sofar">This week so far: <b>${totals.completed} ${totals.completed === 1 ? "quest" : "quests"}</b> · <b>${totals.xp} XP</b>${best ? " · best day " + esc(DAY_NAMES[parseDate(best[0]).getDay()]) : ""}${totals.claimed ? ` · ${totals.claimed} reward${totals.claimed === 1 ? "" : "s"} claimed` : ""}</p>` : "";
-      return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
-        ${strip}${soFar}
-        ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
+      const soFar = thisWeek && totals.completed ? `<p class="week-sofar">This week so far: <b>${totals.completed} ${totals.completed === 1 ? "quest" : "quests"}</b> · <b>${totals.xp} XP</b>${best ? " · best day " + esc(DAY_NAMES[parseDate(best[0]).getDay()]) : ""}${totals.claimed ? ` · ${totals.claimed} reward${totals.claimed === 1 ? "" : "s"} claimed` : ""}</p>` : "";
+      return `<div class="board-head"><h2>Schedule</h2></div><div class="page">
+        ${nav}${strip}${soFar}
+        ${dayView(openDay, today)}
+        ${thisWeek ? (featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))) : ""}
         ${weekly.length ? `<h3 style="margin-top:14px">Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
-        ${later.length ? `<h3 style="margin-top:14px">Later</h3>${later.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
-        ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
+        ${further.length ? `<details class="further"><summary>${further.length} ${further.length === 1 ? "quest" : "quests"} further out than ${esc(short(lastShown))}</summary>${further.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}</details>` : ""}
+        ${calendarsPanel()}
         ${chroniclePanel(today)}
       </div>`;
     }
@@ -4054,7 +4076,7 @@
       { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
       { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone, swipe a quest right to move it to tomorrow.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
       { sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>. The castle lights a window for each quest you finish today, and its flag rises with your streak." },
-      { sel: ".tabs nav", title: "Find your way", body: "<b>Week</b> holds quests for later days. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
+      { sel: ".tabs nav", title: "Find your way", body: "<b>Schedule</b> shows your days ahead and your calendar. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
       { title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
     ];
     let tourAt = -1;
@@ -4580,7 +4602,7 @@
     async function refreshFeed(feedId) {
       const feed = state.feeds.find((x) => x.id === feedId);
       if (!feed || !account.client || !account.user || feedBusy.has(feedId)) return false;
-      feedBusy.add(feedId); if (tab === "today" && todayMode === "schedule") render();
+      feedBusy.add(feedId); if (tab === "week") render();
       let ok = false;
       try {
         const { data, error } = await account.client.functions.invoke("fetch-calendar", { body: { url: feed.url } });
@@ -4622,7 +4644,7 @@
       if (ok) {
         const count = state.events.filter((e) => e.source === "feed:" + feed.id).length;
         track("calendar_feed_connected", { host: new URL(url).hostname.split(".").slice(-2, -1)[0] || "other", events: count });
-        closeSheet(); tab = "today"; todayMode = "schedule"; render();
+        closeSheet(); tab = "week"; render(); { const c = document.getElementById("calendars"); if (c) c.scrollIntoView({ block: "start" }); }
         const made = (state.feeds.find((x) => x.id === feed.id) || {}).lastQuests || 0;
         toast(`Connected ${name}: ${count} upcoming events${made ? `, ${made} new quest${made === 1 ? "" : "s"}` : ""}`, "calendar");
       } else if ($("feedForm")) {
@@ -5468,21 +5490,6 @@
         ${friends.length ? '<span class="tav-cta">Start a feast</span>' : '<span class="hand">Add a friend below, then gather here</span>'}</button>`;
     }
     // One day of the week, opened from the strip: what's planned (or what got done, for past days).
-    function weekDayPanel(d, today) {
-      const title = d === today ? "Today" : nice(d, { weekday: "long", month: "short", day: "numeric" });
-      const holidays = state.events.filter((e) => e.source === "holiday" && e.date === d).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">Public holiday</span></div>`).join("");
-      let body;
-      if (d < today) {
-        const done = state.quests.filter((q) => q.completedOn === d).map((q) => q.name).concat(state.goals.filter((g) => g.log.some((l) => l.date === d)).map((g) => g.name));
-        body = done.length ? `<ul class="wd-done">${done.map((n) => `<li>${px("check", 14)}${esc(n)}</li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Nothing finished that day.</p>';
-      } else {
-        const quests = state.quests.filter((q) => !q.done && q.day === d), goals = state.goals.filter((g) => routineDue(g, d));
-        body = quests.map((q) => questCard(q, today)).join("") +
-          (goals.length ? `<ul class="wd-done wd-goals">${goals.map((g) => `<li>${px("repeat", 14)}${esc(g.name)}</li>`).join("")}</ul>` : "") ||
-          `<p class="muted" style="margin:0">Nothing planned yet. Type a quest with "${esc(nice(d, { weekday: "long" }))}" in it to add one here.</p>`;
-      }
-      return `<div class="week-day-panel"><div class="wd-head"><h3>${esc(title)}</h3><button class="linkbtn" data-action="week-day" data-day="${d}">Close</button></div>${holidays}${body}</div>`;
-    }
     function feastCard(f, phase, today) {
       const players = f.players || [], t = feastTable(players, f);
       const seated = players.filter((p) => p.status === "accepted"), invited = players.filter((p) => p.status === "invited");
@@ -6014,10 +6021,10 @@
         category: parsed.category, difficulty: parsed.difficulty, has_time: !!parsed.time, has_due_date: parsed.dateType === "due",
       });
       lastAdded = { kind: parsed.kind, id: item.id };
-      const where = parsed.kind === "goal" ? (parsed.days ? repeatLabel(parsed) : "the Week tab") : relative(item.day, today);
+      const where = parsed.kind === "goal" ? (parsed.days ? repeatLabel(parsed) : "Schedule") : relative(item.day, today);
       const later = parsed.kind === "goal" || item.day > today;   // user testing: quests for later days seemed to vanish
       $("confirmLine").hidden = false;
-      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> ${later && parsed.kind === "quest" ? "for" : "to"} ${esc(where)}${later ? ' · <span class="nowrap">it\'s in <b>Week</b> <button class="linkbtn" data-action="goto-week">View</button></span>' : ""} <button class="linkbtn" data-action="undo-add">Undo</button>`;
+      $("confirmLine").innerHTML = `${px("check", 14)}Added <strong>${esc(item.name)}</strong> ${later && parsed.kind === "quest" ? "for" : "to"} ${esc(where)}${later ? ' · <span class="nowrap">it\'s in <b>Schedule</b> <button class="linkbtn" data-action="goto-day" data-day="${item.day}">View</button></span>' : ""} <button class="linkbtn" data-action="undo-add">Undo</button>`;
     }
     function closeTemplate() { $("templateForm").hidden = true; $("templateForm").innerHTML = ""; activeTemplate = null; focusCapture(); }
     function openTemplate(t) {
@@ -6133,7 +6140,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
-    let weekPick = undefined, badgesAll = false, achAll = false;   // the day opened from the Week strip
+    let weekPick = null, weekOffset = 0, badgesAll = false, achAll = false;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6388,7 +6395,7 @@
           case "onboard-quests": tab = "today"; todayMode = "quests"; render(); focusCapture(); return;
           case "onboard-calendar":
             if (!account.user) { openAuth("signup", "Create a free account to connect your calendar."); return; }
-            tab = "today"; todayMode = "schedule"; render();
+            tab = "week"; render();
             { const add = document.querySelector('#view [data-action="feed-add"]'); if (add) add.click(); }
             return;
           case "onboard-reward":
@@ -6448,7 +6455,8 @@
           }
           case "badges-all": badgesAll = !badgesAll; render(); return;
           case "achs-all": achAll = !achAll; render(); return;
-          case "week-day": weekPick = weekOpenDay(getToday()) === btn.dataset.day ? null : btn.dataset.day; render(); return;
+          case "week-day": weekPick = btn.dataset.day; render(); return;
+          case "week-page": weekOffset = Math.max(0, Math.min(SCHEDULE_WEEKS, weekOffset + Number(btn.dataset.dir))); weekPick = null; render(); return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
             if (!idea) return;
@@ -6477,6 +6485,7 @@
             break;
           }
           case "goto-week": tab = "week"; render(); window.scrollTo(0, 0); return;
+          case "goto-day": { const t0 = getToday(), d = btn.dataset.day; tab = "week"; weekPick = d; weekOffset = Math.max(0, Math.min(SCHEDULE_WEEKS, Math.round(daysBetween(weekDays(t0)[0], weekDays(d)[0]) / 7))); render(); window.scrollTo(0, 0); return; }
           case "goto-dress": { tab = "profile"; profileMode = "hero"; render(); const d = document.getElementById("dressUp"); if (d) d.scrollIntoView({ block: "start" }); return; }
           case "push-on": pushOn(); return;
           case "push-off": pushOff(); return;
@@ -6553,7 +6562,7 @@
             track("quest_dropped");
             if (undoDelete) toast("Quest dropped. No XP, no harm done.", "scroll", { id: "undo-delete", label: "Undo" });
             break;
-          case "mode": todayMode = btn.dataset.mode; tab = "today"; break;
+          case "mode": tab = btn.dataset.mode === "schedule" ? "week" : "today"; break;
           case "pmode": profileMode = btn.dataset.mode; tab = "profile"; break;
           case "undo-add":
             if (lastAdded) {

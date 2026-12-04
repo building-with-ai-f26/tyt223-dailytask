@@ -51,8 +51,9 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     // Calendars live only in Today -> By the hour (not on Week)
     tab = "week"; render(); await w(50);
     r.noCalendarOnWeek = !q('#view [data-mode="schedule"]') && !q('#view .week-cal');
-    tab = "today"; todayMode = "quests"; render(); await w(30); q('[data-action="mode"][data-mode="schedule"]').click(); await w(50);
-    r.byTheHourHasCalendars = todayMode === "schedule" && /By the hour/.test(q(".pagetabs").textContent) && !!q('#view [data-action="import-ics"]');
+    r.todayHasNoSubTabs = (tab = "today", render(), !q("#view .pagetabs"));
+    q('[data-tab="week"]').click(); await w(50);
+    r.scheduleHasCalendars = /Schedule/.test(q('[data-tab="week"]').textContent) && !!q('#view #calendars [data-action="import-ics"]');
     todayMode = "quests"; render();
     r.tavernWithoutAccounts = (q('[data-tab="tavern"]').click(), await w(50), q("#view").textContent.includes("Friends need accounts"));
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
@@ -70,7 +71,7 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     box2.value = "buy a birthday gift"; box2.dispatchEvent(new Event("input", { bubbles: true })); await w(50);
     r.noDateByDefault = /No date/.test(q("#preview .pv-chips").textContent) && !q("[data-pv='date']");
     box2.value = "submit memo next friday"; box2.dispatchEvent(new Event("input", { bubbles: true })); q("#captureForm").requestSubmit(); await w(80);
-    r.viewInWeekOffered = !!q("#confirmLine [data-action='goto-week']");
+    r.viewInWeekOffered = !!q("#confirmLine [data-action='goto-day']");
     r.noHorizontalScroll = document.documentElement.scrollWidth <= window.innerWidth;
     return r;` });
   allTrue(out);
@@ -408,7 +409,7 @@ test("Accessibility basics on every tab: buttons and links have names, images ha
     };
     const s = q('[data-action="welcome-sample"]'); if (s) s.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
     for (const t of ["today", "week", "tavern", "shop", "profile"]) { tab = t; render(); await w(40); check(t); }
-    todayMode = "schedule"; tab = "today"; render(); await w(40); check("schedule"); todayMode = "quests";
+    tab = "week"; render(); await w(40); check("schedule"); tab = "today";
     for (const m of ["journey", "hero", "settings"]) { tab = "profile"; profileMode = m; render(); await w(40); check("profile/" + m); }
     openFeedback(); await w(30); check("feedback form"); closeSheet();
     r.problems = problems.slice(0, 15);
@@ -608,9 +609,8 @@ test("Design batch: the Undo toast has a × and closes once Undo no longer appli
     // Doing something else closes the Undo toast instead of leaving a dead button
     q('.circle[data-id="' + b.id + '"]').click();
     await until(() => !toastEl().hidden && !!q('#toast [data-action="undo-complete"]'));
-    q('[data-action="mode"][data-mode="schedule"]').click();
+    q('[data-tab="week"]').click();
     r.closesWhenStale = await until(() => toastEl().hidden);
-    todayMode = "quests";
     // Week at a glance: seven days, today marked
     tab = "week"; render();
     r.weekStrip = await until(() => document.querySelectorAll(".week-strip .ws-day").length === 7 && document.querySelectorAll(".week-strip .ws-day.today").length === 1);
@@ -778,7 +778,7 @@ test("Drop quest: the card's move menu can drop a quest without XP, and Undo bri
   allTrue(out);
 });
 
-test("Week strip: tapping a day shows that day's quests (a quest moved to tomorrow is easy to find)", { skip, timeout: 120000 }, async () => {
+test("Schedule strip: today opens by default, tapping a day shows its quests, arrows page up to 5 weeks ahead", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
     const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
@@ -787,14 +787,17 @@ test("Week strip: tapping a day shows that day's quests (a quest moved to tomorr
     rescheduleQuest(state, qq.id, addDays(t, 1), t);
     const tomorrow = addDays(t, 1), inWeek = weekDays(t).includes(tomorrow);
     tab = "week"; render(); await w(30);
-    r.tomorrowOpensByDefault = inWeek ? !q("#view .ws-hint") && !!q("#view .week-day-panel") : !!q("#view .ws-hint");
-    const day = inWeek ? tomorrow : t;
-    if (!inWeek) { q('#view .week-strip [data-action="week-day"][data-day="' + day + '"]').click(); await w(40); }
-    const panel = q("#view .week-day-panel");
-    r.panel = !!panel && q('#view .week-strip [data-day="' + day + '"]').getAttribute("aria-pressed") === "true";
-    r.showsQuest = !inWeek || /Call the dentist/.test(panel.textContent);
-    q('#view .wd-head [data-action="week-day"]').click(); await w(40);
-    r.closes = !q("#view .week-day-panel");
+    r.todayOpensByDefault = !!q('#view .ws-day.picked[data-day="' + t + '"]') && /Today/.test(q("#view .day-view h3").textContent);
+    if (!inWeek) { q('[data-action="week-page"][data-dir="1"]').click(); await w(40); }
+    q('#view .week-strip [data-action="week-day"][data-day="' + tomorrow + '"]').click(); await w(40);
+    const panel = q("#view .day-view");
+    r.panel = !!panel && q('#view .week-strip [data-day="' + tomorrow + '"]').getAttribute("aria-pressed") === "true";
+    r.showsQuest = /Call the dentist/.test(panel.textContent) && /Tomorrow/.test(panel.textContent);
+    // paging: up to SCHEDULE_WEEKS ahead, then the arrow stops; going back resets to this week
+    for (let i = 0; i < 8; i++) { const nx = q('[data-action="week-page"][data-dir="1"]'); if (nx.disabled) break; nx.click(); await w(20); }
+    r.pagesCapped = weekOffset === SCHEDULE_WEEKS && q('[data-action="week-page"][data-dir="1"]').disabled;
+    weekOffset = 0; weekPick = null; render(); await w(20);
+    r.backToThisWeek = /This week/.test(q("#view .week-nav").textContent);
     return r;` });
   allTrue(out);
 });
@@ -870,7 +873,7 @@ test("Review cleanup: Trophies with two shelves, records on Journey, gear lives 
     await until(() => !!q('#tour [data-tour="skip"]')); q('#tour [data-tour="skip"]').click(); closeSheet();   // wait for the tour, then skip it
     tab = "today"; render(); await w(30);
     r.noBossOnToday = !q("#view .boss-strip");
-    r.oneLaterLine = document.querySelectorAll("#view .later-link").length === 1 && /Later this week:/.test(q("#view .later-link").textContent);
+    r.oneLaterLine = document.querySelectorAll("#view .later-link").length === 1 && /Later: .*→ Schedule/.test(q("#view .later-link").textContent);
     tab = "shop"; render(); await w(30);
     r.shopNoGear = !q('#view [data-action="buy-gear"]') && !q('#view [data-action="equip-gear"]') && !!q('#view [data-action="buy-shield"], #view .item');
     q('#view [data-action="goto-dress"]').click(); await w(40);
@@ -940,10 +943,11 @@ test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headi
     const far = addQuest(state, { name: "Far thing", category: "Personal", difficulty: "Easy", date: addDays(t, 20), dateType: "day" }, t);
     tab = "week"; weekPick = addDays(t, 2); render(); await w(30);
     r.weekNoRepeat = [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Later thing")).length === (weekDays(t).includes(addDays(t, 2)) ? 1 : 0);
-    r.farInLater = [...document.querySelectorAll('#view h3')].some((h) => h.textContent === "Later") && [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Far thing")).length === 1;
+    const veryFar = addQuest(state, { name: "Very far thing", category: "Personal", difficulty: "Easy", date: addDays(t, 60), dateType: "day" }, t); render(); await w(20);
+    r.farInLater = !!q("#view details.further") && /Very far thing/.test(q("#view details.further").textContent) && !/Far thing/.test(q("#view .page").textContent.replace(/Very far thing/g, ""));
     r.noComingUp = ![...document.querySelectorAll('#view h3')].some((h) => /Coming up/.test(h.textContent));
-    weekPick = undefined; render(); await w(30);
-    r.tomorrowOpen = weekDays(t).includes(addDays(t, 1)) ? !!q('#view .ws-day.picked[data-day="' + addDays(t, 1) + '"]') : !q('#view .ws-day.picked');
+    weekPick = null; render(); await w(30);
+    r.todayOpen = !!q('#view .ws-day.picked[data-day="' + t + '"]');
     const boss = q('#view .boss-card, #view .lf-badge[data-feature="boss"]'), goalsH = [...document.querySelectorAll('#view h3')].find((h) => /Weekly goals/.test(h.textContent));
     r.bossHigh = !!boss && (!goalsH || !!(boss.compareDocumentPosition(goalsH) & Node.DOCUMENT_POSITION_FOLLOWING));
     // Shop: the closest treasure is one tile, not a banner + tile
@@ -984,16 +988,14 @@ test("Dec 3 open items: cold flame, Wear it now, drawn pencil, empty stats line,
   allTrue(out);
 });
 
-test("Schedule: setup buttons lead until a calendar is added, then the day comes first and setup moves to the bottom", { skip, timeout: 120000 }, async () => {
+test("Schedule: the picked day shows calendar events on the hour line; calendars sit at the bottom", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
     const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
-    state.events = []; todayMode = "schedule"; render(); await w(30);
-    const first = () => q("#view .page.tabbed").firstElementChild;
-    r.toolsFirst = first().classList.contains("toolbar") && !q("#view .cal-setup");
-    state.events = [{ id: 1, title: "Standup", date: getToday(), start: "09:00", end: "09:15", source: "ics" }]; render(); await w(30);
-    r.dayFirst = !first().classList.contains("toolbar") && !!q("#view .cal-setup .toolbar [data-action='import-ics']") && /Standup/.test(q("#view").textContent);
-    r.setupLast = q("#view .page.tabbed").lastElementChild.classList.contains("cal-setup");
+    state.events = [{ id: 1, title: "Standup", date: getToday(), start: "09:00", end: "09:15", source: "ics" }]; tab = "week"; render(); await w(30);
+    r.dayShowsEvent = /Standup/.test(q("#view .day-view").textContent) && !!q("#view .day-view .tl-row");
+    const cal = q("#view #calendars"), day = q("#view .day-view");
+    r.calendarsBelowDay = !!cal && !!(day.compareDocumentPosition(cal) & Node.DOCUMENT_POSITION_FOLLOWING) && !!q("#calendars [data-action='import-ics']");
     return r;` });
   allTrue(out);
 });
