@@ -150,3 +150,13 @@ test("reminders: a missed monthly bill still counts (as overdue) until it's chec
   state.goals[0].log.push({ date: "2026-12-03" });
   assert.deepEqual(todaysItems(state, "2026-12-04"), []);
 });
+
+test("reminders: a routine skipped for today gets no summary line or 30-minute reminder, and is back the next day", async () => {
+  const { todaysItems, remindersFor } = await importFunctionFile("send-reminders/reminders.ts");
+  const ALL = [0, 1, 2, 3, 4, 5, 6];
+  const state = { dayOffset: 0, quests: [], goals: [{ id: 1, name: "Stretch", days: ALL, time: "09:00", log: [], skipped: ["2026-11-25"] }] };
+  assert.deepEqual(todaysItems(state, "2026-11-25").map((i) => i.name), []);
+  assert.deepEqual(todaysItems(state, "2026-11-26").map((i) => i.name), ["Stretch"]);
+  assert.deepEqual(remindersFor(state, Date.parse("2026-11-25T13:40:00Z"), "America/New_York"), [], "8:40 AM on the skipped day: nothing");
+});
+

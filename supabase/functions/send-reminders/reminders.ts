@@ -66,7 +66,8 @@ export function fmtTime(t) {
 export function todaysItems(state, today) {
   const quests = (state.quests || []).filter((q) => !q.done && q.day && q.day <= today)
     .map((q) => ({ key: "q" + q.id, name: q.name, time: q.time || null, overdue: !!q.dueDate && q.dueDate < today }));
-  const routines = (state.goals || []).filter((g) => (repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today)) || missedRepeat(g, today))
+  // A routine skipped for today ("Skip today" in the app, g.skipped) gets no summary line and no reminder; mirrors routineDue.
+  const routines = (state.goals || []).filter((g) => !(g.skipped || []).includes(today) && ((repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today)) || missedRepeat(g, today)))
     .map((g) => ({ key: "g" + g.id, name: g.name, time: g.time || null, overdue: !!missedRepeat(g, today) }));
   return quests.concat(routines);
 }
