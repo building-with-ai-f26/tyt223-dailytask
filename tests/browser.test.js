@@ -964,6 +964,36 @@ test("Assistant (MCP): inbox quests are read by the app's own parser, added once
   allTrue(out);
 });
 
+test("Experiments: PostHog flags switch the welcome order, checklist, mic and reward ideas; missing or broken PostHog means today's app", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
+    const r = {};
+    const real = window.posthog;
+    const asked = [];
+    const flags = (on) => { window.posthog = { getFeatureFlag(k) { asked.push(k); return on.includes(k) ? "test" : "control"; }, capture() {}, onFeatureFlags() {}, identify() {}, reset() {} }; };
+    window.SpeechRecognition = class { start() {} stop() {} };
+    await until(() => account.status === "out");
+    flags([]); openWelcome();
+    r.controlWelcome = q('#welcomeSheet .wl-main .wl-primary').dataset.action === "welcome-signup";
+    flags(["welcome-sample-first"]); openWelcome();
+    r.testWelcome = q('#welcomeSheet .wl-main .wl-primary').dataset.action === "welcome-sample" && !!q('#welcomeSheet [data-action="auth-open"]') && !!q('#welcomeSheet [data-action="welcome-fresh"]');
+    closeSheet();
+    window.posthog = { getFeatureFlag() { throw new Error("blocked"); } };
+    r.brokenIsControl = variant("welcome-sample-first") === "control";
+    delete window.posthog;
+    r.missingIsControl = variant("mic-hidden") === "control";
+    flags([]); setupMic(); r.micShown = !q("#micBtn").hidden;
+    flags(["mic-hidden"]); setupMic(); r.micHidden = q("#micBtn").hidden && !q(".compose").classList.contains("has-mic");
+    flags([]); tab = "shop"; render(); r.ideasShown = !!q(".reward-ideas");
+    flags(["reward-ideas-hidden"]); render(); r.ideasHidden = !q(".reward-ideas") && !!q("#rewardForm");
+    state.sample = false; state.quests.push({ id: 900, name: "x", day: getToday(), category: "Personal", difficulty: "Easy", xp: 10 });
+    flags([]); tab = "today"; render(); r.checklistShown = !!checklistCard();
+    asked.length = 0;
+    flags(["checklist-hidden"]); r.checklistHidden = checklistCard() === "";
+    window.posthog = real;
+    return r;` });
+  allTrue(out);
+});
+
 test("Anytime: a No date quest gets its own Anytime group on Today; giving it a day makes it a dated quest", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};

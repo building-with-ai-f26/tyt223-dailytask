@@ -3118,6 +3118,23 @@
     function feastToday() { return feastDayOf(getToday(), new Date().getHours()); }
     function catClass(c) { return "cat-" + CATEGORY[c].slug; }
     // Sends one analytics event to PostHog. Never include task or reward names here.
+    // ---------- Experiments (PostHog feature flags, Dec 4) ----------
+    // Each experiment is a PostHog flag with variants "control" (today's app) and "test". Anything else (flag not
+    // created, PostHog blocked or still loading, offline) means control, so a flag can never break the app.
+    // Calling getFeatureFlag is what tells PostHog this person saw the experiment, so ask only where it shows.
+    const EXPERIMENTS = {
+      "welcome-sample-first": "Welcome screen leads with the sample journal instead of Create free account",
+      "checklist-hidden": "No Getting-started checklist on Today",
+      "mic-hidden": "No microphone in the quest box",
+      "reward-ideas-hidden": "No one-tap reward ideas in the Shop",
+    };
+    function variant(key) {
+      try {
+        const p = typeof window !== "undefined" && window.posthog;
+        return p && p.getFeatureFlag && p.getFeatureFlag(key) === "test" ? "test" : "control";
+      } catch (e) { return "control"; }
+    }
+    function onFlagsReady(cb) { try { if (window.posthog && window.posthog.onFeatureFlags) window.posthog.onFeatureFlags(cb); } catch (e) { /* no flags: control */ } }
     function track(event, props) {
       try { if (window.posthog && window.posthog.capture) window.posthog.capture(event, props || {}); } catch (e) { /* analytics must never break the app */ }
     }
@@ -3241,6 +3258,7 @@
       const ob = state.onboard || {};
       if (state.sample || ob.hidden || ob.paid) return "";
       if (state.quests.length + state.goals.length === 0 && !(ob.added > 0)) return "";   // an empty journal starts with the example quests instead
+      if (variant("checklist-hidden") === "test") return "";
       const friends = (social.friends || []).filter((x) => x.status === "accepted" || (x.status === "pending" && !x.incoming)).length;
       const steps = onboardSteps(state, friends, isInstalled()), n = steps.filter((s) => s.done).length;
       if (n === steps.length) {
@@ -3500,9 +3518,9 @@
             <input style="flex:1 1 90px;width:auto" id="rCost" type="number" min="1" step="1" placeholder="Coins" required aria-label="Coin price" />
             <button class="btn">Add</button>
           </form>
-          <div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
+          ${variant("reward-ideas-hidden") === "test" ? "" : `<div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
           ${rewardIdeas(state).length ? `
-          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}
+          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}`}
         </div>
         <h3 style="margin-top:18px">Power-ups</h3>
         ${featureOpen(state, "gear") ? `<div class="shop">${shieldItem}</div>` : lockedFeature("gear", `<div class="shop">${shieldItem}</div>`)}
@@ -3816,8 +3834,9 @@
     function setupMic() {
       const btn = $("micBtn");
       if (!btn || !speechRec()) return;
-      btn.hidden = false;
-      btn.parentElement.classList.add("has-mic");
+      const on = variant("mic-hidden") !== "test";
+      btn.hidden = !on;
+      btn.parentElement.classList.toggle("has-mic", on);
     }
     function micStop() { if (micRec) { try { micRec.stop(); } catch (e) { /* already stopped */ } } }
     function micStart() {
@@ -4274,7 +4293,15 @@
         <h2 class="wl-title">Your quest begins</h2>
         <svg class="wl-flourish" viewBox="0 0 160 14" aria-hidden="true"><path d="M4 7h58M98 7h58" stroke="#C69A50" stroke-width="1"/><path d="M62 7c6-6 10-6 12 0-2 6-6 6-12 0zM98 7c-6-6-10-6-12 0 2 6 6 6 12 0z" fill="none" stroke="#C69A50" stroke-width="1"/><path d="M80 1.5l5 5.5-5 5.5-5-5.5z" fill="#C69A50"/></svg>
         <p class="wl-lede">Welcome to DailyQuest. Turn your to-do list into daily quests. Finish them to earn XP, level up and claim real-life rewards.</p>
-        ${accounts ? `<div class="wl-main">
+        ${accounts && variant("welcome-sample-first") === "test" ? `<div class="wl-main" data-variant="test">
+          <div class="wl-sample">${kinds}<button class="btn wl-btn wl-primary" data-action="welcome-sample">Explore a sample journal</button></div>
+          <button class="btn wl-btn wl-second" data-action="welcome-signup">Create free account</button>
+        </div>
+        <div class="wl-or"><span>already have one, or want a blank journal?</span></div>
+        <div class="wl-links">
+          <button type="button" class="wl-link" data-action="auth-open" data-mode="login">${px("scroll", 16)}Log in</button>
+          <button type="button" class="wl-link" data-action="welcome-fresh">${px("quill", 16)}Start fresh on this device</button>
+        </div>` : accounts ? `<div class="wl-main">
           <button class="btn wl-btn wl-primary" data-action="welcome-signup">Create free account</button>
           <button class="btn wl-btn wl-second" data-action="auth-open" data-mode="login">Log in</button>
         </div>
@@ -4382,6 +4409,9 @@
       if (account.user && account.user.id === user.id) { account.user = user; return; }   // token refresh, same person
       account.user = user;
       account.status = "in";
+      // Same person on phone and laptop: PostHog gets the account's random id (never the email), so experiments
+      // and counts follow the account across devices.
+      try { if (window.posthog && window.posthog.identify) window.posthog.identify(user.id); } catch (e) { /* analytics must never break the app */ }
       if (event === "SIGNED_IN") track("login", { method: (user.app_metadata && user.app_metadata.provider) || "email" });
       if (!$("authForm") || authMode !== "newpass") closeSheetIfAuth();
       await loginSync();
@@ -4481,6 +4511,7 @@
     }
     function clearAfterLogout() {
       resetSocial();
+      try { if (window.posthog && window.posthog.reset) window.posthog.reset(); } catch (e) { /* fine */ }
       assistant = { loaded: false, loading: false, on: false, lastUsed: null }; lastInbox = null;
       const stay = tab;   // stay where the player was (usually Profile) so they see they're logged out
       resetTo(newState());
@@ -6908,6 +6939,13 @@
       focusCapture();   // desktop only: phones wait for a tap, so the keyboard and template chips stay away
       backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
       if (firstVisit && !backFromLogin) { openWelcome(); try { sessionStorage.setItem(WELCOMED_KEY, "1"); } catch (e) { /* fine */ } }
+      // Flags usually arrive a moment after the page: redraw so experiments apply (welcome only if still untouched).
+      onFlagsReady(() => {
+        setupMic();
+        const wl = $("welcomeSheet");
+        if (wl && !($("wlSample") && !$("wlSample").hidden) && (variant("welcome-sample-first") === "test") !== !!wl.querySelector('[data-variant="test"]')) openWelcome();
+        if (!modalOpen()) render();
+      });
       initAccounts();
       // Home-screen app: keep a copy for offline use (needs https or localhost; skipped when opened as a file).
       if ("serviceWorker" in navigator && (location.protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
