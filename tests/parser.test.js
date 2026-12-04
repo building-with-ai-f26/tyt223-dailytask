@@ -107,7 +107,7 @@ test("two sample journals (working and student) share one shape, so stripping sa
   assert.ok(work.quests.some((q) => /client meeting/.test(q.name)));
   assert.ok(student.quests.some((q) => /Corporate Finance/.test(q.name)));
   assert.equal(work.sampleMaxId, student.sampleMaxId);
-  assert.equal(work.quests.length, 6);
+  assert.equal(work.quests.length, 7);
   assert.equal(work.goals.length, 2);
 });
 

@@ -53,7 +53,10 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     r.noCalendarOnWeek = !q('#view [data-mode="schedule"]') && !q('#view .week-cal');
     r.todayHasNoSubTabs = (tab = "today", render(), !q("#view .pagetabs"));
     q('[data-tab="week"]').click(); await w(50);
+    r.calendarsFolded = !!q('#view #calendars .cal-row') && !q('#view #calendars [data-action="import-ics"]');
+    q('#view [data-action="cal-toggle"]').click(); await w(40);
     r.scheduleHasCalendars = /Schedule/.test(q('[data-tab="week"]').textContent) && !!q('#view #calendars [data-action="import-ics"]');
+    calOpen = false;
     todayMode = "quests"; render();
     r.tavernWithoutAccounts = (q('[data-tab="tavern"]').click(), await w(50), q("#view").textContent.includes("Friends need accounts"));
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
@@ -741,7 +744,7 @@ test("Clearer Week and Tavern: the ledger says what Claimed means, feasts explai
     tab = "week"; render(); await w(30);
     r.noScorecard = !q("#view .week-sofar") && !q("#view .stat-sum") && !/0 done/.test(q("#view").textContent);
     state.quests.push({ id: 991, name: "Done thing", category: "Class", difficulty: "Easy", day: getToday(), done: true, completedOn: getToday(), xp: 10 }); render(); await w(30);
-    r.soFar = !!q("#view .week-sofar") && /This week so far: 1 quest/.test(q("#view .week-sofar").textContent);
+    r.soFar = !!q("#view .week-sofar") && /This week: 1 quest/.test(q("#view .week-sofar").textContent);
     state.quests = state.quests.filter((x) => x.id !== 991); render();
     // a feast that started on a Wednesday: the ? explains why it's short
     social.feasts = [{ id: 9, start_day: "2026-12-02", end_day: "2026-12-06", status: "active", players: [{ me: true, name: "Me", status: "accepted", xp: 0 }, { name: "Ana", status: "accepted", xp: 0 }] }];
@@ -890,6 +893,25 @@ test("Review cleanup: Trophies with two shelves, records on Journey, gear lives 
   allTrue(out);
 });
 
+test("Anytime: a No date quest gets its own Anytime group on Today; giving it a day makes it a dated quest", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    const t = getToday();
+    const dated = addQuest(state, { name: "Send the report", category: "Class", difficulty: "Medium", date: t, dateType: "day" }, t);
+    const whenever = addQuest(state, { name: "Learn a song", category: "Personal", difficulty: "Easy", date: t, dateType: "none" }, t);
+    tab = "today"; render(); await w(30);
+    const head = [...document.querySelectorAll("#view h3.today-sub")].find((h) => /Anytime/.test(h.textContent));
+    const cardOf = (id) => q('#view .qcard [data-id="' + id + '"]') && q('#view .qcard [data-id="' + id + '"]').closest(".qcard");
+    r.flagged = whenever.anytime === true && !dated.anytime;
+    r.ownGroup = !!head && !!(head.compareDocumentPosition(cardOf(whenever.id)) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(cardOf(dated.id).compareDocumentPosition(head) & Node.DOCUMENT_POSITION_FOLLOWING);
+    rescheduleQuest(state, whenever.id, addDays(t, 1), t);
+    r.datedNow = !whenever.anytime;
+    return r;` });
+  allTrue(out);
+});
+
 test("Badges: earned ones plus the next show first; Show all opens the rest; the header shows at most 4", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
@@ -956,7 +978,7 @@ test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headi
     // numbers in headings use the sans/pixel face
     state.lifetimeXp = levelStart(4); tab = "profile"; profileMode = "journey"; render(); await w(30);
     r.achCount = [...document.querySelectorAll('#view .shelf-h')].some((h) => /Deeds/.test(h.textContent) && h.querySelector('.h-count'));
-    r.sideExtra = !!q('#sideExtra .boss-strip') && !!q('#sideExtra .side-next');
+    r.noSidebarExtras = !q('#sideExtra') && !q('.boss-strip');
     return r;` });
   allTrue(out);
 });
@@ -995,7 +1017,9 @@ test("Schedule: the picked day shows calendar events on the hour line; calendars
     state.events = [{ id: 1, title: "Standup", date: getToday(), start: "09:00", end: "09:15", source: "ics" }]; tab = "week"; render(); await w(30);
     r.dayShowsEvent = /Standup/.test(q("#view .day-view").textContent) && !!q("#view .day-view .tl-row");
     const cal = q("#view #calendars"), day = q("#view .day-view");
-    r.calendarsBelowDay = !!cal && !!(day.compareDocumentPosition(cal) & Node.DOCUMENT_POSITION_FOLLOWING) && !!q("#calendars [data-action='import-ics']");
+    r.calendarsBelowDay = !!cal && !!(day.compareDocumentPosition(cal) & Node.DOCUMENT_POSITION_FOLLOWING) && /Imported file/.test(cal.textContent);
+    q("#calendars [data-action='cal-toggle']").click(); await w(30);
+    r.opens = !!q("#calendars [data-action='import-ics']") && !!q("#calendars [data-action='clear-events']");
     return r;` });
   allTrue(out);
 });

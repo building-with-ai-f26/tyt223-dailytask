@@ -233,7 +233,7 @@ test("tour for a brand-new account: shown unless this device finished it in the 
 
 test("sample quests never go into an account: examples removed, the player's own quests kept", () => {
   const s = app.sampleState(TODAY);
-  assert.equal(s.sampleMaxId, 12, "6 quests, 2 goals, 4 rewards");
+  assert.equal(s.sampleMaxId, 13, "7 quests, 2 goals, 4 rewards");
   const untouched = app.stripSample(s);
   assert.equal(untouched.own, false);
   assert.equal(untouched.state.quests.length + untouched.state.goals.length + untouched.state.events.length, 0, "nothing of the sample is uploaded");
