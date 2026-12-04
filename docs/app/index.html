@@ -178,13 +178,13 @@
     .qcard.done { opacity: .6; box-shadow: none; }
     .qcard.done .qname { text-decoration: line-through; text-decoration-color: var(--muted); }
     .qcard.leaving { animation: leave .38s ease-in forwards; pointer-events: none; }
-    /* Swipe on phones: right completes, left moves to tomorrow. The colored strip sits behind the card. */
+    /* Swipe on phones: right moves to tomorrow, left deletes (with Undo). The colored strip sits behind the card. */
     .qcard[data-swipe] { touch-action: pan-y; }
     .qcard.swiping { transition: none !important; z-index: 2; }
     .qcard.snap { transition: transform .22s ease; }
     .swipe-under { position: fixed; z-index: 1; display: flex; align-items: center; padding: 0 20px; border-radius: 10px; font-weight: 700; font-size: 14px; color: #FFF8EC; pointer-events: none; }
-    .swipe-under.right { background: var(--accent); justify-content: flex-start; }
-    .swipe-under.left { background: #A9802F; justify-content: flex-end; }
+    .swipe-under.right { background: #8A6424; justify-content: flex-start; }
+    .swipe-under.left { background: var(--danger); justify-content: flex-end; }
     .swipe-under span { opacity: .55; transition: opacity .12s, transform .12s; display: flex; align-items: center; gap: 8px; }
     .swipe-under.ready span { opacity: 1; transform: scale(1.06); }
     /* Completion stamp: a gold-ink seal pressed onto the card */
@@ -1478,6 +1478,8 @@
     @media (prefers-reduced-motion: reduce) { .wl-star { animation: none; opacity: .8; } }
     .cal-setup { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
     .cal-setup .toolbar { margin: 10px 0 0; }
+    .resched-go { font-weight: 700; }
+    .resched-go:disabled { opacity: .45; cursor: default; }
     /* ===== Dec 3 critique fixes ===== */
     /* Phones: difficulty is stars only (the word stays for screen readers), so card details fit on one line */
     @media (max-width: 640px) {
@@ -3094,7 +3096,7 @@
         (q.dueDate && !overdue ? `<span class="pill due">Due ${nice(q.dueDate, { month: "short", day: "numeric" })}</span>` : "") +
         (q.sharedId ? sharedPill(q) : "") +
         (q.autoFrom ? `<span class="pill auto">${px("calendar", 13)}${esc(((state.feeds || []).find((x) => x.id === q.autoFrom) || { name: "Calendar" }).name)}</span>` : "");
-      return `<article class="qcard ${catClass(q.category)} ${overdue ? "overdue" : ""} ${q.done ? "done" : ""}" ${q.done ? "" : `data-swipe="quest" data-id="${q.id}"`}>
+      return `<article class="qcard ${catClass(q.category)} ${overdue ? "overdue" : ""} ${q.done ? "done" : ""}" ${q.done ? "" : `data-swipe="quest" data-id="${q.id}"${q.sharedId ? " data-shared" : ""}`}>
         <button class="circle" data-action="complete" data-id="${q.id}" ${q.done ? "disabled" : ""} aria-label="Complete ${esc(q.name)}">${q.done ? "✓" : ""}</button>
         <button class="qbody ${q.done ? "static" : ""}" ${q.done ? "disabled" : `data-action="edit" data-kind="quest" data-id="${q.id}" title="Edit"`}>
           <span class="qname">${esc(q.name)}</span>
@@ -3105,7 +3107,7 @@
         ${!q.done && reschedFor === q.id ? `<div class="resched-row">
           <span class="muted">Move to</span>
           ${[["today", "Today"], ["tomorrow", "Tomorrow"], ["next-week", "Next week"]].filter(([w]) => w !== "today" || q.day !== today).map(([w, l]) => `<button data-action="resched" data-when="${w}" data-id="${q.id}">${l}</button>`).join("")}
-          <input type="date" data-resched-date="${q.id}" min="${today}" aria-label="Pick a date for ${esc(q.name)}" />
+          <input type="date" data-resched-date="${q.id}" min="${today}" aria-label="Pick a date for ${esc(q.name)}" /><button class="resched-go" data-action="resched-pick" data-id="${q.id}" disabled>Move</button>
           <button class="drop-btn" data-action="drop-quest" data-id="${q.id}" aria-label="Drop ${esc(q.name)}, no XP">Drop quest <span>(no XP)</span></button>
         </div>` : ""}
       </article>`;
@@ -3120,7 +3122,7 @@
       const time = g.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(g.time)}</span>` : "";
       const missed = !finished && missedRepeat(g, today);
       const late = missed ? `<span class="pill red">Overdue</span><span class="pill due">Was due ${nice(missed, { month: "short", day: "numeric" })}</span>` : "";
-      return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" ${canCheck ? `data-swipe="goal" data-id="${g.id}"` : ""}>
+      return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" >
         <button class="circle" data-action="check-in" data-id="${g.id}" ${canCheck ? "" : "disabled"} aria-label="Check in ${esc(g.name)}">${finished ? "✓" : ""}</button>
         <button class="qbody" data-action="edit" data-kind="goal" data-id="${g.id}">
           <span class="qname">${esc(g.name)}</span>
@@ -3159,7 +3161,7 @@
       const overdueN = entries.filter((e) => e.kind === "quest" && isOverdue(e.item, today)).length;
       const overdueBar = overdueN >= 2 ? `<div class="overdue-bar">${px("calendar", 16)}<span>${overdueN} overdue quests</span><button class="linkbtn" data-action="move-overdue">Move all to tomorrow</button></div>` : "";
       const hint = entries.some((e) => e.kind === "quest") && swipeHintDue()
-        ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to finish it, <b>left</b> to move it to tomorrow.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
+        ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to move it to tomorrow, <b>left</b> to delete it.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
       const list = hint + overdueBar + entries.map(cardFor).join("") + (extra || "");   // the checklist follows the quests, never splits them
       const fresh = !state.sample && state.quests.length + state.goals.length === 0;
       const empty = entries.length || fresh ? "" : state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
@@ -4042,7 +4044,7 @@
     const TOUR_STEPS = [
       { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>send the report friday 5pm</i>. DailyQuest works out the date, time and type for you." },
       { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
-      { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone you can also swipe a quest right.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
+      { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone, swipe a quest right to move it to tomorrow.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
       { sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>. The castle lights a window for each quest you finish today, and its flag rises with your streak." },
       { sel: ".tabs nav", title: "Find your way", body: "<b>Week</b> holds quests for later days. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
       { title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
@@ -5160,7 +5162,7 @@
     function heroFormHtml() {
       const me = social.me;
       return `<form id="heroForm">
-        <label class="field" style="margin-top:0">Hero name<input id="heroName" maxlength="20" autocomplete="nickname" required value="${esc(me ? me.name : "")}" placeholder="e.g. Sabrina T." /></label>
+        <label class="field" style="margin-top:0">Hero name<input id="heroName" maxlength="20" autocomplete="nickname" required value="${esc(me ? me.name : "")}" placeholder="e.g. Brave Hero" /></label>
         <p class="muted" style="margin:8px 0 12px">Friends see only your hero name, avatar, level, streak and XP this week. Never your quests, calendar or email.</p>
         <button class="btn" type="submit">${me ? "Save name" : "Create my hero card"}</button></form>`;
     }
@@ -5856,8 +5858,12 @@
       if (e.pointerType === "mouse" || modalOpen()) return;
       const card = e.target.closest(".qcard[data-swipe]");
       if (!card || e.target.closest("input, .resched-row")) return;
-      Object.assign(swipe, { card, under: null, x0: e.clientX, y0: e.clientY, dx: 0, mode: "", id: Number(card.dataset.id), kind: card.dataset.swipe, pointer: e.pointerId });
+      Object.assign(swipe, { card, under: null, x0: e.clientX, y0: e.clientY, dx: 0, mode: "", id: Number(card.dataset.id), kind: card.dataset.swipe, pointer: e.pointerId, shared: card.hasAttribute("data-shared") });
     }
+    // Right moves a quest to tomorrow; left deletes it (with Undo) and needs a longer pull. Shared quests only move:
+    // deleting one you own calls it off for everyone. Finishing is the circle (Dec 3, user request).
+    const TRASH_SVG = '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.8 9h6.4l.8-9M6.8 7v4.5M9.2 7v4.5"/></svg>';
+    const swipeNeed = (card, d) => card.offsetWidth * (d < 0 ? 0.45 : 0.33);
     function swipeMove(e) {
       if (!swipe.card || e.pointerId !== swipe.pointer) return;
       const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
@@ -5872,12 +5878,12 @@
         Object.assign(swipe.under.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
         document.body.appendChild(swipe.under);
       }
-      const d = swipe.kind === "goal" ? Math.max(0, dx) : dx;   // routines and weekly goals only swipe right
+      const d = swipe.shared ? Math.max(0, dx) : dx;
       swipe.dx = d;
       swipe.card.style.transform = `translateX(${d}px)`;
-      const ready = Math.abs(d) > swipe.card.offsetWidth * 0.33;
+      const ready = Math.abs(d) > swipeNeed(swipe.card, d);
       swipe.under.className = "swipe-under " + (d >= 0 ? "right" : "left") + (ready ? " ready" : "");
-      swipe.under.innerHTML = d >= 0 ? `<span>${px("check", 18)} ${ready ? "Release to complete" : "Complete"}</span>` : `<span>${ready ? "Release: move to tomorrow" : "Tomorrow"} ${px("calendar", 18)}</span>`;
+      swipe.under.innerHTML = d >= 0 ? `<span>${px("calendar", 18)} ${ready ? "Release: move to tomorrow" : "Tomorrow"}</span>` : `<span>${ready ? "Release to delete" : "Delete"} ${TRASH_SVG}</span>`;
     }
     function swipeEnd(e) {
       if (!swipe.card || e.pointerId !== swipe.pointer) return;
@@ -5885,7 +5891,7 @@
       swipe.card = null;
       if (mode !== "swiping") return;
       const blockTap = () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 350); };   // the finger lifting is not a tap
-      const done = Math.abs(dx) > card.offsetWidth * 0.33;
+      const done = Math.abs(dx) > swipeNeed(card, dx);
       if (done) swipeHintDone();   // they've found it: no need for the tip
       const cleanUp = () => { if (under) under.remove(); };
       if (!done) {
@@ -5897,9 +5903,13 @@
       card.classList.remove("swiping"); card.style.transform = "";
       cleanUp();
       track("quest_swiped", { direction: dx > 0 ? "right" : "left", kind });
-      if (dx > 0) {
-        const circle = card.querySelector(kind === "goal" ? '[data-action="check-in"]' : '[data-action="complete"]');
-        if (circle) circle.click();   // before blockTap, so this click counts
+      if (dx < 0) {
+        removeItem("quest", id);
+        lastCompletion = null; reschedFor = null;
+        track("quest_dropped", { via: "swipe" });
+        save(); card.classList.add("leaving");
+        setTimeout(render, 380);
+        if (undoDelete) toast("Quest deleted", "scroll", { id: "undo-delete", label: "Undo" });
         blockTap();
       } else {
         const today = getToday(), q = state.quests.find((x) => x.id === id);
@@ -5923,7 +5933,7 @@
     function maybeSwipeHint() {
       if (!window.matchMedia || !window.matchMedia("(hover: none)").matches || !document.querySelector(".qcard[data-swipe]")) return;
       try { if (localStorage.getItem("dailyquest.swipeHint")) return; localStorage.setItem("dailyquest.swipeHint", "1"); } catch (e) { return; }
-      setTimeout(() => toast("Tip: swipe a quest right to complete it, or left to move it to tomorrow", "check"), 900);
+      setTimeout(() => toast("Tip: swipe a quest right to move it to tomorrow, or left to delete it", "calendar"), 900);
     }
 
     function finishQuest(btn, result, leaves, today, note) {
@@ -6499,6 +6509,15 @@
             closeSheet();
             if (undoDelete) toast("Quest deleted", "scroll", { id: "undo-delete", label: "Undo" });
             break;
+          case "resched-pick": {
+            const input = btn.parentNode.querySelector("[data-resched-date]"), today = getToday();
+            if (!input || !input.value || !rescheduleQuest(state, id, input.value, today)) return;
+            const q = state.quests.find((x) => x.id === id);
+            reschedFor = null;
+            track("quest_rescheduled", { when: "pick", overdue: false });
+            toast("Moved to " + relative(q.day, today), "calendar");
+            break;
+          }
           case "drop-quest":   // "I'm not doing this": gone without XP (from the card's move menu)
             removeItem("quest", id);
             reschedFor = null;
@@ -6631,15 +6650,13 @@
           if (again) again.focus();
           return;
         }
+        // Picking a date only chooses it; the Move button moves. iPhones fill in today's date (and fire "change")
+        // the moment the picker opens, which used to move the quest to today before a date could be picked.
         if (e.target.dataset.reschedDate) {
-          const id = Number(e.target.dataset.reschedDate), today = getToday();
-          if (rescheduleQuest(state, id, e.target.value, today)) {
-            const q = state.quests.find((x) => x.id === id);
-            reschedFor = null;
-            track("quest_rescheduled", { when: "pick", overdue: false });
-            save(); render();
-            toast("Moved to " + relative(q.day, today), "calendar");
-          }
+          const go = e.target.parentNode.querySelector('[data-action="resched-pick"]'), v = e.target.value, today = getToday();
+          const q = state.quests.find((x) => x.id === Number(e.target.dataset.reschedDate));
+          const ok = /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= today && q && v !== q.day;
+          if (go) { go.disabled = !ok; go.textContent = ok ? "Move to " + relative(v, today) : "Move"; }
           return;
         }
         if (e.target.dataset && e.target.dataset.social === "feasts") { setFeastsOpen(e.target.checked); return; }

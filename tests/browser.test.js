@@ -975,3 +975,40 @@ test("Guests (signed out, sealed Profile) can still replay the tour and send fee
   allTrue(out);
 });
 
+test("Swipe right moves a quest to tomorrow, left deletes it with Undo; picking a date waits for Move", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.onboard = { hidden: true };
+    state.quests.push({ id: 501, name: "Swipe me right", category: "Personal", difficulty: "Easy", day: getToday(), done: false },
+      { id: 502, name: "Swipe me left", category: "Personal", difficulty: "Easy", day: getToday(), done: false },
+      { id: 503, name: "Pick a date", category: "Personal", difficulty: "Easy", day: getToday(), done: false });
+    render(); await w(50);
+    const drag = async (id, dist) => {
+      const card = q('.qcard[data-id="' + id + '"]'), b = card.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + 20;
+      const ev = (type, cx) => card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", clientX: cx, clientY: y }));
+      ev("pointerdown", x); for (let i = 1; i <= 8; i++) { ev("pointermove", x + dist * b.width * i / 8); await w(5); } ev("pointerup", x + dist * b.width);
+      await w(500);
+    };
+    await drag(501, 0.5);
+    r.rightTomorrow = state.quests.find((x) => x.id === 501).day === addDays(getToday(), 1);
+    await drag(502, -0.3);
+    r.shortLeftKeeps = !!state.quests.find((x) => x.id === 502);
+    await drag(502, -0.6);
+    r.leftDeletes = !state.quests.find((x) => x.id === 502) && /Quest deleted/.test(q("#toast").textContent);
+    q('#toast [data-action="undo-delete"]').click(); await w(50);
+    r.undoBack = !!state.quests.find((x) => x.id === 502);
+    r.noRoutineSwipe = !q('.qcard[data-swipe="goal"]');
+    reschedFor = 503; render(); await w(30);
+    const input = q('[data-resched-date="503"]'), go = q('[data-action="resched-pick"][data-id="503"]');
+    input.value = getToday(); input.dispatchEvent(new Event("change", { bubbles: true })); await w(30);
+    r.prefillIgnored = state.quests.find((x) => x.id === 503).day === getToday() && go.disabled;
+    const later = addDays(getToday(), 5);
+    input.value = later; input.dispatchEvent(new Event("change", { bubbles: true })); await w(30);
+    r.moveReady = !go.disabled && /Move to/.test(go.textContent) && state.quests.find((x) => x.id === 503).day === getToday();
+    go.click(); await w(50);
+    r.moved = state.quests.find((x) => x.id === 503).day === later;
+    return r;` });
+  allTrue(out);
+});
+
