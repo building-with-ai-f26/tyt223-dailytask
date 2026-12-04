@@ -138,6 +138,19 @@ Friends, feasts, shared quests, feedback, the reminder-device cap and Tavern new
 | R3-2 | Clickjacking: another site could frame the app | The app refuses to run inside another website's frame and offers a link to open it directly (tested with an attacker page on a different origin) |
 | R3-3 | **Shared web address.** The app lives at `building-with-ai-f26.github.io`, which about 40 other course projects share; browsers treat it as one site, so a malicious or hacked page in any of them could read DailyQuest's browser storage (the login session, the calendar link, the quests) | Not fixable in code: needs DailyQuest on its own address (a custom domain on GitHub Pages, about $12/year, or a separate GitHub Pages site). Listed under Remaining issues |
 
+### 13. Connect an AI assistant (MCP) and voice typing (Dec 4)
+
+New access route: the `mcp` Edge Function, deployed **without** Supabase's login check (assistants can't send one). A 64-character private link replaces the login.
+
+| Risk | How it's handled |
+| --- | --- |
+| Someone gets the link | Add-only: it can drop plain-text quests into `quest_inbox` and read today's quest names, nothing else (no delete, edit, rewards, friends, settings). 60 quests a day, 100 waiting, 300 characters, 15 per call. The player sees each batch with Undo, and **Turn off** deletes the link at once. Making a new link turns the old one off. |
+| Database leak exposes links | Only the SHA-256 hash is stored (`assistant_links.token_hash`); the secret is shown once in the app and never saved in the journal or localStorage (browser test checks this). |
+| Players reading or forging links/inbox rows | Both tables have RLS on and `revoke all from anon, authenticated`. Players get no access to `assistant_links` (only three `security definer` functions that never return the hash) and only read/delete on their own inbox rows; only `service_role` can add to the inbox. |
+| Script in assistant-sent text | The app treats inbox text like typed text: parsed by `parseEntry`, shown with `esc()`. |
+| Quest text in logs or analytics | The function logs counts only; PostHog gets `assistant_quests_added` (count), `assistant_link_created`/`revoked` and `voice_input` (heard yes/no, word count). |
+| Voice audio | Handled by the browser's own speech service; DailyQuest never receives audio. |
+
 ## What I fixed
 1. Added per-user rate limits to `fetch-calendar` (30/hour) and test notifications (5/hour), with friendly messages in the app; built the AI `suggest` function with a login requirement, 30/hour per user and a daily cap from the start.
 2. Removed user counts from the scheduled reminder run's reply.

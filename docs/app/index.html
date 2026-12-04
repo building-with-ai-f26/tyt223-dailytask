@@ -925,6 +925,13 @@
     #captureInput { border-radius: 2px 2px 0 0; }
     /* Smart compose: faint suggested ending drawn under the input text */
     .compose { position: relative; flex: 1; min-width: 0; display: flex; }
+    /* Voice typing: a drawn mic inside the quest box (only where the browser has speech recognition) */
+    .mic { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--brown, #7A5A3A); cursor: pointer; }
+    .mic:hover { color: var(--accent); }
+    .mic.on { color: #fff; background: var(--danger, #A8432F); animation: mic-pulse 1.2s ease-in-out infinite; }
+    @keyframes mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(168, 67, 47, .45); } 50% { box-shadow: 0 0 0 8px rgba(168, 67, 47, 0); } }
+    @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; } }
+    .compose.has-mic #captureInput { padding-right: 48px; }
     .ghost { position: absolute; inset: 0; z-index: 2; pointer-events: none; display: flex; align-items: center; padding: 9px 16px 9px 14px;
       font-family: var(--hand); font-size: 23px; font-weight: 500; white-space: pre; overflow: hidden; color: #A8957E; }
     .ghost .typed { color: transparent; }
@@ -1614,6 +1621,7 @@
           <input id="captureInput" autocomplete="off" spellcheck="false" maxlength="160"
                  placeholder="Write a new quest…" aria-label="Type a quest and press Enter. Press Tab to accept a suggestion." />
           <div class="ghost" id="ghost" aria-hidden="true"></div>
+          <button type="button" class="mic" id="micBtn" data-action="mic" aria-label="Say a quest" aria-pressed="false" hidden><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M7 17.5h6"/></svg></button>
         </div>
         <button class="addbtn" aria-label="Add quest"><span aria-hidden="true">+</span> Add</button>
       </form>
@@ -3547,6 +3555,7 @@
       if (profileMode === "settings") return head + `
         ${acct || ""}
         ${installPanel()}
+        ${assistantPanel()}
         <div class="panel" ${acct ? "" : 'style="margin-top:0"'}><h3>Look &amp; sound</h3>
           <label class="field" style="margin-top:0">Journal theme<select id="themeSelect">${themes}</select></label>
           <label class="feed-toggle" style="white-space:normal;margin-top:10px"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Chime when you finish a quest or level up (phones also buzz)</label>
@@ -3799,6 +3808,46 @@
           <div class="sheet-more"><button type="button" class="linkbtn" data-action="ideas-reset">Start over from the suggestions</button></div></form>`);
     }
     function modalOpen() { return !$("sheetOverlay").hidden || !$("momentOverlay").hidden; }
+    // ---------- Voice typing (Dec 4) ----------
+    // The browser's own speech-to-text fills the quest box as you talk, then the normal preview takes over.
+    // Chrome sends the audio to Google's speech service and Safari to Apple's; DailyQuest never receives audio.
+    function speechRec() { return typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition); }
+    let micRec = null;
+    function setupMic() {
+      const btn = $("micBtn");
+      if (!btn || !speechRec()) return;
+      btn.hidden = false;
+      btn.parentElement.classList.add("has-mic");
+    }
+    function micStop() { if (micRec) { try { micRec.stop(); } catch (e) { /* already stopped */ } } }
+    function micStart() {
+      const Rec = speechRec();
+      if (!Rec) return;
+      if (micRec) return micStop();
+      const rec = new Rec(), btn = $("micBtn"), before = input().value.trim();
+      rec.lang = navigator.language || "en-US";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      let heard = "";
+      const show = (on) => { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on)); btn.setAttribute("aria-label", on ? "Stop listening" : "Say a quest"); };
+      rec.onresult = (e) => {
+        heard = [...e.results].map((x) => x[0].transcript).join(" ").trim();
+        input().value = (before ? before + " " : "") + heard;
+        input().dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Allow the microphone for this site to say quests out loud.", "scroll");
+        else if (e.error === "no-speech") toast("Didn't catch that. Tap the mic and try again.", "scroll");
+        else if (e.error !== "aborted") toast("Voice typing isn't available right now. You can still type.", "scroll");
+      };
+      rec.onend = () => {
+        micRec = null; show(false);
+        track("voice_input", { heard: !!heard, words: heard ? heard.split(/\s+/).length : 0 });   // counts only, never the words
+        if (heard) input().focus();
+      };
+      micRec = rec; show(true);
+      try { rec.start(); } catch (e) { micRec = null; show(false); }
+    }
     function focusCapture() {
       const desktop = !window.matchMedia || window.matchMedia("(hover: hover)").matches;
       if (tab === "today" && desktop && !modalOpen() && $("templateForm").hidden) input().focus({ preventScroll: true });
@@ -4339,6 +4388,7 @@
       refreshAccountUi();
       loadSocial();
       refreshDueFeeds(FEED_OPEN_AGE);
+      pullInbox();
     }
     function closeSheetIfAuth() { if ($("authForm") || $("welcomeSheet")) closeSheet(); }
 
@@ -4431,6 +4481,7 @@
     }
     function clearAfterLogout() {
       resetSocial();
+      assistant = { loaded: false, loading: false, on: false, lastUsed: null }; lastInbox = null;
       const stay = tab;   // stay where the player was (usually Profile) so they see they're logged out
       resetTo(newState());
       tab = stay;
@@ -4539,6 +4590,88 @@
     const FEED_OPEN_AGE = 60 * 60 * 1000;          // refresh on open if older than 1 hour
     const FEED_BACKGROUND_AGE = 3 * 60 * 60 * 1000; // and every 3 hours while the app stays open
     const feedBusy = new Set();
+    // ---------- AI assistant (MCP) ----------
+    // A private link lets the player's assistant (Claude, ChatGPT...) add quests by voice or chat through the `mcp`
+    // Edge Function. The assistant only drops plain text into quest_inbox; the app picks it up here and reads it with
+    // the same parser as the quest box. Only a hash of the link is stored; Turn off deletes it.
+    let assistant = { loaded: false, loading: false, on: false, lastUsed: null }, lastInbox = null, pullingInbox = false;
+    async function loadAssistant() {
+      if (!account.user || assistant.loading) return;
+      assistant.loading = true;
+      try {
+        const { data, error } = await account.client.rpc("assistant_link_status");
+        if (error) throw error;
+        const row = (data || [])[0];
+        assistant = { loaded: true, loading: false, on: !!row, lastUsed: row && row.last_used ? Date.parse(row.last_used) : null };
+      } catch (e) { assistant = { loaded: true, loading: false, on: false, lastUsed: null, error: true }; }
+      if (tab === "profile" && profileMode === "settings") render();
+    }
+    function assistantPanel() {
+      if (account.status === "off" || !account.user) return "";
+      if (!assistant.loaded) { loadAssistant(); }
+      const status = !assistant.loaded ? '<p class="muted" style="margin:0">Checking…</p>'
+        : assistant.on ? `<p style="margin:0 0 10px">${px("check", 14)} Connected · ${assistant.lastUsed ? "last used " + ago(assistant.lastUsed) : "not used yet"}</p>
+          <div class="toolbar" style="margin:0"><button class="btn soft sm" data-action="assist-create">Make a new link</button><button class="linkbtn" data-action="assist-off">Turn off</button></div>`
+        : `<button class="btn sm" data-action="assist-create">Create a private link</button>`;
+      return `<div class="panel" id="assistantPanel"><h3>Connect an AI assistant</h3>
+        <p class="muted" style="margin:-4px 0 10px">Say "add call the dentist Friday at 3 to DailyQuest" to Claude, ChatGPT or another assistant that supports MCP connectors. It can add quests and read today's list, nothing else.</p>
+        ${status}</div>`;
+    }
+    async function assistantCreate() {
+      if (!account.user) return;
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").slice(0, 64);
+      const { data: secret, error } = await account.client.rpc("create_assistant_link", { p_tz: tz });
+      if (error || typeof secret !== "string" || !/^[0-9a-f]{64}$/.test(secret)) { toast("Couldn't make a link right now. Try again in a moment.", "scroll"); return; }
+      track("assistant_link_created", { replaced: assistant.on });
+      assistant = { loaded: true, loading: false, on: true, lastUsed: null };
+      const url = SUPABASE_URL + "/functions/v1/mcp/" + secret;
+      openSheet(`<div class="info assistant-sheet">${px("scroll", 40)}<h2>Your private assistant link</h2>
+        <p>Copy it now: for your safety DailyQuest can't show it again. Anyone with it can add quests to your list, so treat it like a password. You can turn it off any time in Settings.</p>
+        <label class="field">Link<input id="assistantUrl" readonly value="${esc(url)}" aria-label="Private assistant link" /></label>
+        <button class="btn" data-action="assist-copy">Copy link</button>
+        <details open><summary>Claude</summary><ol class="install-steps"><li>On claude.ai or the Claude app, open <b>Settings → Connectors</b></li><li>Choose <b>Add custom connector</b>, name it <b>DailyQuest</b> and paste the link</li><li>In a chat (typed or voice), say <i>"add pay rent on the 1st to DailyQuest"</i></li></ol></details>
+        <details><summary>ChatGPT</summary><ol class="install-steps"><li>In <b>Settings → Apps &amp; Connectors</b>, turn on <b>Developer mode</b> under Advanced (if your plan offers it)</li><li><b>Create</b> a connector, paste the link and choose <b>No authentication</b></li><li>In a chat, turn on the DailyQuest connector and ask it to add a quest</li></ol></details>
+        <p class="muted" style="font-size:13px">Quests your assistant adds appear here the next time DailyQuest opens.</p>
+        <button class="btn soft" data-action="close-sheet">Done</button></div>`);
+      render();
+    }
+    async function assistantOff() {
+      if (!account.user) return;
+      const { error } = await account.client.rpc("revoke_assistant_link");
+      if (error) { toast("Couldn't turn it off right now. Try again in a moment.", "scroll"); return; }
+      track("assistant_link_revoked");
+      assistant = { loaded: true, loading: false, on: false, lastUsed: null };
+      render(); toast("Assistant link turned off. It can't add quests anymore.", "shield");
+    }
+    // Reads one plain-text quest the way the quest box does (no date words = Anytime).
+    function addFromText(st, text, today) {
+      const p = applyLearned(st, parseEntry(text, today));
+      if (p.kind === "quest" && !p.dated) { p.dateType = "none"; p.date = today; }
+      return p.kind === "goal" ? { kind: "goal", item: addGoal(st, p) } : { kind: "quest", item: addQuest(st, p, today) };
+    }
+    // Picks up quests an assistant sent. Seen ids are remembered so a failed clear never adds them twice.
+    async function pullInbox() {
+      if (!account.user || pullingInbox || modalOpen()) return;
+      pullingInbox = true;
+      try {
+        const { data, error } = await account.client.from("quest_inbox").select("id, text").order("id").limit(50);
+        if (error || !data || !data.length) return;
+        const seen = new Set(state.inboxSeen || []), today = getToday(), added = [];
+        for (const row of data) {
+          if (seen.has(row.id) || typeof row.text !== "string") continue;
+          added.push(addFromText(state, row.text.slice(0, 300), today));
+          seen.add(row.id);
+        }
+        state.inboxSeen = [...seen].slice(-200);
+        if (added.length) {
+          lastInbox = added.map((a) => ({ kind: a.kind, id: a.item.id }));
+          save(); render();
+          toast(`Your assistant added ${added.length === 1 ? "a quest" : added.length + " quests"}: ${added.slice(0, 2).map((a) => a.item.name).join(", ")}${added.length > 2 ? "…" : ""}`, "scroll", { id: "undo-inbox", label: "Undo" });
+          track("assistant_quests_added", { count: added.length });
+        }
+        await account.client.from("quest_inbox").delete().in("id", data.map((x) => x.id));
+      } catch (e) { /* offline: try again next time */ } finally { pullingInbox = false; }
+    }
     function ago(ms) {
       const m = Math.round((Date.now() - ms) / 60000);
       return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
@@ -6479,6 +6612,16 @@
             break;
           }
           case "goto-week": tab = "week"; render(); window.scrollTo(0, 0); return;
+          case "mic": micStart(); return;
+          case "assist-create": assistantCreate(); return;
+          case "assist-off": assistantOff(); return;
+          case "assist-copy": { const el = $("assistantUrl"); if (!el) return; el.select(); (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(() => toast("Link copied", "check")).catch(() => { document.execCommand && document.execCommand("copy"); toast("Link copied", "check"); }); return; }
+          case "undo-inbox": {
+            const u = lastInbox; lastInbox = null;
+            if (!u) return;
+            for (const x of u) { if (x.kind === "goal") state.goals = state.goals.filter((g) => g.id !== x.id); else state.quests = state.quests.filter((q) => q.id !== x.id || q.done); }
+            save(); render(); closeToast(); return;
+          }
           case "goto-day": { const t0 = getToday(), d = btn.dataset.day; tab = "week"; weekPick = d; weekOffset = Math.max(0, Math.min(SCHEDULE_WEEKS, Math.round(daysBetween(weekDays(t0)[0], weekDays(d)[0]) / 7))); render(); window.scrollTo(0, 0); return; }
           case "goto-dress": { tab = "profile"; profileMode = "hero"; render(); const d = document.getElementById("dressUp"); if (d) d.scrollIntoView({ block: "start" }); return; }
           case "push-on": pushOn(); return;
@@ -6759,6 +6902,7 @@
 
       visitDays = countVisit();
       watchHud();
+      setupMic();
       render();
       catchUpLandmarks();
       focusCapture();   // desktop only: phones wait for a tap, so the keyboard and template chips stay away
@@ -6775,7 +6919,7 @@
         track("opened_as_app");
         if (!(state.onboard || {}).installed) { state.onboard = Object.assign({}, state.onboard, { installed: true }); save(); render(); }
       }
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud(); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud().then(pullInbox); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
       setInterval(() => refreshDueFeeds(FEED_BACKGROUND_AGE), 15 * 60 * 1000);
       window.addEventListener("online", () => { if (account.user && readMeta().pending) pushNow(); });
       window.addEventListener("resize", placeTour);

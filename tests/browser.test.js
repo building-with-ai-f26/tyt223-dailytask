@@ -893,6 +893,77 @@ test("Review cleanup: Trophies with two shelves, records on Journey, gear lives 
   allTrue(out);
 });
 
+test("Voice typing: the mic fills the quest box with what was heard and the normal preview reads it; no mic without speech support", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    delete window.SpeechRecognition; delete window.webkitSpeechRecognition; q("#micBtn").hidden = true; setupMic();
+    r.hiddenWithoutSupport = q("#micBtn").hidden;
+    let last = null;
+    window.SpeechRecognition = class { start() { last = this; } stop() { this.onend && this.onend(); } };
+    setupMic();
+    r.shown = !q("#micBtn").hidden;
+    q("#micBtn").click(); await w(20);
+    r.listening = q("#micBtn").classList.contains("on") && q("#micBtn").getAttribute("aria-pressed") === "true";
+    last.onresult({ results: [[{ transcript: "call mom tomorrow at 5pm" }]] }); last.onend(); await w(40);
+    r.filled = q("#captureInput").value === "call mom tomorrow at 5pm";
+    r.previewRead = !q("#preview").hidden && currentEntry().date === addDays(getToday(), 1) && currentEntry().time === "17:00";
+    r.stopped = !q("#micBtn").classList.contains("on");
+    return r;` });
+  allTrue(out);
+});
+
+const FAKE_ASSISTANT = `
+window.__db = { inbox: [{ id: 1, text: "call the dentist tomorrow 3pm" }, { id: 2, text: "learn a song" }], deleted: [], rpcs: [] };
+localStorage.setItem("dailyquest.tour", "seen:" + Date.now());
+window.supabase = { createClient() {
+  let cb = null; const session = { user: { id: "u1", email: "me@example.com", app_metadata: { provider: "email" } } };
+  setTimeout(() => cb && cb("INITIAL_SESSION", session), 0);
+  const ok = (d) => Promise.resolve(Object.assign({ error: null }, d || {}));
+  return {
+    auth: { onAuthStateChange(f) { cb = f; return { data: { subscription: { unsubscribe() {} } } }; }, signOut() { setTimeout(() => cb("SIGNED_OUT", null), 0); return ok(); } },
+    from(t) { return {
+      select() { const q = { eq() { return { maybeSingle() { return ok({ data: null }); } }; }, order() { return { limit() { return ok({ data: t === "quest_inbox" ? __db.inbox.slice() : [] }); } }; } }; return q; },
+      upsert(row) { return { select() { return { single() { return ok({ data: { updated_at: row.updated_at } }); } }; } }; },
+      delete() { return { in(col, ids) { __db.deleted.push(...ids); __db.inbox = __db.inbox.filter((r) => !ids.includes(r.id)); return ok(); } }; },
+    }; },
+    rpc(name) { __db.rpcs.push(name);
+      if (name === "assistant_link_status") return ok({ data: __db.linked ? [{ created_at: new Date().toISOString(), last_used: null }] : [] });
+      if (name === "create_assistant_link") { __db.linked = true; return ok({ data: "ab".repeat(32) }); }
+      if (name === "revoke_assistant_link") { __db.linked = false; return ok({ data: null }); }
+      return ok({ data: [] }); },
+  };
+} };`;
+
+test("Assistant (MCP): inbox quests are read by the app's own parser, added once with Undo, and the Settings link can be made and turned off", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_ASSISTANT, driver: `
+    const r = {};
+    const toastText = () => (q("#toast") && !q("#toast").hidden) ? q("#toast").textContent : "";
+    r.picked = await until(() => state.quests.some((x) => x.name.toLowerCase().includes("dentist")) && __db.deleted.length === 2);
+    const dentist = state.quests.find((x) => x.name.toLowerCase().includes("dentist")), song = state.quests.find((x) => /song/i.test(x.name));
+    r.parsedDate = dentist.day === addDays(getToday(), 1) && dentist.time === "15:00";
+    r.anytime = !!song && song.anytime === true;
+    r.toasted = /assistant added 2 quests/i.test(toastText());
+    const n = state.quests.length;
+    __db.inbox = [{ id: 1, text: "call the dentist tomorrow 3pm" }];   // a failed clear: the same row comes back
+    await pullInbox();
+    r.notTwice = state.quests.length === n;
+    __db.inbox = [{ id: 3, text: "buy milk" }]; await pullInbox();
+    q('[data-action="undo-inbox"]').click(); await w(30);
+    r.undone = !state.quests.some((x) => /milk/i.test(x.name)) && state.quests.length === n;
+    tab = "profile"; profileMode = "settings"; render();
+    r.panel = await until(() => !!(q("#assistantPanel") && q('[data-action="assist-create"]')));
+    q('[data-action="assist-create"]').click();
+    r.linkShown = await until(() => q("#assistantUrl") && q("#assistantUrl").value.endsWith("/functions/v1/mcp/" + "ab".repeat(32)));
+    r.notSaved = !JSON.stringify(state).includes("abab".repeat(8)) && !JSON.stringify(localStorage).includes("abab".repeat(8));
+    closeSheet(); await w(30);
+    r.connected = /Connected/.test(q("#assistantPanel").textContent);
+    q('[data-action="assist-off"]').click();
+    r.off = await until(() => __db.rpcs.includes("revoke_assistant_link") && q('#assistantPanel [data-action="assist-create"]') && !/Connected/.test(q("#assistantPanel").textContent));
+    return r;` });
+  allTrue(out);
+});
+
 test("Anytime: a No date quest gets its own Anytime group on Today; giving it a day makes it a dated quest", { skip, timeout: 120000 }, async () => {
   const out = await runInBrowser({ accounts: "off", driver: `
     const r = {};
