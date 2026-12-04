@@ -48,10 +48,11 @@ test("the app opens with sample data; adding and finishing a quest works; every 
       r.undoStepsAside = document.getElementById("toast").hidden;
       while (!document.getElementById("momentOverlay").hidden) { q('#momentOverlay [data-action="moment-next"]').click(); await w(30); }
       r.undoBackAfterPopup = !document.getElementById("toast").hidden && !!q('#toast [data-action="undo-complete"]'); }
-    // Week points to calendar settings (testers looked for them there)
+    // Calendars live only in Today -> By the hour (not on Week)
     tab = "week"; render(); await w(50);
-    q('#view .week-cal [data-mode="schedule"]').click(); await w(50);
-    r.weekLinksToCalendars = tab === "today" && todayMode === "schedule" && !!q('#view [data-action="import-ics"]');
+    r.noCalendarOnWeek = !q('#view [data-mode="schedule"]') && !q('#view .week-cal');
+    tab = "today"; todayMode = "quests"; render(); await w(30); q('[data-action="mode"][data-mode="schedule"]').click(); await w(50);
+    r.byTheHourHasCalendars = todayMode === "schedule" && /By the hour/.test(q(".pagetabs").textContent) && !!q('#view [data-action="import-ics"]');
     todayMode = "quests"; render();
     r.tavernWithoutAccounts = (q('[data-tab="tavern"]').click(), await w(50), q("#view").textContent.includes("Friends need accounts"));
     // user-testing fixes: hero stats explained; date picker isn't redrawn mid-edit; "No date" by default; "View in Week"
@@ -786,9 +787,9 @@ test("Week strip: tapping a day shows that day's quests (a quest moved to tomorr
     rescheduleQuest(state, qq.id, addDays(t, 1), t);
     const tomorrow = addDays(t, 1), inWeek = weekDays(t).includes(tomorrow);
     tab = "week"; render(); await w(30);
-    r.hint = !!q("#view .ws-hint");
+    r.tomorrowOpensByDefault = inWeek ? !q("#view .ws-hint") && !!q("#view .week-day-panel") : !!q("#view .ws-hint");
     const day = inWeek ? tomorrow : t;
-    q('#view .week-strip [data-action="week-day"][data-day="' + day + '"]').click(); await w(40);
+    if (!inWeek) { q('#view .week-strip [data-action="week-day"][data-day="' + day + '"]').click(); await w(40); }
     const panel = q("#view .week-day-panel");
     r.panel = !!panel && q('#view .week-strip [data-day="' + day + '"]').getAttribute("aria-pressed") === "true";
     r.showsQuest = !inWeek || /Call the dentist/.test(panel.textContent);
@@ -894,7 +895,7 @@ test("Badges: earned ones plus the next show first; Show all opens the rest; the
     tab = "profile"; profileMode = "journey"; render(); await w(40);
     const earned = BADGES.filter((b) => b.level <= 11).length;
     const panelBadges = () => [...document.querySelectorAll('#view [data-action="badge-info"]')].filter((b) => !b.closest(".hud-badges"));
-    r.folded = panelBadges().length === earned + 1 && !!q('#view [data-action="badges-all"]');
+    r.folded = panelBadges().length === Math.min(5, earned + 1) && panelBadges().some((b) => b.classList.contains("locked")) && !!q('#view [data-action="badges-all"]');
     q('#view [data-action="badges-all"]').click(); await w(40);
     r.all = panelBadges().length === BADGES.length;
     r.hud = document.querySelectorAll("#hudBadges .hud-badge").length === 4;
@@ -934,10 +935,17 @@ test("Dec 3 critique fixes: no repeats (move menu, Week, Shop), numbers in headi
     const qt = state.quests.find((x) => !x.done && x.day === t); reschedFor = qt.id; tab = "today"; render(); await w(30);
     r.noTodayOption = !q('.resched-row [data-when="today"]') && !!q('.resched-row [data-when="tomorrow"]'); reschedFor = null;
     r.starsUnderXp = !!q('#view .qcard .reward .xp-stars');
-    // Week: the opened day isn't repeated in Coming up
+    // Week: each quest shows once; tomorrow opens by default, the boss sits near the top, "Later" is only after Sunday
     const later = addQuest(state, { name: "Later thing", category: "Personal", difficulty: "Easy", date: addDays(t, 2), dateType: "day" }, t);
+    const far = addQuest(state, { name: "Far thing", category: "Personal", difficulty: "Easy", date: addDays(t, 20), dateType: "day" }, t);
     tab = "week"; weekPick = addDays(t, 2); render(); await w(30);
-    r.weekNoRepeat = [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Later thing")).length === 1; weekPick = null;
+    r.weekNoRepeat = [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Later thing")).length === (weekDays(t).includes(addDays(t, 2)) ? 1 : 0);
+    r.farInLater = [...document.querySelectorAll('#view h3')].some((h) => h.textContent === "Later") && [...document.querySelectorAll('#view .qcard')].filter((c) => c.textContent.includes("Far thing")).length === 1;
+    r.noComingUp = ![...document.querySelectorAll('#view h3')].some((h) => /Coming up/.test(h.textContent));
+    weekPick = undefined; render(); await w(30);
+    r.tomorrowOpen = weekDays(t).includes(addDays(t, 1)) ? !!q('#view .ws-day.picked[data-day="' + addDays(t, 1) + '"]') : !q('#view .ws-day.picked');
+    const boss = q('#view .boss-card, #view .lf-badge[data-feature="boss"]'), goalsH = [...document.querySelectorAll('#view h3')].find((h) => /Weekly goals/.test(h.textContent));
+    r.bossHigh = !!boss && (!goalsH || !!(boss.compareDocumentPosition(goalsH) & Node.DOCUMENT_POSITION_FOLLOWING));
     // Shop: the closest treasure is one tile, not a banner + tile
     state.spendableXp = 0; tab = "shop"; render(); await w(30);
     r.oneClosest = document.querySelectorAll('#view .item.closest .closest-tag').length === 1 && !q('.treasure-next');

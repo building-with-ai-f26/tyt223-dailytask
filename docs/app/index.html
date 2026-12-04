@@ -3326,7 +3326,7 @@
         </div>`;
       const day = `${allDay}
         ${timeline || '<div class="empty">Nothing timed today. Add one like <b>coffee chat at 3pm</b>.</div>'}
-        <h3 style="margin-top:16px">Anytime quests</h3>
+        <h3 style="margin-top:16px">Anytime today</h3>
         ${anytime || '<div class="muted">No untimed quests left today.</div>'}`;
       return hasCalendar
         ? `${day}<div class="cal-setup"><h3>Your calendars</h3>${feedsPanel()}${tools}</div>`
@@ -3339,7 +3339,7 @@
     }
     function pageTabs(active) {
       const t = (id, label, icon, attrs) => `<button class="ptab ${active === id ? "on" : ""}" ${attrs} aria-pressed="${active === id}">${px(icon, 16)}${label}</button>`;
-      return `<div class="pagetabs" role="group" aria-label="Journal sections">${t("quests", "Quests", "scroll", 'data-action="mode" data-mode="quests"')}${t("schedule", "Schedule", "compass", 'data-action="mode" data-mode="schedule"')}</div>`;
+      return `<div class="pagetabs" role="group" aria-label="Journal sections">${t("quests", "Quests", "scroll", 'data-action="mode" data-mode="quests"')}${t("schedule", "By the hour", "compass", 'data-action="mode" data-mode="schedule"')}</div>`;
     }
     function renderToday(today) {
       const total = openToday(state, today);
@@ -3375,10 +3375,18 @@
         <span class="hp"><div style="width:${(b.hp / b.maxHp) * 100}%"></div></span><span>${b.hp}/${b.maxHp}</span></button>`;
     }
 
+    // The Week strip opens tomorrow by default (so what's next shows without a tap); weekPick undefined = that default.
+    function weekOpenDay(today) {
+      if (weekPick !== undefined) return weekDays(today).includes(weekPick) ? weekPick : null;
+      const tmr = addDays(today, 1);
+      return weekDays(today).includes(tmr) ? tmr : null;
+    }
     function renderWeek(today) {
       const weekly = state.goals.filter((g) => !g.days);
       const routines = state.goals.filter((g) => g.days);
-      const upcoming = state.quests.filter((q) => !q.done && q.day > today && q.day !== weekPick).sort((a, b) => a.day.localeCompare(b.day));
+      // Week = the days ahead. This week's days open from the strip; "Later" holds only quests after this Sunday.
+      const weekEnd = weekDays(today)[6], openDay = weekOpenDay(today);
+      const later = state.quests.filter((q) => !q.done && q.day > weekEnd).sort((a, b) => a.day.localeCompare(b.day));
       const holidays = state.events.filter((e) => e.source === "holiday" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
       const totals = { completed: 0, xp: 0, claimed: 0 };
       // The week at a glance: one cell per day, dots for what's open, ✓N for what's done
@@ -3387,27 +3395,21 @@
         const dots = open ? `<span class="ws-dots" aria-hidden="true">${open > 3 ? "<i></i>" + open : "<i></i>".repeat(open)}</span>` : "";
         const done = s.completed ? `<span class="ws-done">✓${s.completed}</span>` : "";
         const label = `${nice(d, { weekday: "long", month: "short", day: "numeric" })}: ${open} open, ${s.completed} done`;
-        return `<li><button type="button" class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}${d === weekPick ? " picked" : ""}" data-action="week-day" data-day="${d}" aria-pressed="${d === weekPick}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</button></li>`;
-      }).join("")}</ol>${weekDays(today).includes(weekPick) ? weekDayPanel(weekPick, today) : '<p class="muted ws-hint">Tap a day to see its quests.</p>'}`;
+        return `<li><button type="button" class="ws-day${d === today ? " today" : ""}${d < today ? " past" : ""}${d === openDay ? " picked" : ""}" data-action="week-day" data-day="${d}" aria-pressed="${d === openDay}" aria-label="${esc(label)}"><span class="ws-dow">${esc(DAY_NAMES[parseDate(d).getDay()])}</span><b>${parseDate(d).getDate()}</b>${dots}${done}</button></li>`;
+      }).join("")}</ol>${openDay ? weekDayPanel(openDay, today) : '<p class="muted ws-hint">Tap a day to see its quests.</p>'}`;
       for (const d of weekDays(today)) { const sm = daySummary(state, d); totals.completed += sm.completed; totals.xp += sm.xp; totals.claimed += sm.claimed; }
       // Calendars are managed on Today -> Schedule; testers looked for them here, so point the way.
-      const feeds = state.feeds || [];
-      const calLine = `<div class="week-cal">${px("calendar", 16)}<span>${feeds.length ? "Calendars: " + feeds.map((x) => esc(x.name)).join(", ") : "Bring in classes and deadlines from your calendar"}</span>
-        ${feeds.length ? '<button class="linkbtn" data-action="mode" data-mode="schedule">Manage calendars</button>' : '<button class="btn soft sm" data-action="mode" data-mode="schedule">Connect a calendar</button>'}</div>`;
-      // What you can act on comes first (coming up, goals), then the boss and chronicle, then calendars and totals.
       // One upbeat line once something's done this week (the old table of zeros felt like a failing scorecard). Nothing when it's empty.
       const best = weekDays(today).map((d) => [d, daySummary(state, d).xp]).filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1])[0];
       const soFar = totals.completed ? `<p class="week-sofar">This week so far: <b>${totals.completed} ${totals.completed === 1 ? "quest" : "quests"}</b> · <b>${totals.xp} XP</b>${best ? " · best day " + esc(DAY_NAMES[parseDate(best[0]).getDay()]) : ""}${totals.claimed ? ` · ${totals.claimed} reward${totals.claimed === 1 ? "" : "s"} claimed` : ""}</p>` : "";
       return `<div class="board-head"><h2>Weekly Adventure</h2></div><div class="page">
         ${strip}${soFar}
-        ${upcoming.length ? `<h3 style="margin-top:4px">Coming up</h3>${upcoming.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
-        ${feeds.length ? "" : calLine}
+        ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
         ${weekly.length ? `<h3 style="margin-top:14px">Weekly goals</h3>${weekly.map((g) => goalCard(g, today)).join("")}` : '<div class="empty">Type <b>exercise 3 times a week</b> to add a weekly goal.</div>'}
         ${routines.length ? `<h3 style="margin-top:14px">Repeating quests</h3>${routines.map((g) => goalCard(g, today)).join("")}` : ""}
-        ${featureOpen(state, "boss") ? bossCard(today) : lockedFeature("boss", bossCard(today))}
-        ${chroniclePanel(today)}
+        ${later.length ? `<h3 style="margin-top:14px">Later</h3>${later.map((q) => `<div class="muted">${relative(q.day, today)}</div>${questCard(q, today)}`).join("")}` : ""}
         ${holidays.length ? `<h3 style="margin-top:14px">Upcoming holidays</h3>${holidays.map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${relative(e.date, today)} · Public holiday</span></div>`).join("")}` : ""}
-        ${feeds.length ? calLine : ""}
+        ${chroniclePanel(today)}
       </div>`;
     }
     function gearItems() {
@@ -3497,8 +3499,10 @@
       // avatar): earned + the next one. Deeds (achievements, coins each): earned + the next two. Each folds the rest.
       const badgeBtn = (b) => `<button class="badge ${level >= b.level ? "" : "locked"}" data-action="badge-info" data-level="${b.level}"><span>${px(b.icon, 40)}</span>${level >= b.level ? esc(b.name) : "Level " + b.level}</button>`;
       const achBtn = (a) => `<button class="badge ${state.achievements[a.id] ? "" : "locked"}" data-action="ach-info" data-ach="${a.id}"><span>${px(a.icon, 36)}</span>${esc(a.name)}</button>`;
+      const SHELF_MAX = 5;   // folded: 5 + "Show all" = two rows of three on a phone
       const shelf = (earned, left, nextN, btn, all, action) => {
-        const shown = earned.concat(all ? left : left.slice(0, nextN)), hidden = left.length - Math.min(nextN, left.length);
+        const next = left.slice(0, nextN), recent = earned.slice(Math.max(0, earned.length - (SHELF_MAX - next.length)));
+        const shown = all ? earned.concat(left) : recent.concat(next), hidden = earned.length + left.length - shown.length;
         return shown.map(btn).join("") + (hidden > 0 ? `<button class="badge badge-more" data-action="${action}" aria-expanded="${all}"><span>${all ? "−" : "+" + hidden}</span>${all ? "Show fewer" : "Show all"}</button>` : "");
       };
       const badgesEarned = BADGES.filter((b) => level >= b.level), achEarned = ACHIEVEMENTS.filter((a) => state.achievements[a.id]);
@@ -4549,7 +4553,7 @@
     function openFeedForm(note) {
       openSheet(`<form id="feedForm" class="auth" novalidate>
         <h2>Connect a calendar</h2>
-        <p class="muted" style="margin:0">Events will appear on Schedule and Week and update on their own. They're read-only and earn no XP.</p>
+        <p class="muted" style="margin:0">Events will appear in Today → By the hour and update on their own. They're read-only and earn no XP.</p>
         <label class="field">Name<input id="feedName" maxlength="40" value="Google Calendar" /></label>
         <label class="field">Subscription link<input id="feedUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…" required /></label>
         <p class="auth-msg" id="feedMsg" role="status">${esc(note || "")}</p>
@@ -6129,7 +6133,7 @@
       try { return localStorage.getItem(SWIPE_HINT_KEY) !== "done"; } catch (e) { return false; }
     }
     function swipeHintDone() { try { localStorage.setItem(SWIPE_HINT_KEY, "done"); } catch (e) { /* shows again */ } }
-    let weekPick = null, badgesAll = false, achAll = false;   // the day opened from the Week strip
+    let weekPick = undefined, badgesAll = false, achAll = false;   // the day opened from the Week strip
     let pvOverrides = {}, reschedFor = null, lastCompletion = null, completionToken = 0;
     // Smart compose: the suggestion on screen, and the optional AI helper (only when served by server.js on this computer).
     let suggestion = null, aiReady = false, aiTimer = null, aiAbort = null, lastShown = "";
@@ -6444,7 +6448,7 @@
           }
           case "badges-all": badgesAll = !badgesAll; render(); return;
           case "achs-all": achAll = !achAll; render(); return;
-          case "week-day": weekPick = weekPick === btn.dataset.day ? null : btn.dataset.day; render(); return;
+          case "week-day": weekPick = weekOpenDay(getToday()) === btn.dataset.day ? null : btn.dataset.day; render(); return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
             if (!idea) return;
