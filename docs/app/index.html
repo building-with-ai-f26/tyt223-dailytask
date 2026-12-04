@@ -1476,6 +1476,8 @@
     .wl-sample .kind-switch { margin: 0 auto; }
     .wl-note { margin: 16px 0 0; font-family: var(--hand); font-size: 18px; color: var(--muted); }
     @media (prefers-reduced-motion: reduce) { .wl-star { animation: none; opacity: .8; } }
+    .cal-setup { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .cal-setup .toolbar { margin: 10px 0 0; }
     /* ===== Dec 3 critique fixes ===== */
     /* Phones: difficulty is stars only (the word stays for screen readers), so card details fit on one line */
     @media (max-width: 640px) {
@@ -3293,17 +3295,21 @@
       const hasHolidays = state.events.some((e) => e.source === "holiday");
       const anytime = state.quests.filter((q) => !q.done && !q.time && q.day === today).map((q) => questCard(q, today))
         .concat(state.goals.filter((g) => !g.time && routineDue(g, today)).map((g) => goalCard(g, today))).join("");
-      return `<div class="toolbar">
-          ${account.status !== "off" ? '<button class="btn" data-action="feed-add">Connect a calendar</button>' : ""}
+      // Once a calendar is connected or imported, the day comes first and the setup buttons move to the bottom (Dec 3).
+      const hasCalendar = state.feeds.length > 0 || state.events.length > 0;
+      const tools = `<div class="toolbar">
+          ${account.status !== "off" ? `<button class="btn${hasCalendar ? " soft" : ""}" data-action="feed-add">${hasCalendar && state.feeds.length ? "Connect another calendar" : "Connect a calendar"}</button>` : ""}
           <button class="btn soft" data-action="import-ics">Import calendar (.ics)</button>
           <button class="btn soft" data-action="import-holidays">${hasHolidays ? "Update US holidays" : "Add US holidays"}</button>
           ${state.events.length ? '<button class="linkbtn" data-action="clear-events">Clear calendar events</button>' : ""}
-        </div>
-        ${feedsPanel()}
-        ${allDay}
+        </div>`;
+      const day = `${allDay}
         ${timeline || '<div class="empty">Nothing timed today. Add one like <b>coffee chat at 3pm</b>.</div>'}
         <h3 style="margin-top:16px">Anytime quests</h3>
         ${anytime || '<div class="muted">No untimed quests left today.</div>'}`;
+      return hasCalendar
+        ? `${day}<div class="cal-setup"><h3>Your calendars</h3>${feedsPanel()}${tools}</div>`
+        : `${tools}${feedsPanel()}${day}`;
     }
     // Chapter tabs that sit on top of the journal page.
     function profileTabs(active) {
@@ -3501,14 +3507,7 @@
           <label class="feed-toggle" style="white-space:normal"><input type="checkbox" data-setting="sound" ${state.sound ? "checked" : ""} /> Play a short chime when you finish a quest or level up</label>
           <p class="muted" style="margin:8px 0 0">Phones that support it also give a light buzz.</p>
         </div>
-        <div class="panel"><h3>Help, feedback &amp; privacy</h3>
-          <p class="muted" style="margin:-4px 0 10px">Take the tour again, or tell the builder what's working, what's confusing, or what you'd add.</p>
-          <ul class="link-list">
-            <li><button class="linkrow" data-action="tour-start">${px("compass", 18)}<span>Show me around again</span></button></li>
-            <li><button class="linkrow" data-action="feedback-open">${px("scroll", 18)}<span>Send feedback</span></button></li>
-            <li><a class="linkrow" href="../privacy.html" target="_blank" rel="noopener">${px("shield", 18)}<span>Privacy notice</span></a></li>
-          </ul>
-        </div>
+        ${helpPanel()}
         ${demoMode() ? `<details class="panel builder-tools"><summary>Builder tools</summary>
           <div class="toolbar" style="margin:10px 0 0">
             <button class="btn soft sm" data-action="next-day">Simulate next day</button>
@@ -5679,6 +5678,17 @@
       }
       return head + friendsPage(today) + "</div>";
     }
+    // Tour replay, feedback and privacy: in Settings when logged in, and on the sealed Profile for guests (who have no Settings).
+    function helpPanel() {
+      return `<div class="panel"><h3>Tour, help &amp; privacy</h3>
+          <p class="muted" style="margin:-4px 0 10px">Take the tour again, or tell the builder what's working, what's confusing, or what you'd add.</p>
+          <ul class="link-list">
+            <li><button class="linkrow" data-action="tour-start">${px("compass", 18)}<span>Show me around again</span></button></li>
+            <li><button class="linkrow" data-action="feedback-open">${px("scroll", 18)}<span>Send feedback</span></button></li>
+            <li><a class="linkrow" href="../privacy.html" target="_blank" rel="noopener">${px("shield", 18)}<span>Privacy notice</span></a></li>
+          </ul>
+        </div>`;
+    }
     function sealedProfile(avatars, heroStats) {
       const perks = [["sword", "Grow hero stats and earn badges"], ["trophy", "Unlock achievements and keep streaks"],
         ["clock", "Get quest reminders on your phone"], ["scroll", "Keep your quests on every device"]];
@@ -5693,6 +5703,7 @@
         </div>
         <div class="panel"><h3>Your avatar</h3><p class="muted" style="margin:-4px 0 10px">Pick your adventurer. More unlock with level badges.</p><div class="avatars">${avatars}</div></div>
         ${installPanel()}
+        ${helpPanel()}
         <div class="sealed-preview" aria-hidden="true" inert>
           <div class="panel" style="margin-top:0"><h3>Hero stats</h3><div class="hero-stats">${heroStats}</div></div>
         </div></div>`;

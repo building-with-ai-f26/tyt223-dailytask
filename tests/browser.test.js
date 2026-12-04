@@ -949,3 +949,29 @@ test("Dec 3 open items: cold flame, Wear it now, drawn pencil, empty stats line,
     return r;` });
   allTrue(out);
 });
+
+test("Schedule: setup buttons lead until a calendar is added, then the day comes first and setup moves to the bottom", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {};
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    state.events = []; todayMode = "schedule"; render(); await w(30);
+    const first = () => q("#view .page.tabbed").firstElementChild;
+    r.toolsFirst = first().classList.contains("toolbar") && !q("#view .cal-setup");
+    state.events = [{ id: 1, title: "Standup", date: getToday(), start: "09:00", end: "09:15", source: "ics" }]; render(); await w(30);
+    r.dayFirst = !first().classList.contains("toolbar") && !!q("#view .cal-setup .toolbar [data-action='import-ics']") && /Standup/.test(q("#view").textContent);
+    r.setupLast = q("#view .page.tabbed").lastElementChild.classList.contains("cal-setup");
+    return r;` });
+  allTrue(out);
+});
+
+test("Guests (signed out, sealed Profile) can still replay the tour and send feedback", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
+    const r = {};
+    r.signedOut = await until(() => account.status === "out");
+    closeSheet(); tab = "profile"; render(); await w(50);
+    r.sealed = !!q("#view .sealed");
+    r.tourLink = !!q('#view [data-action="tour-start"]') && !!q('#view [data-action="feedback-open"]');
+    return r;` });
+  allTrue(out);
+});
+
