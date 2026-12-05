@@ -17,14 +17,26 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     localStorage.clear();
     await until(() => !!q("#captureInput"));
     const sample = q('[data-action="welcome-sample"]'); if (sample) sample.click();
-    r.tourStarts = await until(() => !!q("#tour .tour-bubble") && q("#tour .tour-step").textContent === "Step 1 of 5");
+    r.tourStarts = await until(() => !!q("#tour .tour-bubble") && q("#tour .tour-step").textContent === "Step 1 of 8");
     r.tourPointsAtQuestBox = !!q("#tour .tour-spot:not([hidden])") && q("#tour h3").textContent === "Write a quest";
     q('#tour [data-tour="next"]').click(); await w(60);
     r.tourStep2 = q("#tour h3").textContent === "Tap Add";
     q('#tour [data-tour="back"]').click(); await w(60);
     r.tourBack = q("#tour h3").textContent === "Write a quest";
+    r.tourMentionsDifficulty = /easy.*medium.*hard/i.test(q("#tour p").textContent);
+    // the full tour walks through Schedule, Shop, Tavern and Profile, points at the replay link, then comes home
+    const seen = [];
+    for (let i = 0; i < 12 && q("#tour"); i++) { seen.push([q("#tour h3").textContent, tab, !q("#tour .tour-spot").hidden]); if (q("#tour h3").textContent === "Profile") break; q('#tour [data-tour="next"]').click(); await w(60); }
+    const at = (title) => seen.find((x) => x[0] === title) || [];
+    r.tourSchedule = at("Schedule")[1] === "week" && at("Schedule")[2] === true;
+    r.tourShop = at("Shop: real rewards")[1] === "shop" && at("Shop: real rewards")[2] === true;
+    r.tourTavern = at("Tavern: friends")[1] === "tavern" && at("Tavern: friends")[2] === true;
+    r.tourProfileReplay = at("Profile")[1] === "profile" && at("Profile")[2] === true && /Show me around again/.test(q("#tour p").textContent);
+    q('#tour [data-tour="back"]').click(); await w(60);
+    r.tourBackChangesTab = tab === "tavern";
     q('#tour [data-tour="skip"]').click(); await w(60);
     r.tourSkipped = !q("#tour") && /^seen:\\d+$/.test(localStorage.getItem("dailyquest.tour") || "");
+    r.tourEndsOnToday = tab === "today";
     r.sampleStartsAtLevel1 = state.lifetimeXp === 0 && levelOf(state.lifetimeXp) === 1;
     r.sampleBanner = !!q(".sample-banner [data-action='clear-sample']");
     r.addButtonLabelled = /Add/.test(q("#captureForm .addbtn").textContent);
@@ -250,6 +262,7 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
       players: [{ name: "Ana", avatar: "berry", status: "accepted", xp: 0, me: false, creator: true }, { name: "Sabrina", avatar: "mint", status: "invited", xp: 0, me: true, creator: false }] });
     await loadSocial();
     r.inviteAtTheDoor = await until(() => text().includes("Ana invited you to a feast") && !document.getElementById("tavernDot").hidden);
+    r.doorHasRedDot = !!q("#view h3 .att-dot") && [...document.querySelectorAll("#view h3")].find((h) => h.querySelector(".att-dot")).textContent.includes("Waiting at the door");
     q('[data-action="feast-accept"][data-id="2"]').click();
     // the feast runs from today until the end of the week (Monday 6:00 AM), so its length depends on the weekday
     const t = feastToday(), len = feastLength(__db.feasts[0]), G = len * 2;
@@ -274,6 +287,10 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
     __db.feasts[0].players[0].xp = G - 1;
     state.dayOffset = len + 1; q('[data-tab="tavern"]').click();
     r.collectButton = await until(() => !!q('[data-action="feast-claim"]'));
+    // the reward leads the card (above the table picture) with a red dot, like the tab
+    const ready = q(".feast-ready");
+    r.rewardFirst = !!ready && ready.contains(q('[data-action="feast-claim"]')) && !!ready.querySelector(".att-dot") && !document.getElementById("tavernDot").hidden
+      && !!(ready.compareDocumentPosition(q(".feast-art")) & Node.DOCUMENT_POSITION_FOLLOWING);
     const coins = state.spendableXp;
     q('[data-action="feast-claim"]').click();
     r.fullTable = await until(() => !sheet().hidden && sheet().textContent.includes("A full table!") && sheet().textContent.includes("+40 coins"));
@@ -343,7 +360,7 @@ test("A brand-new account gets the tour on its first login (e.g. after confirmin
   const out = await runInBrowser({ accounts: "fake", fake: "window.__newAccountTour = true;\n" + FAKE_FEASTS, driver: `
     const r = {};
     r.loggedIn = await until(() => account.user);
-    r.tourStarts = await until(() => !!document.getElementById("tour") && /Step 1 of 5/i.test(document.getElementById("tour").textContent), 5000);
+    r.tourStarts = await until(() => !!document.getElementById("tour") && /Step 1 of 8/i.test(document.getElementById("tour").textContent), 5000);
     r.noAccountStepWhenLoggedIn = !/Save your journal/.test(document.getElementById("tour").textContent);
     return r;` });
   allTrue(out);
@@ -1007,8 +1024,8 @@ test("Experiments (Dec 5): short tour, example chips, starter rewards, XP on car
     const r = {}; const real = window.posthog;
     const flags = (on) => { window.posthog = { getFeatureFlag(k) { return on.includes(k) ? "test" : "control"; }, capture() {}, onFeatureFlags() {}, identify() {}, reset() {} }; };
     await until(() => account.status === "out");
-    flags([]); r.longTour = tourSteps().length === 6;
-    flags(["tour-short"]); r.shortTour = tourSteps().length === 3 && /Add/.test(tourSteps()[0].body) && tourSteps()[2].account === true;
+    flags([]); r.longTour = tourSteps().length === 9;
+    flags(["tour-short"]); r.shortTour = tourSteps().length === 3 && /Add/.test(tourSteps()[0].body) && /Show me around again/.test(tourSteps()[1].body) && tourSteps()[2].account === true;
     flags([]); r.starterRewards = starterState(variant("starter-rewards-off") !== "test").rewards.length === 3;
     flags(["starter-rewards-off"]); r.noStarterRewards = starterState(variant("starter-rewards-off") !== "test").rewards.length === 0;
     state = starterState(); state.onboard = { hidden: true }; tab = "today";

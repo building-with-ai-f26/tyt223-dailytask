@@ -389,6 +389,7 @@
     .tour-step { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold-ink); font-weight: 700; }
     .tour-bubble h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 2px 0 4px; }
     .tour-bubble p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
+    .tour-replay { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; }
     .tour-foot { display: flex; align-items: center; gap: 8px; }
     .tour-dots { display: flex; gap: 4px; margin-right: auto; }
     .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
@@ -493,6 +494,11 @@
     .thanks { margin: 8px 0 0; font-family: var(--hand); font-size: 18px; color: var(--muted); text-align: center; line-height: 1.2; }
     .feast-actions { text-align: center; margin-top: 6px; }
     .feast > .btn { margin-top: 12px; width: 100%; }
+    /* The same red dot as the Tavern tab, beside the thing that lit it (user feedback Dec 5: the reward was hard to find). */
+    .att-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); margin-left: 7px; vertical-align: middle; position: relative; top: -1px; }
+    .feast-ready { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--gold-soft); box-shadow: inset 0 0 0 1px rgba(198,154,80,.55); text-align: center; }
+    .feast-ready p { margin: 0; font-family: var(--serif); font-size: 17px; color: var(--ink); }
+    .feast-ready .btn { width: 100%; }
     .feast-strip { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px;
       background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; }
     .feast-strip .muted { margin-left: auto; font-weight: 500; }
@@ -4204,19 +4210,27 @@
     // Step-by-step bubbles that point at the real controls while the rest of the screen dims. Shown once per
     // device after the welcome choice; "Show me around again" in Profile -> Settings replays it.
     const TOUR_KEY = "dailyquest.tour";
+    // Each step can open a tab first (tab, pmode), so the tour walks through the whole app (user feedback Dec 5:
+    // the old tour never showed the Shop or Tavern, or what to do there).
     const TOUR_STEPS = [
-      { sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>send the report friday 5pm</i>. DailyQuest works out the date, time and type for you." },
-      { sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date or choose <b>No date</b>." },
-      { sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone, swipe a quest right to move it to tomorrow.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP." },
-      { sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level; spend coins on real-life rewards in the <b>Shop</b>. The castle lights a window for each quest you finish today, and its flag rises with your streak." },
-      { sel: ".tabs nav", title: "Find your way", body: "<b>Schedule</b> shows your days ahead and your calendar. <b>Tavern</b> is for friends and feasts. <b>Profile</b> has your map, settings and <b>Add to Home Screen</b>.", above: true },
-      { title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
+      { id: "write", sel: "#captureForm .compose", title: "Write a quest", body: "Type it like a note, for example <i>send the report friday 5pm</i>. DailyQuest works out the date, time and type for you. End with <b>easy</b>, <b>medium</b> or <b>hard</b> to set how big it is; harder quests earn more XP." },
+      { id: "add", sel: "#captureForm .addbtn", title: "Tap Add", body: "Tap <b>+ Add</b> (or press Enter) to save it. Before adding, you can change the date, the difficulty, or choose <b>No date</b>." },
+      { id: "finish", sel: '#view [data-action="complete"]', title: "Finish it", body: "Tap the circle when you're done to earn XP. On a phone, swipe a quest right to move it to tomorrow. Finish what today needs and the day is cleared, light day or busy.", fallback: "Your quests appear here. Tap a quest's circle when it's done to earn XP. Finish what today needs and the day is cleared." },
+      { id: "level", sel: "#player, #miniHud", title: "Level up", body: "Every quest earns XP and coins. XP raises your level. The castle lights a window for each quest you finish today, and its flag rises with your streak of days kept up." },
+      { id: "schedule", tab: "week", sel: "#view .week-strip", title: "Schedule", body: "Your week at a glance. Tap a day to see what's planned. Further down you can connect Google, Outlook or school calendars, and your deadlines turn into quests." },
+      { id: "shop", tab: "shop", sel: "#rewardForm", title: "Shop: real rewards", body: "Add treats you'd actually enjoy, like a boba run or a movie night, and set a coin price. Finish quests, save up coins, then tap <b>Claim</b> and go enjoy it." },
+      { id: "tavern", tab: "tavern", sel: "#view .tav-hero, #view .feast, #view .sealed, #view .panel", title: "Tavern: friends", body: "Add friends with their friend code. Start a feast: each day you finish your list, you bring a dish. Fill the table together by Monday for coins and a badge. A red dot means something here needs you." },
+      { id: "profile", tab: "profile", pmode: "settings", sel: '#view [data-action="tour-start"]', title: "Profile", body: "Your map, trophies, avatar and settings live in Profile. Want this tour again? It's always here: <b>Show me around again</b>.", fallback: "Your map, trophies, avatar and settings live in Profile. Want this tour again? Profile has <b>Show me around again</b>." },
+      { id: "save", title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
     ];
     let tourAt = -1;
     // The first visible match (on phones Today shows the compact header instead of #player).
     function tourTarget(step) { return step.sel ? [...document.querySelectorAll(step.sel)].find((el) => el.getClientRects().length) || null : null; }
-    // Experiment "tour-short": write (with Add folded in), finish, save.
-    const TOUR_SHORT = [Object.assign({}, TOUR_STEPS[0], { body: TOUR_STEPS[0].body + " Then tap <b>+ Add</b>." }), TOUR_STEPS[2], TOUR_STEPS[5]];
+    // Experiment "tour-short": write (with Add folded in), finish, save; the last step says where to replay the full tour.
+    const tourStep = (id) => TOUR_STEPS.find((s) => s.id === id);
+    const TOUR_REPLAY = " <span class=\"tour-replay\">See everything any time: Profile → <b>Show me around again</b>.</span>";
+    const TOUR_SHORT = [Object.assign({}, tourStep("write"), { body: tourStep("write").body + " Then tap <b>+ Add</b>." }),
+      Object.assign({}, tourStep("finish"), { body: tourStep("finish").body + TOUR_REPLAY, fallback: tourStep("finish").fallback + TOUR_REPLAY }), tourStep("save")];
     function tourSteps() { return (variant("tour-short") === "test" ? TOUR_SHORT : TOUR_STEPS).filter((s) => !s.account || (account.status !== "off" && !account.user)); }
     function startTour() {
       if (modalOpen()) closeSheet();
@@ -4231,12 +4245,15 @@
       tourAt = -1;
       try { localStorage.setItem(TOUR_KEY, "seen:" + Date.now()); } catch (e) { /* will show again next time; harmless */ }
       const el = $("tour"); if (el) el.remove();
+      if (tab !== "today") { tab = "today"; render(); window.scrollTo(0, 0); }   // the tour ends where it started
       focusCapture();
       if (installAfterTour) { installAfterTour = false; setTimeout(() => askInstall("signup"), 400); }
     }
     function showTourStep() {
       const steps = tourSteps(), step = steps[tourAt];
       if (!step) return endTour("done");
+      const wantTab = step.tab || "today";
+      if (tab !== wantTab || (step.pmode && profileMode !== step.pmode)) { tab = wantTab; if (step.pmode) profileMode = step.pmode; render(); window.scrollTo(0, 0); }
       let el = $("tour");
       if (!el) { el = document.createElement("div"); el.id = "tour"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
       const target = tourTarget(step);
@@ -5229,8 +5246,9 @@
     function newsPanel() {
       const n = readNews(), items = (n.items || []).slice(0, 6);
       if (!items.length) return "";
+      const fresh = unseenNews() > 0;   // the dot shows this once; the tab dot goes out now that it's seen
       n.seen = Date.now(); writeNews(n);
-      return `<div class="panel"><h3>Tavern news</h3><ul class="news">${items.map((i) => `<li><span>${esc(i.text)}</span><span class="muted">${esc(ago(i.t))}</span></li>`).join("")}</ul></div>`;
+      return `<div class="panel"><h3>Tavern news${fresh ? '<i class="att-dot" aria-label="New"></i>' : ""}</h3><ul class="news">${items.map((i) => `<li><span>${esc(i.text)}</span><span class="muted">${esc(ago(i.t))}</span></li>`).join("")}</ul></div>`;
     }
     // A red dot on the Tavern tab while a friend request or feast invitation waits, or a feast reward is ready.
     function tavernNeedsYou() {
@@ -5748,10 +5766,12 @@
           <div class="feast-meta"><span><b>${t.total}</b> / ${t.goal} dishes together</span><span>${t.full ? "A full table!" : left + (left === 1 ? " more dish" : " more dishes") + " to a full table"}</span></div>
           <p class="thanks">${esc(feastThanks(players))}.${phase === "active" ? " Keep it going!" : ""}</p>` +
           (phase === "active" && invited.length ? `<p class="feast-note">${names(invited)} can still join this week.</p>` : "");
-        if (phase === "over") below += `<button class="btn" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward</button>`;
       }
+      // A finished feast leads with its reward, so it's the first thing seen when the red dot brings you here.
+      const ready = phase === "over" ? `<div class="feast-ready"><p>Your reward is ready<i class="att-dot" aria-hidden="true"></i></p>
+        <button class="btn" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward</button></div>` : "";
       return `<div class="feast"><div class="feast-head"><b>Feast with ${names(others) || "friends"}</b><span class="muted">${when}${phase === "active" || phase === "scheduled" ? `<button class="feast-help" data-action="how-feast" data-id="${f.id}" aria-label="How feast days work">?</button>` : ""}</span></div>
-        ${feastTableArt(t, players)}${below}</div>`;
+        ${ready}${feastTableArt(t, players)}${below}</div>`;
     }
     // The top of the Tavern: the tavern picture, or the feast table while you're in one.
     function feastTop(today) {
@@ -5878,7 +5898,7 @@
         return `<div class="friend-row">${face(host.avatar)}<div><div class="feed-name">${esc(host.name || "A friend")} invited you to a quest</div><div class="feed-meta">${esc(s.name)} · ${esc(nice(String(s.day), { weekday: "short", month: "short", day: "numeric" }))}</div></div>
           <button class="btn sm" data-action="share-accept" data-id="${Number(s.id)}">Accept</button><button class="linkbtn" data-action="share-decline" data-id="${Number(s.id)}">Decline</button></div>`;
       }).join("");
-      const requests = incoming.length || outgoing.length || invites.length || sharedRows ? `<div class="panel"><h3>Waiting at the door</h3>${inviteRows}${sharedRows}
+      const requests = incoming.length || outgoing.length || invites.length || sharedRows ? `<div class="panel"><h3>Waiting at the door${incoming.length || invites.length || sharedRows ? '<i class="att-dot" aria-label="Needs your answer"></i>' : ""}</h3>${inviteRows}${sharedRows}
         ${incoming.map((x) => `<div class="friend-row">${face(x.avatar)}<div><div class="feed-name">${esc(x.name)}</div><div class="feed-meta">Level ${Number(x.level) || 1} · wants to join your table</div></div>
           <button class="btn sm" data-action="friend-accept" data-id="${x.id}">Accept</button><button class="linkbtn" data-action="friend-decline" data-id="${x.id}">Decline</button></div>`).join("")}
         ${outgoing.map((x) => `<div class="friend-row">${face(x.avatar)}<div><div class="feed-name">${esc(x.name)}</div><div class="feed-meta">Request sent · waiting for them to accept</div></div>
