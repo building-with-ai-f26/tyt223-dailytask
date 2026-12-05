@@ -8,7 +8,7 @@
 - **Try it:** https://building-with-ai-f26.github.io/tyt223-dailytask/app/
 - **Course:** Building with AI, NYU Stern, Fall 2026
 
-![DailyQuest's quest journal on a laptop: a pixel landscape header with level, coins and badges, an index-tab menu, and Today's Quests as parchment entries](./docs/journal-desktop.png)
+![DailyQuest's quest journal on a laptop: a castle header with level, coins and streak, a leather tab menu, and Today's Quests as handwritten parchment cards](./docs/journal-desktop.jpg)
 
 ## Why it exists
 

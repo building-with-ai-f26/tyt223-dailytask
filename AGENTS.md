@@ -32,7 +32,7 @@
 | `supabase/limits.sql` | Database safety rules: each save at most 1 MB, push addresses must be https |
 | `supabase/schema.sql`, `supabase/README.md` | The `saves` table and its Row Level Security policies, and the click-by-click Supabase setup and test guide |
 | `docs/index.html` | Public Product Page: pitch, living PRD and weekly build log. Has its own PostHog snippet |
-| `docs/journal-desktop.png`, `docs/journal-phone.png` | Current screenshots (sample data) used on the Product Page and README |
+| `docs/journal-desktop.jpg`, `docs/journal-phone.jpg` | Current screenshots (sample data, Dec 5) used on the Product Page and README; the older `.png` pair is the pre-Dec 5 look |
 | `docs/holiday.png`, `docs/holiday2.png`, `docs/prototype.png` | Earlier screenshots kept for the build log (pre-redesign) |
 | `PRODUCT.md` | Product context for design work (users, positioning, constraints); read by the Impeccable plugin |
 | `.impeccable/config.json` | Impeccable design-hook settings (`config.local.json` is per-developer and ignored) |
