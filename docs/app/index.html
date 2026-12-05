@@ -379,19 +379,21 @@
     /* Guided tour */
     #tour { position: fixed; inset: 0; z-index: 90; }
     .tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 9999px rgba(24, 19, 14, .62); transition: all .25s ease; pointer-events: none; }
+    .tour-dim { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #tour.two-holes .tour-spot { box-shadow: 0 0 0 3px var(--gold); }   /* the SVG dims instead, with a second hole for the tab */
     #tour:has(.tour-spot[hidden]) { background: rgba(24, 19, 14, .62); }
     .tour-bubble { position: fixed; padding: 14px 16px 12px; border: 1px solid var(--gold); border-radius: 12px; background: linear-gradient(#FFFBF3, var(--gold-soft)); color: var(--ink);
       box-shadow: inset 0 0 0 3px #FFFBF3, inset 0 0 0 4px rgba(198, 154, 80, .4), 0 10px 30px rgba(0, 0, 0, .3); --arrow: 50%; }
     .tour-bubble::before { content: ""; position: absolute; top: -8px; left: var(--arrow); width: 14px; height: 14px; margin-left: -7px; background: #FFFBF3; border-left: 1px solid var(--gold); border-top: 1px solid var(--gold); transform: rotate(45deg); }
     .tour-bubble.up::before { top: auto; bottom: -8px; transform: rotate(225deg); background: var(--gold-soft); }
     .tour-bubble.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(320px, calc(100vw - 24px)); }
-    .tour-bubble.center::before { display: none; }
+    .tour-bubble.center::before, .tour-bubble.no-arrow::before { display: none; }
     .tour-step { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold-ink); font-weight: 700; }
     .tour-bubble h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 2px 0 4px; }
     .tour-bubble p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
     .tour-where { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 6px; padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--accent); color: #FFF8EC; font-size: 12px; font-weight: 600; }
-    .tour-tabring { position: fixed; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 2px var(--gold), 0 0 16px 4px rgba(246, 195, 92, .65); background: rgba(255, 248, 236, .14); animation: tabring 1.1s ease-in-out 3; }
-    @keyframes tabring { 50% { box-shadow: 0 0 0 3px #F6C35C, 0 0 24px 8px rgba(246, 195, 92, .85); } }
+    .tour-tabring { position: fixed; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 3px #F6C35C, 0 0 18px 6px rgba(246, 195, 92, .8); animation: tabring 1s ease-in-out infinite; }
+    @keyframes tabring { 50% { box-shadow: 0 0 0 4px #FBE9A8, 0 0 28px 12px rgba(246, 195, 92, .95); } }
     @media (prefers-reduced-motion: reduce) { .tour-tabring { animation: none; } }
     .tour-replay { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; }
     .tour-foot { display: flex; align-items: center; gap: 8px; }
@@ -1419,12 +1421,15 @@
     .icon-opt { display: grid; place-items: center; height: 56px; border: 1px solid var(--border); border-radius: 4px; background: #FFFDF8; cursor: pointer; }
     .icon-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: #EEF4EF; }
     .map-line { display: flex; align-items: center; gap: 6px; margin: -4px 0 4px; }
-    .ideas-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 12px 0 6px; }
+    .ideas-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0 6px; }
     .idea-row { display: grid; grid-template-columns: 1fr 92px 44px; gap: 6px; align-items: center; margin-bottom: 6px; }
     .idea-row input { width: 100%; }
     .chips.reward-ideas { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
     .reward-ideas .chip { display: inline-flex; align-items: center; gap: 6px; }
-    .reward-ideas .idea-shuffle { color: var(--accent); font-weight: 600; }
+    .ideas-tools { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+    .idea-shuffle { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; }
+    .idea-shuffle::after { content: ""; position: absolute; inset: -8px; }   /* 44px tap area */
+    .idea-shuffle:hover { background: var(--accent-soft); }
     .reward-ideas .idea-cost { display: inline-flex; align-items: center; gap: 2px; font-family: var(--sans); font-size: 12px; color: #8A6424; font-variant-numeric: lining-nums tabular-nums; }
     @media (max-width: 1023px) { .analytics-note { padding: 0 56px; font-size: 12px; white-space: nowrap; } }   /* clear of the thumb quill; one line */
     /* Desktop: the reading column stays narrow enough that XP sits near the quest title */
@@ -3595,9 +3600,9 @@
             <input style="flex:1 1 90px;width:auto" id="rCost" type="number" min="1" step="1" placeholder="Coins" required aria-label="Coin price" />
             <button class="btn">Add</button>
           </form>
-          ${variant("reward-ideas-hidden") === "test" ? "" : `<div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
+          ${variant("reward-ideas-hidden") === "test" ? "" : `<div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><span class="ideas-tools">${rewardIdeasLeft(state) > 4 ? `<button type="button" class="idea-shuffle" data-action="ideas-shuffle" aria-label="Show other ideas" title="Show other ideas">${SHUFFLE_SVG}</button>` : ""}<button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></span></div>
           ${rewardIdeas(state).length ? `
-          <div class="chips reward-ideas">${rewardIdeas(state, 4, ideaPage).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}${rewardIdeasLeft(state) > 4 ? `<button type="button" class="chip idea-shuffle" data-action="ideas-shuffle" aria-label="Show other ideas">${SHUFFLE_SVG}Other ideas</button>` : ""}</div>` : ""}`}
+          <div class="chips reward-ideas">${rewardIdeas(state, 4, ideaPage).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}`}
         </div>
         <h3 style="margin-top:18px">Power-ups</h3>
         ${featureOpen(state, "gear") ? `<div class="shop">${shieldItem}</div>` : lockedFeature("gear", `<div class="shop">${shieldItem}</div>`)}
@@ -4294,16 +4299,28 @@
       const step = tourSteps()[tourAt], target = step ? tourTarget(step) : null;
       const spot = el.querySelector(".tour-spot"), bubble = el.querySelector(".tour-bubble"), ring = el.querySelector(".tour-tabring");
       const tabBtn = ring && [...document.querySelectorAll('.tabs nav [data-tab="' + tab + '"]')].find((b) => b.getClientRects().length);
-      if (ring && tabBtn) { const t = tabBtn.getBoundingClientRect(); Object.assign(ring.style, { left: t.left + 2 + "px", top: t.top + 2 + "px", width: t.width - 4 + "px", height: t.height - 4 + "px" }); }
+      let tr = null;
+      if (ring && tabBtn) { tr = tabBtn.getBoundingClientRect(); Object.assign(ring.style, { left: tr.left + "px", top: tr.top + "px", width: tr.width + "px", height: tr.height + "px" }); }
       else if (ring) ring.hidden = true;
       if (!target || !spot) return;
       const r = target.getBoundingClientRect(), pad = 6;
       Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+      // Two lit holes (the item and the tab we moved to) need an SVG mask; one hole uses the spot's own shadow.
+      el.classList.toggle("two-holes", !!tr);
+      const old = el.querySelector(".tour-dim"); if (old) old.remove();
+      if (tr) {
+        const hole = (x, y, w, h, rr) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rr}" fill="#000"/>`;
+        el.insertAdjacentHTML("afterbegin", `<svg class="tour-dim" aria-hidden="true"><defs><mask id="tourMask"><rect width="100%" height="100%" fill="#fff"/>${hole(r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2, 14)}${hole(tr.left, tr.top, tr.width, tr.height, 12)}</mask></defs><rect width="100%" height="100%" fill="rgba(24,19,14,.62)" mask="url(#tourMask)"/></svg>`);
+      }
       const bw = Math.min(320, window.innerWidth - 24), left = Math.max(12, Math.min(window.innerWidth - bw - 12, r.left + r.width / 2 - bw / 2));
       bubble.style.width = bw + "px"; bubble.style.left = left + "px";
-      const below = !step.above && r.bottom + 16 + bubble.offsetHeight < window.innerHeight;
-      bubble.style.top = (below ? r.bottom + 14 : Math.max(12, r.top - 14 - bubble.offsetHeight)) + "px";
+      // Never over the phone's bottom tab bar (it covered the lit Tavern tab).
+      const bar = [...document.querySelectorAll(".tabs nav")].find((n) => n.getClientRects().length), barTop = bar ? bar.getBoundingClientRect().top : 0;
+      const floor = barTop > window.innerHeight / 2 ? barTop - 10 : window.innerHeight - 12, h = bubble.offsetHeight;
+      const below = !step.above && r.bottom + 14 + h <= floor, above = r.top - 14 - h >= 12;
+      bubble.style.top = (below ? r.bottom + 14 : above ? r.top - 14 - h : Math.max(12, floor - h)) + "px";
       bubble.classList.toggle("up", !below);
+      bubble.classList.toggle("no-arrow", !below && !above);
       bubble.style.setProperty("--arrow", Math.max(18, Math.min(bw - 18, r.left + r.width / 2 - left)) + "px");
     }
     function tourClick(e) {
