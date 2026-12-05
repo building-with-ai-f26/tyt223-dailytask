@@ -230,6 +230,7 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
   const out = await runInBrowser({ accounts: "fake", fake: FAKE_FEASTS, driver: `
     const r = {}; const text = () => q("#view").textContent; const sheet = () => document.getElementById("sheetOverlay");
     window.confirm = () => true;   // "Cancel this feast?" would otherwise wait forever in a headless browser
+    feastToday = () => getToday();   // run the same at any hour; the 6 AM feast-day rollover is checked in feasts.test.js
     q('[data-tab="tavern"]').click();
     r.tavernPicture = await until(() => !!q(".tav-hero svg.tav-art.pixel") && text().includes("Gather your friends"));
     r.tavernBanner = q(".tav-hero .px-banner").textContent === "The Sprout & Tankard";
@@ -996,6 +997,33 @@ test("Experiments: PostHog flags switch the welcome order, checklist, mic and re
     flags([]); tab = "today"; render(); r.checklistShown = !!checklistCard();
     asked.length = 0;
     flags(["checklist-hidden"]); r.checklistHidden = checklistCard() === "";
+    window.posthog = real;
+    return r;` });
+  allTrue(out);
+});
+
+test("Experiments (Dec 5): short tour, example chips, starter rewards, XP on cards, Move all at 1 overdue, friend step early", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "fake", fake: FAKE_SIGNED_OUT, driver: `
+    const r = {}; const real = window.posthog;
+    const flags = (on) => { window.posthog = { getFeatureFlag(k) { return on.includes(k) ? "test" : "control"; }, capture() {}, onFeatureFlags() {}, identify() {}, reset() {} }; };
+    await until(() => account.status === "out");
+    flags([]); r.longTour = tourSteps().length === 6;
+    flags(["tour-short"]); r.shortTour = tourSteps().length === 3 && /Add/.test(tourSteps()[0].body) && tourSteps()[2].account === true;
+    flags([]); r.starterRewards = starterState(variant("starter-rewards-off") !== "test").rewards.length === 3;
+    flags(["starter-rewards-off"]); r.noStarterRewards = starterState(variant("starter-rewards-off") !== "test").rewards.length === 0;
+    state = starterState(); state.onboard = { hidden: true }; tab = "today";
+    flags([]); render(); r.examplesShown = !!q("#view .examples");
+    flags(["examples-hidden"]); render(); r.examplesHidden = !q("#view .examples");
+    const t = getToday();
+    const late = addQuest(state, { name: "Late one", category: "Personal", difficulty: "Medium", date: t, dateType: "due" }, t); late.dueDate = addDays(t, -2);
+    flags([]); render();
+    r.xpShownByDefault = /\\+25 XP/.test(q("#view .qcard .reward").textContent);
+    r.noMoveAllAtOne = !q("#view .overdue-bar");
+    flags(["xp-hidden", "move-all-one"]); render();
+    r.xpHidden = !/XP/.test(q("#view .qcard .reward").textContent) && !!q("#view .qcard .reward .xp-stars");
+    r.moveItAtOne = !!q("#view .overdue-bar") && /Move it to tomorrow/.test(q("#view .overdue-bar").textContent) && q("#view .overdue-bar span").textContent === "1 overdue quest";
+    r.normalOrder = onboardSteps(state, 0, false, false).map((s) => s.id).join() === "quests,calendar,reward,friend,install";
+    r.friendSecond = onboardSteps(state, 0, false, true).map((s) => s.id).join() === "quests,friend,calendar,reward,install";
     window.posthog = real;
     return r;` });
   allTrue(out);

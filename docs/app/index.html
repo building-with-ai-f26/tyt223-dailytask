@@ -2902,9 +2902,9 @@
     function rewardArt(r) { return SPRITES[r.art] ? r.art : LEGACY_REWARD_ART[r.emoji] || "gift"; }
     // A fresh journal starts with three rewards so the reward loop works with no setup (they can be edited or deleted).
     const STARTER_REWARDS = [["Fancy coffee", 150], ["TV episode", 150], ["Takeout dinner", 400]];
-    function starterState() {
+    function starterState(rewards = true) {
       const s = newState();
-      STARTER_REWARDS.forEach(([n, c]) => addReward(s, n, c));
+      if (rewards) STARTER_REWARDS.forEach(([n, c]) => addReward(s, n, c));
       return s;
     }
     // One-tap ideas for the Shop (testers found inventing a reward felt like more work). Prices match the sample journal.
@@ -3172,6 +3172,13 @@
       "checklist-hidden": "No Getting-started checklist on Today",
       "mic-hidden": "No microphone in the quest box",
       "reward-ideas-hidden": "No one-tap reward ideas in the Shop",
+      // Dec 5 (built ahead of the ad campaign; judged by days cleared, days kept up, overdue and coming back):
+      "tour-short": "A 3-step tour (write, finish, save) instead of 6",
+      "examples-hidden": "A fresh journal shows no example quests to tap",
+      "starter-rewards-off": "A fresh journal starts with an empty Shop (no three starter rewards)",
+      "xp-hidden": "Open quest cards show no XP number until they're done",
+      "move-all-one": "Move all to tomorrow shows from 1 overdue quest instead of 2",
+      "friend-step-early": "The Getting-started checklist asks to invite a friend second instead of fourth",
     };
     function variant(key) {
       try {
@@ -3203,7 +3210,7 @@
           <span class="qname">${esc(q.name)}</span>
           <span class="qmeta">${extras}${metaHtml(q)}</span>
         </button>
-        ${!q.done && hardCapped(state, q, today) ? `<div class="reward capped" title="You've finished ${HARD_FULL_PER_DAY} Hard quests today; more pay Medium XP until tomorrow">+${questXpToday(state, q, today)} XP${xpStars(q)}</div>` : `<div class="reward">+${q.done ? q.xpEarned : questXp(q)} XP${xpStars(q)}</div>`}
+        ${!q.done && hardCapped(state, q, today) && xpShown() ? `<div class="reward capped" title="You've finished ${HARD_FULL_PER_DAY} Hard quests today; more pay Medium XP until tomorrow">+${questXpToday(state, q, today)} XP${xpStars(q)}</div>` : `<div class="reward">${q.done || !xpShown() ? "" : "+" + questXp(q) + " XP"}${q.done ? "+" + q.xpEarned + " XP" : ""}${xpStars(q)}</div>`}
         ${q.done ? "" : `<button class="resched-btn ${reschedFor === q.id ? "on" : ""}" data-action="resched-menu" data-id="${q.id}" aria-expanded="${reschedFor === q.id}" aria-label="Reschedule ${esc(q.name)}" title="Move to another day">${px("arrow", 16)}</button>`}
         ${!q.done && reschedFor === q.id ? `<div class="resched-row">
           <span class="muted">Move to</span>
@@ -3213,6 +3220,8 @@
         </div>` : ""}
       </article>`;
     }
+    // Experiment "xp-hidden": open cards keep their difficulty stars but no XP number (the finish still shows "+N XP").
+    function xpShown() { return variant("xp-hidden") !== "test"; }
     function goalCard(g, today) {
       const count = goalWeekCount(g, today);
       const finished = g.days ? g.log.some((l) => l.date === today) : count >= g.target;
@@ -3229,7 +3238,7 @@
           <span class="qname">${esc(g.name)}</span>
           <span class="qmeta">${late}${pips}${progress}<span class="pill">${px("repeat", 13)}${esc(repeatLabel(g))}</span>${time}${metaHtml(g)}</span>
         </button>
-        <div class="reward">+${questXp(g)} XP${xpStars(g)}</div>
+        <div class="reward">${xpShown() ? "+" + questXp(g) + " XP" : ""}${xpStars(g)}</div>
       </article>`;
     }
     function sortKey(entry, today) {
@@ -3260,7 +3269,8 @@
       const weekly = state.goals.filter((g) => !g.days);
       const cardFor = (e) => e.kind === "quest" ? questCard(e.item, today) : goalCard(e.item, today);
       const overdueN = entries.filter((e) => e.kind === "quest" && isOverdue(e.item, today)).length;
-      const overdueBar = overdueN >= 2 ? `<div class="overdue-bar">${px("calendar", 16)}<span>${overdueN} overdue quests</span><button class="linkbtn" data-action="move-overdue">Move all to tomorrow</button></div>` : "";
+      const moveAllAt = overdueN >= 1 && variant("move-all-one") === "test" ? 1 : 2;   // experiment "move-all-one"
+      const overdueBar = overdueN >= moveAllAt ? `<div class="overdue-bar">${px("calendar", 16)}<span>${overdueN} overdue ${overdueN === 1 ? "quest" : "quests"}</span><button class="linkbtn" data-action="move-overdue">${overdueN === 1 ? "Move it to tomorrow" : "Move all to tomorrow"}</button></div>` : "";
       const hint = entries.some((e) => e.kind === "quest") && swipeHintDue()
         ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to move it to tomorrow (a routine: skip today), <b>left</b> to delete it.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
       // Quests added with "No date" sit in their own Anytime group under the dated ones, so "due today" and "whenever" don't blur.
@@ -3284,6 +3294,7 @@
     const EXAMPLE_QUESTS = ["send the report friday 5pm", "coffee with Sam thursday 3pm", "gym 3 times a week"];
     function emptyJournal() {
       if (state.sample || state.quests.length + state.goals.length > 0) return "";
+      if (variant("examples-hidden") === "test") return "";
       return `<div class="examples" aria-label="Example quests"><p class="muted">Not sure what to write? Tap one to try it:</p>
         ${EXAMPLE_QUESTS.map((t) => `<button class="chip example" data-action="try-example" data-text="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
     }
@@ -3291,15 +3302,17 @@
     // ---------- Getting started (Today, for a real journal) ----------
     // Four first steps; each is checked from what the player actually did. Finishing all four pays ONBOARD_COINS once.
     const ONBOARD_COINS = 50;
-    function onboardSteps(s, friendCount, installed) {
+    function onboardSteps(s, friendCount, installed, friendFirst) {
       const ob = s.onboard || {};
-      return [
+      const steps = [
         { id: "quests", label: "Add 3 quests", done: (ob.added || 0) >= 3 || s.quests.length + s.goals.length >= 3, action: "onboard-quests", button: "Add one" },
         { id: "calendar", label: "Connect your calendar", done: (s.feeds || []).length > 0, action: "onboard-calendar", button: "Connect" },
         { id: "reward", label: "Set a reward for yourself", done: !!ob.reward, action: "onboard-reward", button: "Set one" },
         { id: "friend", label: "Invite a friend", done: !!ob.friend || friendCount > 0, action: "onboard-friend", button: "Invite" },
         { id: "install", label: "Add DailyQuest to your home screen", done: !!ob.installed || !!installed, action: "get-app", button: "Add" },
       ];
+      if (friendFirst) steps.splice(1, 0, steps.splice(3, 1)[0]);   // experiment "friend-step-early": quests, friend, calendar, reward, install
+      return steps;
     }
     let obExpanded = false;
     function checklistCard() {
@@ -3308,7 +3321,7 @@
       if (state.quests.length + state.goals.length === 0 && !(ob.added > 0)) return "";   // an empty journal starts with the example quests instead
       if (variant("checklist-hidden") === "test") return "";
       const friends = (social.friends || []).filter((x) => x.status === "accepted" || (x.status === "pending" && !x.incoming)).length;
-      const steps = onboardSteps(state, friends, isInstalled()), n = steps.filter((s) => s.done).length;
+      const steps = onboardSteps(state, friends, isInstalled(), variant("friend-step-early") === "test"), n = steps.filter((s) => s.done).length;
       if (n === steps.length) {
         state.onboard = Object.assign({}, ob, { paid: true });
         state.spendableXp += ONBOARD_COINS;
@@ -3919,8 +3932,10 @@
       const desktop = !window.matchMedia || window.matchMedia("(hover: hover)").matches;
       if (tab === "today" && desktop && !modalOpen() && $("templateForm").hidden) input().focus({ preventScroll: true });
     }
+    let renderedDay = "";   // a new day since the last render (the app was left open overnight) redraws on return
     function render() {
       const today = getToday();
+      renderedDay = today;
       // Before rollOver, which erases which days had leftovers. Settling again from the stored save gives the same answer,
       // so it's saved with the next change, except when a shield was spent.
       const settled = settleStreak(state, today);
@@ -4127,7 +4142,7 @@
           body: `Keep DailyQuest one tap away. ${INSTALL_WHY}<br><button class="btn" style="margin-top:12px" data-action="get-app" data-where="first-quest">${installPrompt ? "Install DailyQuest" : "Add to home screen"}</button>`, button: "Later" });
       }
       if (checkDayCleared(state, today)) {
-        track("day_cleared");
+        track("day_cleared", { done: doneOn(state, today), streak: currentStreak(state, today), sample: !!state.sample });   // counts only
         // Any cleared day gets the full celebration: a light day finished is a full win (PRODUCT.md principle 6).
         const streak = currentStreak(state, today), later = anytimeOpen(state, today);
         // The first-quest card already celebrates: one card, not two.
@@ -4200,7 +4215,9 @@
     let tourAt = -1;
     // The first visible match (on phones Today shows the compact header instead of #player).
     function tourTarget(step) { return step.sel ? [...document.querySelectorAll(step.sel)].find((el) => el.getClientRects().length) || null : null; }
-    function tourSteps() { return TOUR_STEPS.filter((s) => !s.account || (account.status !== "off" && !account.user)); }
+    // Experiment "tour-short": write (with Add folded in), finish, save.
+    const TOUR_SHORT = [Object.assign({}, TOUR_STEPS[0], { body: TOUR_STEPS[0].body + " Then tap <b>+ Add</b>." }), TOUR_STEPS[2], TOUR_STEPS[5]];
+    function tourSteps() { return (variant("tour-short") === "test" ? TOUR_SHORT : TOUR_STEPS).filter((s) => !s.account || (account.status !== "off" && !account.user)); }
     function startTour() {
       if (modalOpen()) closeSheet();
       tab = "today"; todayMode = "quests"; render();
@@ -4286,6 +4303,14 @@
     let installAfterTour = false;
     // A gentle home-screen nudge on Today from the third day someone opens the app (user testing: hard to find).
     let visitDays = 0;
+    // Once per day per device: how the day looks when it starts (counts only). With day_cleared this is what experiments
+    // are judged by under "done, not more": days cleared, days kept up, overdue, and people coming back.
+    function trackDayOpened() {
+      const today = getToday();
+      try { if (localStorage.getItem("dailyquest.dayOpened") === today) return; localStorage.setItem("dailyquest.dayOpened", today); } catch (e) { return; }
+      track("day_opened", { due: openToday(state, today), anytime: anytimeOpen(state, today), overdue: state.quests.filter((q) => isOverdue(q, today)).length,
+        streak: currentStreak(state, today), visit_days: visitDays, sample: !!state.sample });
+    }
     function countVisit() {
       try {
         const d = dateStr(new Date()), v = JSON.parse(localStorage.getItem("dailyquest.visits") || '{"days":0,"last":""}');
@@ -6485,7 +6510,7 @@
           }
           case "welcome-fresh":
             track("welcome_choice", { choice: "fresh" });
-            resetTo(starterState());
+            resetTo(starterState(variant("starter-rewards-off") !== "test"));
             closeSheet();
             maybeStartTour();
             break;
@@ -6826,7 +6851,7 @@
             break;
           case "reset-empty":
             if (!confirm("Delete all quests, XP, rewards, and calendar events?")) return;
-            resetTo(starterState());
+            resetTo(starterState(variant("starter-rewards-off") !== "test"));
             break;
         }
         save();
@@ -6989,6 +7014,7 @@
       watchHud();
       setupMic();
       render();
+      trackDayOpened();
       catchUpLandmarks();
       focusCapture();   // desktop only: phones wait for a tap, so the keyboard and template chips stay away
       backFromLogin = /[?&](code|error_description)=|access_token=/.test(location.search + location.hash);
@@ -7011,7 +7037,7 @@
         track("opened_as_app");
         if (!(state.onboard || {}).installed) { state.onboard = Object.assign({}, state.onboard, { installed: true }); save(); render(); }
       }
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud().then(pullInbox); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshFromCloud().then(pullInbox).then(() => { if (renderedDay !== getToday() && !modalOpen()) render(); trackDayOpened(); }); refreshDueFeeds(FEED_OPEN_AGE); loadSocial(5 * 60 * 1000); } });
       setInterval(() => refreshDueFeeds(FEED_BACKGROUND_AGE), 15 * 60 * 1000);
       window.addEventListener("online", () => { if (account.user && readMeta().pending) pushNow(); });
       window.addEventListener("resize", placeTour);
