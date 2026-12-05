@@ -430,3 +430,8 @@ test("pixelPaths merges same-colour runs into one path per colour", () => {
   assert.equal(out, '<path fill="#111" d="M0 0h2v1h-2z"/><path fill="#222" d="M2 0h1v1h-1zM1 1h2v1h-2z"/>');
 });
 
+
+test("overdue label: 'Due yesterday' for yesterday, 'Was due <date>' for older", () => {
+  assert.equal(app.lateLabel(day(-1), TODAY), "Due yesterday");
+  assert.match(app.lateLabel(day(-5), TODAY), /^Was due [A-Z][a-z]{2} \d{1,2}$/);
+});

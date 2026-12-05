@@ -1559,6 +1559,39 @@
     .save-bar { background: #EAD9B2; box-shadow: inset 0 1px 1px rgba(90, 60, 20, .2); }   /* the empty track shows, not just a dot */
     .closest-tag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 9px; font: 700 11px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #6B4A12; background: #FBEFD3; border: 1px solid #C69A50; border-radius: 2px; }
     /* Desktop: the sidebar carries the boss and the next landmark under the tabs */
+    /* ===== Dec 5 review ===== */
+    /* Template chips only while the empty quest box is focused; hidden once a preview shows */
+    #quickAdd:has(#preview:not([hidden])) #chips { display: none; }
+    /* Keyboard users see where the quest box is (inputs drop the default outline) */
+    #captureForm .compose:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* One ink for every finish circle: colour rings read as status; the category has its icon and word */
+    .qcard .circle:not(:disabled):not(.sealing) { border-color: #8A7558; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px rgba(138, 117, 88, .22); }
+    .qcard .circle:not(:disabled):not(.sealing):hover { background: #F3E9D8; }
+    /* Overdue: red ink, no filled ribbon */
+    .page .qmeta .pill.red, .featured .qmeta .pill.red { background: none; color: var(--danger); clip-path: none; padding: 0; font-weight: 700; text-transform: none; letter-spacing: 0; font-size: 13px; }
+    /* Phones: the move arrow shares the details line, so a one-line quest is two short lines, not three */
+    @media (max-width: 520px) {
+      .page .qcard { row-gap: 2px; }
+      .page .qcard .resched-btn { min-height: 0; height: 24px; padding: 0 4px; margin: -2px -6px -10px 0; }
+      .page .qcard .resched-btn::after { inset: -10px -6px; }
+    }
+    /* Feast card: the title stays on one line (the dates wrap under it); totals line up on one baseline */
+    .feast-head { flex-wrap: wrap; row-gap: 2px; }
+    .feast-head b { flex: 1 0 auto; }
+    .feast-meta { align-items: baseline; }
+    .feast-meta span:last-child { margin-left: auto; text-align: right; }
+    /* Shop on phones: the slim bar already shows the coins */
+    @media (max-width: 1023px) { body[data-screen="shop"] .board-head .counters { display: none; } }
+    #miniHud .mh-xp { font-family: var(--sans); font-size: 12px; color: #E9D7B0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    /* Shop form: name, price and Add stay on one row */
+    #rewardForm { flex-wrap: nowrap !important; }
+    #rewardForm input { min-width: 0; }
+    #rewardForm #rName { flex: 2 1 0 !important; }
+    #rewardForm #rCost { flex: 1 1 0 !important; max-width: 110px; }
+    #rewardForm .btn { flex: none; }
+    .wl-note { font-size: 20px; color: var(--ink); opacity: .8; }
+    /* The avatar you're wearing is unmistakable */
+    .avatar-pick.on { background: var(--gold-soft) !important; box-shadow: 0 0 0 2px var(--accent); }
   </style>
 </head>
 <body>
@@ -3217,9 +3250,11 @@
     }
     // Phones show difficulty as stars under the XP (the details line keeps the word for screen readers).
     function xpStars(item) { return `<span class="xp-stars" aria-hidden="true">${starsHtml(item.difficulty)}</span>`; }
+    // Overdue reads as a quiet note in red ink, not a ribbon: "Due yesterday" or "Was due Dec 3".
+    function lateLabel(due, today) { return due === addDays(today, -1) ? "Due yesterday" : "Was due " + nice(due, { month: "short", day: "numeric" }); }
     function questCard(q, today) {
       const overdue = isOverdue(q, today);
-      const extras = (overdue ? '<span class="pill red">Overdue</span>' : "") +
+      const extras = (overdue ? `<span class="pill red">${lateLabel(q.dueDate, today)}</span>` : "") +
         (q.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(q.time)}</span>` : "") +
         (q.dueDate && !overdue ? `<span class="pill due">Due ${nice(q.dueDate, { month: "short", day: "numeric" })}</span>` : "") +
         (q.sharedId ? sharedPill(q) : "") +
@@ -3251,7 +3286,7 @@
       const progress = g.days ? "" : `<span class="pill">${count} / ${g.target}</span>`;
       const time = g.time ? `<span class="pill when">${px("clock", 13)}${fmtTime(g.time)}</span>` : "";
       const missed = !finished && missedRepeat(g, today);
-      const late = missed ? `<span class="pill red">Overdue</span><span class="pill due">Was due ${nice(missed, { month: "short", day: "numeric" })}</span>` : "";
+      const late = missed ? `<span class="pill red">${lateLabel(missed, today)}</span>` : "";
       return `<article class="qcard ${catClass(g.category)} ${missed ? "overdue" : ""}" data-swipe="goal" data-id="${g.id}" data-what="${g.days ? "routine" : "goal"}"${g.days && canCheck ? " data-skip" : ""}>
         <button class="circle" data-action="check-in" data-id="${g.id}" ${canCheck ? "" : "disabled"} aria-label="Check in ${esc(g.name)}">${finished ? "✓" : ""}</button>
         <button class="qbody" data-action="edit" data-kind="goal" data-id="${g.id}">
@@ -3422,7 +3457,7 @@
     function dayView(d, today) {
       const title = d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : nice(d, { weekday: "long", month: "short", day: "numeric" });
       const events = state.events.filter((e) => occursOn(e, d));
-      const allDay = events.filter((e) => !e.start).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${e.source === "holiday" ? "Public holiday · no XP" : "All day · Calendar, no XP"}</span></div>`).join("");
+      const allDay = events.filter((e) => !e.start).map((e) => `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${e.source === "holiday" ? "Public holiday · no&nbsp;XP" : "All day · Calendar,&nbsp;no&nbsp;XP"}</span></div>`).join("");
       if (d < today) {
         const done = state.quests.filter((q) => q.completedOn === d).map((q) => q.name).concat(state.goals.filter((g) => g.log.some((l) => l.date === d)).map((g) => g.name));
         return `<div class="day-view"><h3>${esc(title)}</h3>${allDay}${done.length ? `<ul class="wd-done">${done.map((n) => `<li>${px("check", 14)}${esc(n)}</li>`).join("")}</ul>` : '<p class="muted" style="margin:0">Nothing finished that day.</p>'}</div>`;
@@ -3433,7 +3468,7 @@
       state.goals.filter((g) => g.time && routineDue(g, d)).forEach((g) => rows.push({ time: g.time, c: catClass(g.category), html: d === today ? goalCard(g, today) : `<div class="event"><span class="qname">${px("repeat", 15)}${esc(g.name)}</span><span class="muted" style="color:inherit">${esc(repeatLabel(g))}</span></div>` }));
       events.filter((e) => e.start).forEach((e) => rows.push({
         time: e.start, c: "",
-        html: `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${fmtTime(e.start)}${e.end ? " – " + fmtTime(e.end) : ""}${e.location ? " · " + esc(e.location) : ""} · Calendar, no XP</span></div>`,
+        html: `<div class="event"><span class="qname">${px("calendar", 15)}${esc(e.title)}</span><span class="muted" style="color:inherit">${fmtTime(e.start)}${e.end ? " – " + fmtTime(e.end) : ""}${e.location ? " · " + esc(e.location) : ""} · Calendar,&nbsp;no&nbsp;XP</span></div>`,
       }));
       rows.sort((a, b) => a.time.localeCompare(b.time));
       let nowShown = false;
@@ -3823,7 +3858,7 @@
       const el = $("miniHud");
       if (!el) return;
       el.innerHTML = `<span class="mh-face">${mascotSvg(state.avatar)}</span><span class="mh-lv">Lv ${level}</span>
-        <span class="mh-bar"><div style="width:${(into / span) * 100}%"></div></span>
+        <span class="mh-bar"><div style="width:${(into / span) * 100}%"></div></span><span class="mh-xp">${into}/${span}</span>
         <span class="mh-n" id="mhCoins">${px("coin", 16)}${state.spendableXp}</span><span class="mh-n${currentStreak(state, getToday()) ? "" : " cold"}">${px("flame", 16)}${currentStreak(state, getToday())}</span>`;
     }
     // Week, Shop and Tavern show the slim bar all the time on phones (CSS); keep screen readers in step with it.
