@@ -159,7 +159,7 @@ window.supabase = { createClient() {
   const ok = (d) => Promise.resolve(Object.assign({ error: null }, d || {}));
   const clone = (x) => x == null ? x : JSON.parse(JSON.stringify(x));
   const T = () => getToday(), lastMon = () => addDays(weekDays(T())[0], -7);
-  const goal = (f) => 60 * Math.max(1, feastLength(f) || 7) * f.players.filter((p) => p.status === "accepted").length;   // everyone here joins on day 1
+  const goal = (f) => Math.max(1, feastLength(f) || 7) * f.players.filter((p) => p.status === "accepted").length;   // everyone here joins on day 1
   window.__me = null;
   return {
     auth: { onAuthStateChange(f) { cb = f; return { data: { subscription: { unsubscribe() {} } } }; }, signOut() { return ok(); } },
@@ -188,10 +188,13 @@ window.supabase = { createClient() {
         if (args.p_accept && f.status === "waiting") Object.assign(f, { status: "active", start_day: args.p_today, end_day: feastWeekEnd(args.p_today) });   // starts now, ends with the week
         return ok({ data: args.p_accept ? "accepted" : "declined" });
       }
-      if (name === "report_feast_xp") {   // like the database: add up the feast's days (each capped at 150), ignore days outside it
+      if (name === "report_feast_xp") {   // like the database: one dish (0/1) per feast day, kept once brought, days outside ignored
         __db.reports.push(clone(args));
-        for (const f of __db.feasts) if (f.status === "active" && f.my_status === "accepted")
-          f.players.find((p) => p.me).xp = Object.entries(args.p_days).filter(([d]) => d >= f.start_day && d <= f.end_day && d <= args.p_today).reduce((n, [, v]) => n + Math.min(150, v), 0);
+        for (const f of __db.feasts) if (f.status === "active" && f.my_status === "accepted") {
+          f.days = f.days || {};
+          for (const [d, v] of Object.entries(args.p_days)) if (d >= f.start_day && d <= f.end_day && d <= args.p_today) f.days[d] = Math.max(f.days[d] || 0, Math.min(1, v));
+          f.players.find((p) => p.me).xp = Object.values(f.days).reduce((n, v) => n + v, 0);
+        }
         return ok({ data: 1 });
       }
       // shared quests, like supabase/shared-quests.sql
@@ -248,22 +251,26 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
     r.inviteAtTheDoor = await until(() => text().includes("Ana invited you to a feast") && !document.getElementById("tavernDot").hidden);
     q('[data-action="feast-accept"][data-id="2"]').click();
     // the feast runs from today until the end of the week (Monday 6:00 AM), so its length depends on the weekday
-    const t = feastToday(), len = feastLength(__db.feasts[0]), G = 60 * len * 2;
+    const t = feastToday(), len = feastLength(__db.feasts[0]), G = len * 2;
     r.endsWithTheWeek = __db.feasts[0].start_day === t && parseDate(__db.feasts[0].end_day).getDay() === 0 && len >= 1 && len <= 7;
     r.feastStartsNow = await until(() => text().includes("Day 1 of " + len) && text().includes("ends Monday 6:00 AM") && !q(".tav-hero"));
     q('[data-action="friend-open"]').click(); await w(50); q('#sheetOverlay [data-action="feast-new"]').click(); await w(80);
     r.oneFeastAtATime = sheet().hidden && /already in a feast/.test(q("#toast").textContent);
-    // the first feast day: quests add dishes; Today shows the strip
-    __db.feasts[0].players[0].xp = 140;
-    state.quests.push({ id: 9001, name: "Big quest", day: t, done: true, completedOn: t, xpEarned: 200, category: "Class", difficulty: "Hard" });
+    // the first feast day: an open quest means no dish yet; finishing today's list (even one quest) brings one
+    __db.feasts[0].players[0].xp = 2;
+    state.quests = state.quests.filter((x) => x.done); state.goals = [];
+    const open1 = addQuest(state, { name: "Small quest", category: "Class", difficulty: "Easy", date: getToday(), dateType: "day" }, getToday());
+    await reportFeastXp(true);
+    r.noDishWhileOpen = __db.reports.length > 0 && __db.reports[__db.reports.length - 1].p_days[t] === 0;
+    open1.done = true; open1.completedOn = getToday(); open1.xpEarned = 10;
     await reportFeastXp(true); render();
-    r.reportedCapped = __db.reports.length > 0 && __db.reports[__db.reports.length - 1].p_days[t] === 150;
-    r.dishesOnTable = document.querySelectorAll(".feast-art .dish-full").length === Math.min(6, Math.floor(290 / G * 6)) && text().includes("290 / " + G + " XP together");
-    r.thanksLine = text().includes("You brought 150 XP · Ana 140");
+    r.reportedDish = __db.reports[__db.reports.length - 1].p_days[t] === 1;
+    r.dishesOnTable = document.querySelectorAll(".feast-art .dish-full").length === Math.min(6, Math.floor(3 / G * 6)) && text().includes("3 / " + G + " dishes together");
+    r.thanksLine = text().includes("Ana brought 2 dishes · you 1");
     q('[data-tab="today"]').click(); await w(80);
-    r.todayStrip = !!q(".feast-strip") && q(".feast-strip").textContent.includes("Feast · 290 / " + G + " XP") && q(".feast-strip").textContent.includes("Day 1 of " + len);
+    r.todayStrip = !!q(".feast-strip") && q(".feast-strip").textContent.includes("Feast · 3 / " + G + " dishes") && q(".feast-strip").textContent.includes("Day 1 of " + len);
     // after the week: everyone collects the same reward
-    __db.feasts[0].players[0].xp = G - 150;
+    __db.feasts[0].players[0].xp = G - 1;
     state.dayOffset = len + 1; q('[data-tab="tavern"]').click();
     r.collectButton = await until(() => !!q('[data-action="feast-claim"]'));
     const coins = state.spendableXp;

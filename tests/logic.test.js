@@ -323,7 +323,7 @@ test("tavern news: only real changes since last time become news, and the first 
     feasts: [{ id: 2, my_status: "accepted", players: [{ name: "Ana", status: "accepted", xp: 90 }, { name: "Ben", status: "accepted", xp: 0 }, { name: "Me", me: true, status: "accepted", xp: 60 }] }],
     shared: [{ id: 50, my_status: "accepted", name: "Study group", players: [{ name: "Ana", status: "accepted", done: true }] }] });
   assert.deepEqual(plain(app.tavernNewsDiff(before, after)),
-    ["Ana is now your friend", "Ana added 50 XP to your feast", "Ben joined your feast", "Ana finished “Study group”"], "my own XP isn't news");
+    ["Ana is now your friend", "Ana brought 50 dishes to your feast", "Ben joined your feast", "Ana finished “Study group”"], "my own dishes aren't news");
   assert.deepEqual(plain(app.tavernNewsDiff(after, after)), [], "nothing changed");
 });
 

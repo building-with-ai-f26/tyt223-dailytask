@@ -9,9 +9,12 @@
 --   right away and it runs until the end of that week: Monday 6:00 AM. Feast days roll over at 6:00 AM, and the app
 --   sends p_today as its feast day, so the last feast day is Sunday (end_day).
 -- - Friends who haven't answered can join any day until it ends; each player's joined_on is their first feast day.
--- - Each person's app reports XP per day; at most 150 a day counts (report_feast_xp).
--- - The table's goal is 60 XP per person for each feast day they're in (private.feast_goal), and only those days'
---   XP counts for them.
+-- - Dishes, not XP (changed 2026-12-04, PRODUCT.md principle 6 "done, not more"): each person brings one dish per
+--   feast day they keep up (finished what that day needed, at least one thing done; the app decides and reports
+--   1 or 0 per day). A light day counts the same as a busy one. A dish once brought stays (report_feast_xp keeps the
+--   higher value). The battle_players.xp column now holds the dish count; the name stayed to avoid a table change.
+-- - The table's goal is 1 dish per person for each feast day they're in (private.feast_goal), and only those days count.
+-- - Feasts running on Dec 4 were converted: a day with 60+ XP became a dish (the old daily target).
 -- - Rewards, the same for everyone, once it's over: full table 40 coins + a feast badge, at least half 15, otherwise 5.
 -- - The host can cancel while nobody has said yes.
 
@@ -22,10 +25,10 @@ alter table public.battles add constraint battles_check check (
   (status = 'waiting' and start_day is null and end_day is null)
   or (status = 'active' and start_day is not null and end_day between start_day and start_day + 6));
 
--- 60 XP per person for each feast day from the day they joined (the host and the first yes: the first day).
+-- 1 dish per person for each feast day from the day they joined (the host and the first yes: the first day).
 create or replace function private.feast_goal(p_battle bigint) returns int
 language sql stable set search_path = '' as $$
-  select coalesce(60 * sum(b.end_day - greatest(coalesce(p.joined_on, b.start_day), b.start_day) + 1), 0)::int
+  select coalesce(sum(b.end_day - greatest(coalesce(p.joined_on, b.start_day), b.start_day) + 1), 0)::int
   from public.battle_players p join public.battles b on b.id = p.battle_id
   where p.battle_id = p_battle and p.status = 'accepted' and b.start_day is not null;
 $$;
@@ -85,7 +88,8 @@ begin
   return n > 0;
 end $$;
 
--- Feast days inside the window, from the day the player joined and not in the future, each capped at 150.
+-- Feast days inside the window, from the day the player joined and not in the future: 1 = a dish, 0 = none.
+-- Any value above 1 counts as 1 (apps from before Dec 4 still send XP), and a dish already brought is never removed.
 create or replace function public.report_feast_xp(p_today date, p_days jsonb)
 returns int language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); r record; k text; v text; d date; newdays jsonb; n int := 0;
@@ -100,7 +104,9 @@ begin
     for k, v in select key, value from jsonb_each_text(p_days) loop
       if k ~ '^\d{4}-\d{2}-\d{2}$' and v ~ '^\d{1,6}$' then
         d := k::date;
-        if d between greatest(r.start_day, coalesce(r.joined_on, r.start_day)) and least(r.end_day, p_today) then newdays := newdays || jsonb_build_object(k, least(v::int, 150)); end if;
+        if d between greatest(r.start_day, coalesce(r.joined_on, r.start_day)) and least(r.end_day, p_today) then
+          newdays := newdays || jsonb_build_object(k, greatest(least(v::int, 1), coalesce((newdays ->> k)::int, 0)));
+        end if;
       end if;
     end loop;
     update public.battle_players
@@ -145,6 +151,18 @@ begin
   update public.battle_players set claimed = true where battle_id = p_battle and user_id = me;
   return jsonb_build_object('ok', true, 'full', total >= goal, 'total', total, 'goal', goal, 'players', n, 'coins', coins);
 end $$;
+
+-- One-time conversion (Dec 4) of feasts already running: a day with 60+ XP (the old daily target) becomes a dish.
+-- Safe to re-run: values already 0 or 1 stay as they are.
+update public.battle_players p
+  set days = c.newdays, xp = c.dishes
+  from (select q.battle_id, q.user_id,
+          coalesce(jsonb_object_agg(e.key, case when e.value::int <= 1 then e.value::int when e.value::int >= 60 then 1 else 0 end) filter (where e.key is not null), '{}'::jsonb) as newdays,
+          coalesce(sum(case when e.value::int <= 1 then e.value::int when e.value::int >= 60 then 1 else 0 end), 0)::int as dishes
+        from public.battle_players q left join lateral jsonb_each_text(coalesce(q.days, '{}'::jsonb)) e on true
+        group by q.battle_id, q.user_id) c
+  where p.battle_id = c.battle_id and p.user_id = c.user_id
+    and (p.xp is distinct from c.dishes or p.days is distinct from c.newdays);
 
 revoke execute on function public.start_feast(bigint[], date), public.respond_feast(bigint, boolean, date), public.cancel_feast(bigint),
   public.report_feast_xp(date, jsonb), public.my_feasts(), public.claim_feast_reward(bigint, date) from public, anon;

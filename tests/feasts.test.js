@@ -7,15 +7,22 @@ const { loadApp, plain } = require("./helpers");
 const { app, run } = loadApp();
 const TODAY = "2026-11-25";
 
-test("XP per feast day is capped at 150 per person, like the server", () => {
+test("a feast dish per day you kept up: today once today's list is done, a past day if something got done and nothing due was left", () => {
   const s = app.newState();
   s.quests = [
-    { id: 1, done: true, completedOn: "2026-11-24", xpEarned: 120 },
-    { id: 2, done: true, completedOn: "2026-11-25", xpEarned: 100 },
-    { id: 3, done: true, completedOn: "2026-11-25", xpEarned: 90 },
+    { id: 1, name: "a", day: "2026-11-23", done: true, completedOn: "2026-11-23", xpEarned: 10 },   // kept up
+    { id: 2, name: "b", day: "2026-11-24", done: true, completedOn: "2026-11-24", xpEarned: 10 },
+    { id: 3, name: "c", day: "2026-11-24", done: true, completedOn: "2026-11-25", xpEarned: 10 },   // left undone on the 24th
+    { id: 4, name: "d", day: "2026-11-25", done: false },
   ];
-  assert.deepEqual(plain(app.feastDayXp(s, ["2026-11-25", "2026-11-24", "2026-11-23"])), { "2026-11-25": 150, "2026-11-24": 120, "2026-11-23": 0 });
-  assert.equal(run("FEAST_DAILY_CAP"), 150);
+  s.goals = [];
+  assert.deepEqual(plain(app.feastDayDishes(s, ["2026-11-25", "2026-11-24", "2026-11-23", "2026-11-22"], TODAY)),
+    { "2026-11-25": 0, "2026-11-24": 0, "2026-11-23": 1, "2026-11-22": 0 }, "today still has an open quest; the 22nd was quiet");
+  s.quests[3].done = true; s.quests[3].completedOn = TODAY;
+  assert.equal(app.feastDayDishes(s, [TODAY], TODAY)[TODAY], 1, "one small quest, list done: a dish, same as a busy day");
+  s.quests.push({ id: 5, name: "e", day: TODAY, done: false, anytime: true });
+  assert.equal(app.feastDayDishes(s, [TODAY], TODAY)[TODAY], 1, "an open Anytime quest doesn't cost the dish");
+  assert.equal(run("FEAST_DISH_PER_PERSON_DAY"), 1);
 });
 
 test("feast phases: waiting, expired invitations, scheduled, active, over", () => {
@@ -30,11 +37,11 @@ test("feast phases: waiting, expired invitations, scheduled, active, over", () =
   assert.equal(app.feastPhase(f, "2026-11-29"), "over");
 });
 
-test("the shared table: everyone's XP adds up toward 60 XP per person per day", () => {
-  const two = plain(app.feastTable([{ name: "Me", status: "accepted", xp: 105, me: true }, { name: "Ana", status: "accepted", xp: 140 }, { name: "Cy", status: "invited", xp: 0 }], { goal: 360 }));
-  assert.deepEqual([two.total, two.goal, two.plates, two.dishes, two.full], [245, 360, 6, 4, false], "invited guests don't count yet");
-  const three = plain(app.feastTable([{ status: "accepted", xp: 200 }, { status: "accepted", xp: 200 }, { status: "accepted", xp: 200 }], { start_day: "2026-12-04", end_day: "2026-12-06" }));
-  assert.deepEqual([three.goal, three.plates, three.dishes, three.full], [540, 9, 9, true]);
+test("the shared table: everyone's dishes add up toward 1 dish per person per feast day", () => {
+  const two = plain(app.feastTable([{ name: "Me", status: "accepted", xp: 2, me: true }, { name: "Ana", status: "accepted", xp: 3 }, { name: "Cy", status: "invited", xp: 0 }], { goal: 8 }));
+  assert.deepEqual([two.total, two.goal, two.plates, two.dishes, two.full], [5, 8, 6, 3, false], "invited guests don't count yet");
+  const three = plain(app.feastTable([{ status: "accepted", xp: 3 }, { status: "accepted", xp: 3 }, { status: "accepted", xp: 3 }], { start_day: "2026-12-04", end_day: "2026-12-06" }));
+  assert.deepEqual([three.goal, three.plates, three.dishes, three.full], [9, 9, 9, true]);
 });
 
 test("rewards are the same for everyone: full 40, half 15, otherwise 5", () => {
@@ -45,8 +52,9 @@ test("rewards are the same for everyone: full 40, half 15, otherwise 5", () => {
 
 test("the thank-you line lists what each guest brought, biggest first", () => {
   assert.equal(app.feastThanks([{ name: "Jordan", status: "accepted", xp: 95 }, { name: "Me", status: "accepted", xp: 105, me: true }, { name: "Ana", status: "accepted", xp: 140 }, { name: "Cy", status: "invited", xp: 0 }]),
-    "Ana brought 140 XP · you 105 · Jordan 95");
-  assert.equal(app.feastThanks([{ name: "Me", status: "accepted", xp: 50, me: true }, { name: "Ana", status: "accepted", xp: 10 }]), "You brought 50 XP · Ana 10");
+    "Ana brought 140 dishes · you 105 · Jordan 95");
+  assert.equal(app.feastThanks([{ name: "Me", status: "accepted", xp: 50, me: true }, { name: "Ana", status: "accepted", xp: 10 }]), "You brought 50 dishes · Ana 10");
+  assert.equal(app.feastThanks([{ name: "Ana", status: "accepted", xp: 1 }]), "Ana brought 1 dish");
 });
 
 test("Tavern Champion: last week's top XP among me and friends; nobody if everyone had 0", () => {
@@ -76,12 +84,5 @@ test("weekly feasts: feast days roll over at 6 AM, a feast ends with its week, a
   assert.equal(app.feastWeekEnd("2026-12-06"), "2026-12-06", "a Sunday feast is one feast day");
   assert.equal(app.feastLength({ start_day: "2026-12-03", end_day: "2026-12-06" }), 4);
   const thursday = plain(app.feastTable([{ status: "accepted", xp: 0 }, { status: "accepted", xp: 0 }], { start_day: "2026-12-03", end_day: "2026-12-06" }));
-  assert.equal(thursday.goal, 480, "2 people x 4 days x 60 XP");
-  const s = app.newState();
-  s.quests = [
-    { id: 1, done: true, completedOn: "2026-12-07", completedHour: 2, xpEarned: 50 },   // Monday 2 AM: still Sunday's feast day
-    { id: 2, done: true, completedOn: "2026-12-06", completedHour: 21, xpEarned: 25 },
-    { id: 3, done: true, completedOn: "2026-12-07", completedHour: 9, xpEarned: 10 },
-  ];
-  assert.deepEqual(plain(app.feastDayXp(s, ["2026-12-06", "2026-12-07"])), { "2026-12-06": 75, "2026-12-07": 10 });
+  assert.equal(thursday.goal, 8, "2 people x 4 days x 1 dish");
 });

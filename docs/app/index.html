@@ -3077,10 +3077,11 @@
 
     // ---------- Tavern feasts (pure) ----------
     // Friends fill one table together until the end of the week. Feast days roll over at 6:00 AM (a quest at 1 AM
-    // counts for the day before), so a feast runs from the first yes until Monday 6:00 AM. The goal is 60 XP per
-    // person for each feast day they're in. The database (supabase/feasts.sql) keeps the score and pays the rewards;
+    // counts for the day before), so a feast runs from the first yes until Monday 6:00 AM. Since Dec 4 each person
+    // brings one dish per feast day they keep up (finished what that day needed), whatever the day's size; the goal
+    // is one dish per person per feast day they're in. The database (supabase/feasts.sql) keeps the score and pays the rewards;
     // these mirror its rules for display.
-    const FEAST_DAILY_CAP = 150, FEAST_XP_PER_PERSON_DAY = 60, FEAST_MAX_FRIENDS = 5, FEAST_INVITE_DAYS = 2, FEAST_DAY_START_HOUR = 6;
+    const FEAST_DISH_PER_PERSON_DAY = 1, FEAST_MAX_FRIENDS = 5, FEAST_INVITE_DAYS = 2, FEAST_DAY_START_HOUR = 6;
     // The feast day something happened on: before 6:00 AM still belongs to the day before.
     function feastDayOf(date, hour) { return hour != null && hour < FEAST_DAY_START_HOUR ? addDays(date, -1) : date; }
     // The last feast day of the week a feast day is in (its Sunday); the round ends the next Monday at 6:00 AM.
@@ -3088,13 +3089,12 @@
     function feastLength(f) { return f.start_day && f.end_day ? Math.round((parseDate(f.end_day) - parseDate(f.start_day)) / 86400000) + 1 : 0; }
     const FEAST_REWARDS = { full: 40, half: 15, base: 5 };
     const FEAST_DISHES = ["pancake", "boba", "popcorn"];
-    // XP earned on each of the given days, capped like the server: { "2026-11-26": 120, ... }.
-    function feastDayXp(state, dates) {
+    // A dish (1) for each given day you kept up, else 0: { "2026-11-26": 1, ... }. Today counts once today's list is
+    // done (keptUpToday); an earlier day once something got done and nothing due was left (dayMissed). The server keeps a
+    // dish once brought, so a later change can't take it back. Calendar days (the 6 AM feast rollover is ignored here).
+    function feastDayDishes(state, dates, today) {
       const out = {};
-      for (const d of dates) out[d] = 0;
-      for (const q of state.quests) { const d = q.done && q.completedOn ? feastDayOf(q.completedOn, q.completedHour) : null; if (d in out) out[d] += q.xpEarned || 0; }
-      for (const g of state.goals) for (const l of g.log) { const d = feastDayOf(l.date, l.hour); if (d in out) out[d] += l.xp || 0; }
-      for (const d of dates) out[d] = Math.min(FEAST_DAILY_CAP, out[d]);
+      for (const d of dates) out[d] = d > today ? 0 : d === today ? (keptUpToday(state, d) ? 1 : 0) : (doneOn(state, d) > 0 && !dayMissed(state, d) ? 1 : 0);
       return out;
     }
     // Where a feast stands today: waiting (invitations out), expired, scheduled (only feasts made before Dec 1, which
@@ -3107,20 +3107,21 @@
     // An invitation can still be accepted: nobody has said yes yet, or the feast is on its first day.
     function feastJoinable(f, today) { const p = feastPhase(f, today); return p === "waiting" || p === "scheduled" || p === "active"; }
     function feastDayNumber(f, today) { return Math.round((parseDate(today) - parseDate(f.start_day)) / 86400000) + 1; }
-    // The shared table: everyone who joined adds up. The goal comes from the server (60 XP per person per feast day
-    // they're in); without it, every guest counts for the whole feast.
+    // The shared table: everyone's dishes add up (the server's `xp` field holds dishes since Dec 4). The goal comes from
+    // the server (1 dish per person per feast day they're in); without it, every guest counts for the whole feast.
     function feastTable(players, f) {
       const guests = (players || []).filter((p) => p.status === "accepted");
       const total = guests.reduce((n, p) => n + (Number(p.xp) || 0), 0);
-      const goal = f && Number(f.goal) > 0 ? Number(f.goal) : FEAST_XP_PER_PERSON_DAY * Math.max(1, f ? feastLength(f) : 7) * Math.max(1, guests.length);
+      const goal = f && Number(f.goal) > 0 ? Number(f.goal) : FEAST_DISH_PER_PERSON_DAY * Math.max(1, f ? feastLength(f) : 7) * Math.max(1, guests.length);
       const plates = guests.length <= 2 ? 6 : 9;
       return { guests, total, goal, plates, dishes: Math.min(plates, Math.floor((total / goal) * plates)), full: total >= goal };
     }
     function feastReward(total, goal) { return total >= goal ? FEAST_REWARDS.full : total * 2 >= goal ? FEAST_REWARDS.half : FEAST_REWARDS.base; }
-    // "Ana brought 140 XP · Jordan 95 · you 105"
+    // "Ana brought 3 dishes · Jordan 2 · you 3"
     function feastThanks(players) {
       const guests = (players || []).filter((p) => p.status === "accepted").slice().sort((a, b) => b.xp - a.xp);
-      return guests.map((p, i) => (p.me ? (i === 0 ? "You" : "you") : p.name) + (i === 0 ? " brought " + p.xp + " XP" : " " + p.xp)).join(" · ");
+      const n = (x) => Number(x) || 0;
+      return guests.map((p, i) => (p.me ? (i === 0 ? "You" : "you") : p.name) + (i === 0 ? " brought " + n(p.xp) + (n(p.xp) === 1 ? " dish" : " dishes") : " " + n(p.xp))).join(" · ");
     }
     // Last week's Tavern Champion(s): the most XP last week (more than 0) among me and my friends.
     function tavernChampions(me, friends, lastMonday) {
@@ -5162,7 +5163,7 @@
     const NEWS_KEY = "dailyquest.news";
     function readNews() { try { return JSON.parse(localStorage.getItem(NEWS_KEY)) || { snap: null, items: [], seen: 0 }; } catch (e) { return { snap: null, items: [], seen: 0 }; } }
     function writeNews(n) { try { localStorage.setItem(NEWS_KEY, JSON.stringify(n)); } catch (e) { /* this visit only */ } }
-    // What we compare: friends (id -> status/name), feasts I'm in (other players' XP), shared quests I joined (who finished).
+    // What we compare: friends (id -> status/name), feasts I'm in (other players' dishes), shared quests I joined (who finished).
     function socialSnapshot(sc) {
       const snap = { friends: {}, feasts: {}, shared: {} };
       for (const f of sc.friends || []) snap.friends[f.id] = { status: f.status, name: f.name };
@@ -5179,7 +5180,7 @@
         const was = prev.feasts[id]; if (!was) continue;
         for (const [name, xp] of Object.entries(players)) {
           if (!(name in was)) out.push(name + " joined your feast");
-          else if (xp > was[name]) out.push(name + " added " + (xp - was[name]) + " XP to your feast");
+          else if (xp > was[name]) out.push(name + " brought " + (xp - was[name] === 1 ? "a dish" : (xp - was[name]) + " dishes") + " to your feast");
         }
       }
       for (const [id, q] of Object.entries(now.shared)) {
@@ -5367,13 +5368,13 @@
       await refreshShared();
     }
 
-    // Sends XP per feast day (the last 7) for a feast that's on now or ended yesterday, then refreshes the table.
+    // Sends a dish (1) or none (0) per feast day (the last 7) for a feast that's on now or ended yesterday, then refreshes the table.
     async function reportFeastXp(force) {
       if (!account.user || !social.me) return;
       const today = feastToday();
       const live = (social.feasts || []).filter((f) => f.my_status === "accepted" && f.status === "active" && f.start_day <= today && f.end_day >= addDays(today, -1));
       if (!live.length) return;
-      const days = feastDayXp(state, [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, -n))), key = today + JSON.stringify(days);
+      const days = feastDayDishes(state, [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, -n)), getToday()), key = today + JSON.stringify(days);
       if (!force && key === social.sentFeast) return;
       social.sentFeast = key;
       const { error } = await account.client.rpc("report_feast_xp", { p_today: today, p_days: days });
@@ -5514,7 +5515,7 @@
       const cur = currentFeast(today);
       if (!cur || cur.phase !== "active") return "";
       const t = feastTable(cur.f.players, cur.f);
-      return `<button class="feast-strip" data-tab="tavern" aria-label="Tavern feast: ${t.total} of ${t.goal} XP together. Open the Tavern.">${px("pancake", 22)}<span>Feast · ${t.total} / ${t.goal} XP</span><span class="muted">${cur.phase === "active" ? `Day ${feastDayNumber(cur.f, feastToday())} of ${feastLength(cur.f)}` : cur.phase === "over" ? "Collect your reward" : "Waiting for a yes"}</span></button>`;
+      return `<button class="feast-strip" data-tab="tavern" aria-label="Tavern feast: ${t.total} of ${t.goal} dishes together. Open the Tavern.">${px("pancake", 22)}<span>Feast · ${t.total} / ${t.goal} dishes</span><span class="muted">${cur.phase === "active" ? `Day ${feastDayNumber(cur.f, feastToday())} of ${feastLength(cur.f)}` : cur.phase === "over" ? "Collect your reward" : "Waiting for a yes"}</span></button>`;
     }
     // ---------- Pixel art for the Tavern (same palette and style as the avatars, icons and boss) ----------
     // Each picture is drawn on a small grid of letters (one letter per pixel), then merged into crisp SVG rectangles.
@@ -5717,9 +5718,9 @@
       } else if (phase === "scheduled") {
         below = `<p class="feast-note">The table is set. The feast begins ${relative(f.start_day, today).toLowerCase()}${invited.length ? `, and ${names(invited)} can still join` : ""}.</p>`;
       } else {
-        const left = Math.max(0, t.plates - t.dishes), pct = Math.min(100, Math.round((t.total / t.goal) * 100));
-        below = `<div class="feast-bar" role="img" aria-label="${t.total} of ${t.goal} XP together"><div style="width:${pct}%"></div></div>
-          <div class="feast-meta"><span><b>${t.total}</b> / ${t.goal} XP together</span><span>${t.full ? "A full table!" : left + (left === 1 ? " more dish" : " more dishes") + " to a full table"}</span></div>
+        const left = Math.max(0, t.goal - t.total), pct = Math.min(100, Math.round((t.total / t.goal) * 100));
+        below = `<div class="feast-bar" role="img" aria-label="${t.total} of ${t.goal} dishes together"><div style="width:${pct}%"></div></div>
+          <div class="feast-meta"><span><b>${t.total}</b> / ${t.goal} dishes together</span><span>${t.full ? "A full table!" : left + (left === 1 ? " more dish" : " more dishes") + " to a full table"}</span></div>
           <p class="thanks">${esc(feastThanks(players))}.${phase === "active" ? " Keep it going!" : ""}</p>` +
           (phase === "active" && invited.length ? `<p class="feast-note">${names(invited)} can still join this week.</p>` : "");
         if (phase === "over") below += `<button class="btn" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward</button>`;
@@ -5734,7 +5735,7 @@
     }
     // First-timers didn't know what a feast is: three pictured steps under the tavern, and the full story one tap away.
     function feastSteps() {
-      const steps = [["tankard", "Invite up to " + FEAST_MAX_FRIENDS + " friends", "A team, not a race"], ["pancake", "Every quest brings a dish", "Your XP fills one shared table"],
+      const steps = [["tankard", "Invite up to " + FEAST_MAX_FRIENDS + " friends", "A team, not a race"], ["pancake", "Keep up, bring a dish", "Finish your day's list, light or busy"],
         ["chest", "Fill it by Monday", FEAST_REWARDS.full + " coins and a feast badge each"]];
       return `<ol class="feast-steps">${steps.map(([icon, a, b]) => `<li>${px(icon, 30)}<b>${a}</b><span>${b}</span></li>`).join("")}</ol>
         <div style="text-align:center"><button class="linkbtn" data-action="how-feast">How feasts work</button></div>`;
@@ -5748,7 +5749,7 @@
       openSheet(`<form id="feastForm" class="feast-invite"><div class="seal-top">${px("tankard", 22)}</div>
         <h2>A Tavern Feast</h2><p class="sub">This week together · fill the table as a party</p>
         <div class="letter"><div class="portraits">${portraits}</div>
-          <div class="facts"><div>${px("calendar", 18)} Starts as soon as a friend says yes and runs until Monday 6:00 AM</div><div>${px("pancake", 18)} Every quest anyone finishes adds to the table: ${FEAST_XP_PER_PERSON_DAY} XP each per day fills it</div><div>${px("flame", 18)} Up to ${FEAST_DAILY_CAP} XP a day each counts</div></div>
+          <div class="facts"><div>${px("calendar", 18)} Starts as soon as a friend says yes and runs until Monday 6:00 AM</div><div>${px("pancake", 18)} Each day you finish what your list needed, you bring a dish</div><div>${px("flame", 18)} A light day counts the same as a busy one</div></div>
           <div class="feast-reward">${px("chest", 18)} Full table: everyone gets ${FEAST_REWARDS.full} coins + a feast badge</div></div>
         <button class="btn send" type="submit"><span class="dot"></span><span id="feastSendLabel"></span></button>
         <p class="note">Tap a portrait to invite them</p></form>`);
@@ -5805,7 +5806,7 @@
         return;
       }
       if (action === "feast-claim") {
-        await reportFeastXp(true);   // make sure the last day's XP is on the table
+        await reportFeastXp(true);   // make sure the last day's dish is on the table
         const { data, error } = await account.client.rpc("claim_feast_reward", { p_battle: id, p_today: today });
         if (error || !data) { socialFail(); return; }
         if (!data.ok) { toast({ not_over: "The feast isn't over yet", already_claimed: "You already collected this reward" }[data.error] || "Couldn't collect the reward", "scroll"); await loadSocial(); return; }
@@ -5817,7 +5818,7 @@
         render();
         const half = !data.full && data.total * 2 >= data.goal;
         openSheet(`<div class="info">${px(data.full ? "chest" : half ? "pancake" : "tankard", 56)}<h2>${data.full ? "A full table!" : half ? "A cozy feast" : "Thanks for coming"}</h2>
-          <p>Together you brought ${Number(data.total) || 0} of ${Number(data.goal) || 0} XP to the feast.</p>
+          <p>Together you brought ${Number(data.total) || 0} of ${Number(data.goal) || 0} dishes to the feast.</p>
           <p class="prize-line">+${Number(data.coins) || 0} coins${data.full ? " · +1 feast badge" : ""}</p>
           <button class="btn" data-action="friend-close">Collect</button></div>`);
       }
@@ -6547,9 +6548,9 @@
             const f = btn.dataset.id ? (social.feasts || []).find((x) => String(x.id) === btn.dataset.id) : null;
             const days = f ? feastLength(f) : 0, startName = f && f.start_day ? nice(f.start_day, { weekday: "long" }) : "";
             openSheet(`<div class="info"><div style="margin:0 auto 8px;width:64px">${px("pancake", 64)}</div><h2>How feasts work</h2>
-              <p>A feast is a <b>team goal with friends</b>, not a competition. Everyone's quests bring food to one shared table.</p>
+              <p>A feast is a <b>team goal with friends</b>, not a competition. Everyone who keeps up brings food to one shared table.</p>
               <ul class="how-list"><li>Start one from the tavern and invite up to ${FEAST_MAX_FRIENDS} friends. It begins as soon as one says yes.</li>
-                <li>The table needs <b>${FEAST_XP_PER_PERSON_DAY} XP per person</b> for each feast day they're in (about 3 quests a day). XP you earn anyway counts, so there's nothing extra to do.</li>
+                <li>Each feast day you <b>finish what your list needed</b>, you bring <b>one dish</b>. One quest or ten, it's the same dish, so there's nothing extra to do. The table needs one dish per person for each feast day they're in.</li>
                 <li>Every feast ends <b>Monday at 6:00 AM</b>.${f && startName ? ` This one started on <b>${esc(startName)}</b>, so it has <b>${days} feast day${days === 1 ? "" : "s"}</b> and a smaller goal to match.` : " Starting on a Monday gives the full 7 days; a later start makes a shorter feast with a smaller goal."}</li>
                 <li>Fill the table and everyone gets <b>${FEAST_REWARDS.full} coins</b> and a feast badge. Half full still pays ${FEAST_REWARDS.half}, and every guest gets at least ${FEAST_REWARDS.base}.</li>
                 <li>A feast day runs from 6:00 AM to 6:00 AM, so late-night quests count for the day before. One feast at a time.</li></ul>
