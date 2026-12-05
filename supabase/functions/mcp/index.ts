@@ -9,7 +9,7 @@
 // read of today's list. 60 quests per player per day, 100 waiting at once, 300 characters each, 15 per call.
 // Quest text is never logged. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
-import { readToken, handleMessage, DAILY_LIMIT, INBOX_LIMIT } from "./rules.ts";
+import { readToken, handleBody, DAILY_LIMIT, INBOX_LIMIT } from "./rules.ts";
 import { todaysItems, localNow, fmtTime } from "./reminders.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
@@ -67,9 +67,7 @@ Deno.serve(async (req) => {
   if (body === undefined) return json(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
   const deps = depsFor(link);
   try {
-    const out = Array.isArray(body)
-      ? (await Promise.all(body.slice(0, 20).map((m) => handleMessage(m, deps)))).filter(Boolean)
-      : await handleMessage(body, deps);
+    const out = await handleBody(body, deps);   // batches run in order, so the limits hold
     await db.from("assistant_links").update({ last_used: new Date().toISOString() }).eq("user_id", link.user_id);
     if (!out || (Array.isArray(out) && !out.length)) return new Response(null, { status: 202, headers: CORS });   // notifications only
     return json(200, out);

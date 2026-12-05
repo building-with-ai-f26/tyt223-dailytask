@@ -87,6 +87,19 @@ test("mcp: the function's copy of the today-list rules matches send-reminders ex
   assert.equal(a, b, "copy send-reminders/reminders.ts into mcp/ after changing it");
 });
 
+test("mcp: a batch of add calls runs one at a time, so it can't slip past the daily limit together", async () => {
+  const r = await importFunctionFile("mcp/rules.ts");
+  let used = 0;
+  const tick = () => new Promise((res) => setTimeout(res, 1));
+  const deps = { addQuests: async (texts) => { const seen = used; await tick(); if (seen + texts.length > r.DAILY_LIMIT) return "limit"; await tick(); used = seen + texts.length; return "ok"; }, listToday: async () => ({ date: "x", items: [], waiting: [] }) };
+  const call = (id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "add_quests", arguments: { items: Array.from({ length: 15 }, (_, i) => "quest " + i) } } });
+  const out = await r.handleBody(Array.from({ length: 20 }, (_, i) => call(i + 1)), deps);
+  assert.equal(out.length, 20);
+  assert.ok(used <= r.DAILY_LIMIT, "added " + used + " in one request");
+  assert.equal(out.filter((m) => m.result.isError).length, 16, "4 batches of 15 fit, the other 16 are refused");
+  assert.equal((await r.handleBody({ jsonrpc: "2.0", id: 9, method: "ping" }, deps)).id, 9, "a single message still works");
+});
+
 test("mcp: assistant.sql turns RLS on, gives players no direct access to links, stores only a hash, and never logs quest text", () => {
   const sql = fs.readFileSync(path.join(ROOT, "supabase/assistant.sql"), "utf8");
   for (const t of ["assistant_links", "quest_inbox"]) {

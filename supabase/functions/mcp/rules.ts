@@ -82,6 +82,15 @@ export async function handleMessage(msg, deps) {
   }
 }
 
+// A request body: one message, or a batch of up to 20 handled one after another. In order, not all at once:
+// the daily and inbox limits are checked before each add, so parallel adds could all pass the check together.
+export async function handleBody(body, deps) {
+  if (!Array.isArray(body)) return handleMessage(body, deps);
+  const out = [];
+  for (const m of body.slice(0, 20)) { const r = await handleMessage(m, deps); if (r) out.push(r); }
+  return out;
+}
+
 export async function callTool(name, args, deps) {
   if (name === "add_quest" || name === "add_quests") {
     const raw = name === "add_quest" ? [args.text] : Array.isArray(args.items) ? args.items : [];

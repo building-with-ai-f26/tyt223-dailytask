@@ -151,6 +151,23 @@ New access route: the `mcp` Edge Function, deployed **without** Supabase's login
 | Quest text in logs or analytics | The function logs counts only; PostHog gets `assistant_quests_added` (count), `assistant_link_created`/`revoked` and `voice_input` (heard yes/no, word count). |
 | Voice audio | Handled by the browser's own speech service; DailyQuest never receives audio. |
 
+### 14. Round 4: everything since round 3 (Dec 5)
+
+Covered: the assistant link (`mcp` function, `assistant_links`, `quest_inbox`), feasts counting dishes (`report_feast_xp`), experiments and `posthog.identify`, the inbox pick-up, and the new screens (tour, feast Collect, reward-idea shuffle).
+
+| Check | Result |
+| --- | --- |
+| Public key against every table, including `assistant_links` and `quest_inbox` (read, and insert into the inbox) | All `permission denied` (42501) |
+| Public key against the link and feast functions (`create_assistant_link`, `revoke_assistant_link`, `assistant_link_status`, `report_feast_xp`, `claim_feast_reward`, `start_feast`) | All `permission denied` |
+| `mcp` with a wrong link, no link, and GET | 401, 401, 405 |
+| Supabase security advisor | Same notices as before, all known: tables with no policies on purpose (functions only), `security definer` functions callable by signed-in users (that is how the app calls them), `send_feedback` open to signed-out visitors (on purpose), leaked-password protection off |
+| `report_feast_xp` | Only days inside the feast and up to today count, at most 1 dish a day, a dish once brought stays; at most 7 days per call |
+| Assistant text in the app | Read by the normal parser and shown through `esc()` (the toast too); ids remembered so nothing is added twice |
+| Analytics | `posthog.identify` uses the random account id, never the email; new events (`day_opened`, `day_cleared`, tour events) send counts only |
+| Content-Security-Policy on the live page | Unchanged and still blocks unknown script and data destinations |
+
+**Found and fixed: R4-1, batch requests could slip past the assistant limits.** The `mcp` function handled a batch of up to 20 messages all at once. Each add checks the daily (60) and waiting (100) limits before inserting, so 20 parallel `add_quests` calls could all pass the check together and add up to 300 quests in one request. Only someone holding the private link could do it, and only to that player's own inbox, but it broke the stated limits. Batches now run one message after another (`handleBody` in `rules.ts`), with a test that fires 20 batches of 15 and checks that no more than 60 get through.
+
 ## What I fixed
 1. Added per-user rate limits to `fetch-calendar` (30/hour) and test notifications (5/hour), with friendly messages in the app; built the AI `suggest` function with a login requirement, 30/hour per user and a daily cap from the start.
 2. Removed user counts from the scheduled reminder run's reply.
@@ -163,6 +180,7 @@ New access route: the `mcp` Edge Function, deployed **without** Supabase's login
 
 7. Second-round fixes F1–F6 above (calendar allow-list, redirect checks, push-address check, attribute escaping, Content-Security-Policy, database size and push-address rules).
 8. Build 3 feedback (Dec 1): a hard $3/month OpenAI budget, and at most 5 reminder devices per account (`supabase/limits.sql`, rule 3).
+9. Round 4 (Dec 5): R4-1, assistant batch requests now run one at a time so the daily and inbox limits hold (`mcp` redeployed).
 
 ## Remaining issues
 - **Shared web address (R3-3, the biggest remaining risk).** Every project in the course's GitHub organisation is served from `building-with-ai-f26.github.io`, so their pages share DailyQuest's browser storage. Until DailyQuest moves to its own domain, a malicious or compromised classmate page could read a visitor's login session, calendar link and quests. Planned fix: a custom domain (part of the demo-day funding plan).
@@ -170,6 +188,7 @@ New access route: the `mcp` Edge Function, deployed **without** Supabase's login
 - **`find_players` has no rate limit.** It only matches an exact 6-character code (about a billion possibilities) and returns a name, avatar and level, so guessing codes isn't practical.
 - **Leaked-password protection** (blocks passwords found in data breaches) is a Supabase Auth setting that may need a paid plan; the minimum password length is 8.
 - **The CSP allows inline scripts** (`unsafe-inline`), because the app is one HTML file with inline code. It still blocks scripts from unknown sites and sending data anywhere except the app's own services. Escaping all user text remains the main defense (tested).
+- **The assistant link appears in Supabase's request logs.** The link's secret is part of the address, and the function logs record the full address. Only the project owner can open those logs, and the free plan keeps them about a day. Assistants that can send a header can use `Authorization: Bearer <secret>` with the plain `/functions/v1/mcp` address instead, which keeps the secret out of the logs. **Turn off** or a new link makes any old one useless.
 - **The scheduled run can be triggered by anyone with the public key.** It's harmless (no duplicate sends, no data returned) but uses free-tier function invocations; a shared secret could restrict it later.
 - **Browser writes are limited by sign-in, RLS and app batching, not a server-side rate limit.** A signed-in user could write to their own row rapidly; this only affects their own data.
 
