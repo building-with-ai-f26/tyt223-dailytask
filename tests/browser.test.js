@@ -1208,3 +1208,25 @@ test("Routines: swipe right skips today (with Undo), swipe left deletes (with Un
   allTrue(out);
 });
 
+
+test("Done, not more: Anytime quests never block a cleared day; any cleared day gets the full celebration with the streak", { skip, timeout: 120000 }, async () => {
+  const out = await runInBrowser({ accounts: "off", driver: `
+    const r = {}; const mo = () => document.getElementById("momentOverlay");
+    const f = q('[data-action="welcome-fresh"]'); if (f) f.click(); await w(400); const sk = q('#tour [data-tour="skip"]'); if (sk) sk.click(); closeSheet();
+    const t = getToday();
+    state.onboard = { hidden: true }; state.installAsked = true; state.quests = []; state.goals = [];
+    Object.assign(state, { streak: 4, streakDay: addDays(t, -1) });
+    const due = addQuest(state, { name: "Send the report", category: "Class", difficulty: "Easy", date: t, dateType: "day" }, t);
+    addQuest(state, { name: "Plan a trip", category: "Personal", difficulty: "Easy", date: t, dateType: "none" }, t);
+    addQuest(state, { name: "Read a book", category: "Personal", difficulty: "Easy", date: t, dateType: "none" }, t);
+    tab = "today"; render(); await w(30);
+    r.headingCountsDueOnly = q("#view .board-head").textContent.includes("Today's Quests (1)");
+    r.anytimeCounted = q("#view .today-sub").textContent.includes("Anytime (2)");
+    q('.circle[data-id="' + due.id + '"]').click();
+    r.fullCardForOneQuest = await until(() => !mo().hidden && /Day cleared/.test(mo().textContent));    r.cardShowsStreak = /5 days kept up/.test(mo().textContent) && /Anytime quests can wait/.test(mo().textContent);
+    while (!mo().hidden) { q('#momentOverlay [data-action="moment-next"]').click(); await w(30); }
+    r.streakInHeader = /5/.test(document.getElementById("streakLine").textContent);
+    r.anytimeStillListed = document.querySelectorAll("#view .qcard").length >= 2;
+    return r;` });
+  allTrue(out);
+});

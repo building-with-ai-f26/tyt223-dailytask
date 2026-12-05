@@ -65,7 +65,7 @@ export function fmtTime(t) {
 // What's on today's list: unfinished quests for today (or rolled over from earlier days) and routines due today.
 export function todaysItems(state, today) {
   const quests = (state.quests || []).filter((q) => !q.done && q.day && q.day <= today)
-    .map((q) => ({ key: "q" + q.id, name: q.name, time: q.time || null, overdue: !!q.dueDate && q.dueDate < today }));
+    .map((q) => ({ key: "q" + q.id, name: q.name, time: q.time || null, overdue: !!q.dueDate && q.dueDate < today, anytime: !!q.anytime }));
   // A routine skipped for today ("Skip today" in the app, g.skipped) gets no summary line and no reminder; mirrors routineDue.
   const routines = (state.goals || []).filter((g) => !(g.skipped || []).includes(today) && ((repeatsOn(g, today) && !(g.log || []).some((l) => l.date === today)) || missedRepeat(g, today)))
     .map((g) => ({ key: "g" + g.id, name: g.name, time: g.time || null, overdue: !!missedRepeat(g, today) }));
@@ -78,12 +78,14 @@ export function remindersFor(state, nowMs, timeZone) {
   const local = localNow(nowMs, timeZone);
   const today = addDays(local.date, Number(state.dayOffset) || 0);   // match the app's "Simulate next day"
   const items = todaysItems(state, today);
+  // The morning summary counts only what today needs: Anytime ("No date") quests can wait, like in the app's openToday.
+  const due = items.filter((i) => !i.anytime);
   const out = [];
 
-  if (items.length && local.minutes >= MORNING_HOUR * 60 && local.minutes < MORNING_LATEST_HOUR * 60) {
-    const overdue = items.filter((i) => i.overdue).length;
-    const first = items.slice().sort((a, b) => (b.overdue - a.overdue) || ((a.time || "99") < (b.time || "99") ? -1 : (a.time || "99") > (b.time || "99") ? 1 : 0))[0];
-    const count = items.length === 1 ? "1 quest today" : `${items.length} quests today`;
+  if (due.length && local.minutes >= MORNING_HOUR * 60 && local.minutes < MORNING_LATEST_HOUR * 60) {
+    const overdue = due.filter((i) => i.overdue).length;
+    const first = due.slice().sort((a, b) => (b.overdue - a.overdue) || ((a.time || "99") < (b.time || "99") ? -1 : (a.time || "99") > (b.time || "99") ? 1 : 0))[0];
+    const count = due.length === 1 ? "1 quest today" : `${due.length} quests today`;
     out.push({
       key: "morning:" + today,
       title: "Good morning, adventurer",

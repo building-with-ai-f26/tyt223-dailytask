@@ -16,48 +16,104 @@ test("XP per quest: 10 / 25 / 50, plus 10 for Recruiting", () => {
   assert.equal(app.questXp({ difficulty: "Easy", category: "Recruiting" }), 20);
 });
 
-test("completing a quest pays XP and the daily chest, starts a streak, and can't be repeated", () => {
+test("completing a quest pays XP and the daily chest, finishing today's list starts a streak, and can't be repeated", () => {
   const s = app.newState(), q = quest(s);
+  app.settleStreak(s, TODAY);
   const r = app.completeQuest(s, q.id, TODAY);
   assert.equal(r.xp, 10);
   assert.equal(r.chest, 5);
   assert.equal(s.lifetimeXp, 10);
   assert.equal(s.spendableXp, 15, "XP plus chest coins");
-  assert.equal(s.streak, 1);
+  assert.equal(app.currentStreak(s, TODAY), 1, "today's list is done: 1 day kept up");
   assert.equal(q.done, true);
   assert.equal(q.completedOn, TODAY);
   assert.equal(q.xpEarned, 10);
   assert.equal(app.completeQuest(s, q.id, TODAY), null, "a finished quest can't be finished again");
 });
 
+test("today counts toward the streak only once everything due today is done; Anytime quests don't count", () => {
+  const s = app.newState();
+  Object.assign(s, { streak: 3, streakDay: day(-1) });
+  const a = quest(s), b = quest(s);
+  quest(s, { dateType: "none" });   // Anytime
+  app.completeQuest(s, a.id, TODAY);
+  assert.equal(app.currentStreak(s, TODAY), 3, "one of two due quests done: not yet");
+  app.completeQuest(s, b.id, TODAY);
+  assert.equal(app.currentStreak(s, TODAY), 4, "everything due is done, the Anytime one can wait");
+  assert.equal(app.openToday(s, TODAY), 0);
+  assert.equal(app.anytimeOpen(s, TODAY), 1);
+  assert.equal(app.checkDayCleared(s, TODAY), true, "an Anytime quest never blocks clearing the day");
+});
+
 test("only the day's first quest opens the chest and pays the streak bonus", () => {
   const s = app.newState();
-  Object.assign(s, { streak: 3, bestStreak: 3, lastCompletedOn: day(-1) });
+  Object.assign(s, { streak: 3, bestStreak: 3, streakDay: day(-1), lastCompletedOn: day(-1) });
   const first = app.completeQuest(s, quest(s).id, TODAY);
   assert.equal(first.bonus, 5);
   assert.equal(first.xp, 15);
-  assert.equal(s.streak, 4);
-  assert.equal(s.bestStreak, 4);
   const second = app.completeQuest(s, quest(s).id, TODAY);
   assert.equal(second.bonus, 0);
   assert.equal(second.chest, 0);
-  assert.equal(s.streak, 4, "the streak counts days, not quests");
+  assert.equal(app.currentStreak(s, TODAY), 4, "the streak counts days, not quests");
 });
 
-test("a streak shield covers one missed day; a longer gap restarts the streak", () => {
+test("streak = days kept up: quiet days hold it, a day with something left undone breaks it, a shield covers that day", () => {
+  // kept up two days ago, nothing due yesterday (quiet): still alive, +1 only for the day with something done
   const s = app.newState();
-  Object.assign(s, { streak: 6, bestStreak: 6, lastCompletedOn: day(-2), shields: 1 });
-  assert.equal(app.currentStreak(s, TODAY), 6, "still alive thanks to the shield");
-  const r = app.completeQuest(s, quest(s).id, TODAY);
-  assert.equal(r.shieldUsed, true);
-  assert.equal(s.shields, 0);
-  assert.equal(s.streak, 7);
+  Object.assign(s, { streak: 5, bestStreak: 5, streakDay: day(-3) });
+  const done = quest(s); done.day = day(-2); done.done = true; done.completedOn = day(-2);
+  app.settleStreak(s, TODAY);
+  assert.equal(s.streak, 6, "day -2 kept up, day -1 quiet");
+  assert.equal(s.streakDay, day(-1));
+  app.settleStreak(s, TODAY);
+  assert.equal(s.streak, 6, "settling twice changes nothing");
 
+  // a quest left undone yesterday breaks it
+  const t = app.newState();
+  Object.assign(t, { streak: 6, streakDay: day(-2) });
+  const left = quest(t); left.day = day(-1);
+  const out = app.settleStreak(t, TODAY);
+  assert.equal(t.streak, 0);
+  assert.equal(out.broke, 6);
+
+  // moving it to today (or skipping a routine) counts as handling it
+  const m = app.newState();
+  Object.assign(m, { streak: 6, streakDay: day(-2) });
+  quest(m);   // its day is today
+  const g = app.addGoal(m, { name: "Gym", category: "Personal", difficulty: "Easy", target: null, days: [0, 1, 2, 3, 4, 5, 6] });
+  g.skipped = [day(-1)];
+  app.settleStreak(m, TODAY);
+  assert.equal(m.streak, 6);
+
+  // a missed routine breaks it unless a shield is held
+  const h = app.newState();
+  Object.assign(h, { streak: 6, streakDay: day(-2), shields: 1 });
+  app.addGoal(h, { name: "Gym", category: "Personal", difficulty: "Easy", target: null, days: [0, 1, 2, 3, 4, 5, 6] });
+  assert.equal(app.settleStreak(h, TODAY).shieldUsed, 1);
+  assert.equal(h.shields, 0);
+  assert.equal(h.streak, 6);
+
+  // Anytime quests left undone never break it
+  const a = app.newState();
+  Object.assign(a, { streak: 2, streakDay: day(-2) });
+  const any = quest(a, { dateType: "none" }); any.day = day(-1);
+  app.settleStreak(a, TODAY);
+  assert.equal(a.streak, 2);
+});
+
+test("old saves keep a living streak (without today) and lose a dead one", () => {
+  const s = app.newState();
+  Object.assign(s, { streak: 6, lastCompletedOn: day(-1) });
+  app.settleStreak(s, TODAY);
+  assert.deepEqual([s.streak, s.streakDay], [6, day(-1)]);
   const t = app.newState();
   Object.assign(t, { streak: 6, lastCompletedOn: day(-3) });
-  assert.equal(app.currentStreak(t, TODAY), 0);
-  app.completeQuest(t, quest(t).id, TODAY);
-  assert.equal(t.streak, 1);
+  app.settleStreak(t, TODAY);
+  assert.equal(t.streak, 0);
+  const u = app.newState();
+  Object.assign(u, { streak: 4, lastCompletedOn: TODAY });
+  app.settleStreak(u, TODAY);
+  assert.equal(u.streak, 3, "today is added back once today's list is done");
 });
 
 test("levels: every 100 lifetime XP; spending coins never lowers the level", () => {

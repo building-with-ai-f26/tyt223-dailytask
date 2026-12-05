@@ -1667,7 +1667,7 @@
     // ---------- Game numbers (change them here) ----------
     const XP_BY_DIFFICULTY = { Easy: 10, Medium: 25, Hard: 50 };
     const RECRUITING_BONUS = 10;   // Placeholder: the PRD says "more", with no amount.
-    const STREAK_BONUS = 5;        // Placeholder: paid on the day's first quest, from day 2 of a streak.
+    const STREAK_BONUS = 5;        // Placeholder: paid on the day's first quest, from the 2nd day kept up in a row.
     const WEEKLY_GOAL_BONUS = 25;  // Placeholder: paid when a weekly goal is finished.
     const XP_PER_LEVEL = 100;      // Placeholder: the PRD doesn't set a level curve.
     const BOSS_DAMAGE = { Easy: 1, Medium: 2, Hard: 3 };   // each finished quest hits the weekly boss
@@ -1960,7 +1960,7 @@
     const FEATURE_LEVELS = { boss: 2, gear: 3, map: MAP_START_LEVEL };
     const FEATURE_INFO = {
       boss: { name: "Weekly Boss", where: "Schedule tab", text: "A new pixel boss arrives every Monday. Every quest you finish hits it (Easy 1, Medium 2, Hard 3); beat it by Sunday for a 40-coin loot chest." },
-      gear: { name: "Adventurer gear", where: "Profile → Hero and the Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer (Profile → Hero), plus streak shields in the Shop that save your streak on a missed day." },
+      gear: { name: "Adventurer gear", where: "Profile → Hero and the Shop", text: "Spend coins on pets, portrait frames and titles for your adventurer (Profile → Hero), plus streak shields in the Shop that save your streak if a day's quests get left undone." },
       map: { name: "Adventure Map", where: "Profile", text: "Your level becomes a journey: your hero walks a storybook trail as you earn XP, and every 3 levels reaches a landmark that pays coins or gear." },
     };
     function featureOpen(s, f) {
@@ -2584,10 +2584,17 @@
       return hardCapped(state, q, today) ? questXp(Object.assign({}, q, { difficulty: "Medium" })) : questXp(q);
     }
     function isOverdue(q, today) { return !q.done && !!q.dueDate && q.dueDate < today; }
+    // Days kept up (see settleStreak): settled days plus today once today's list is done.
     function currentStreak(state, today) {
+      if (!state.streakDay) return currentStreakOld(state, today);
+      const n = (state.streak || 0) + (state.streakDay < today && keptUpToday(state, today) ? 1 : 0);
+      return Math.max(n, 0);
+    }
+    // The rule before Dec 4 (one finished quest every calendar day); only used to carry old streaks over.
+    function currentStreakOld(state, today) {
       const shielded = state.shields > 0 && state.lastCompletedOn === addDays(today, -2);
       const alive = state.lastCompletedOn === today || state.lastCompletedOn === addDays(today, -1) || shielded;
-      return alive ? state.streak : 0;
+      return alive ? state.streak || 0 : 0;
     }
     function addQuest(state, input, today) {
       const quest = {
@@ -2621,20 +2628,18 @@
     function award(state, baseXp, today, category) {
       const levelBefore = levelOf(state.lifetimeXp);
       const firstToday = state.lastCompletedOn !== today;
-      let chest = 0, shieldUsed = false;
+      let chest = 0;
+      const shieldUsed = false;   // shields are now used by settleStreak, on the morning after a missed day
       if (firstToday) {
-        if (state.lastCompletedOn === addDays(today, -1)) state.streak += 1;
-        else if (state.lastCompletedOn === addDays(today, -2) && state.shields > 0) { state.shields -= 1; state.streak += 1; shieldUsed = true; }
-        else state.streak = 1;
+        if (!state.streakDay) settleStreak(state, today);   // carry an old-style streak over before lastCompletedOn changes
         state.lastCompletedOn = today;
-        state.bestStreak = Math.max(state.bestStreak, state.streak);
         if (state.chestOn !== today) {   // daily loot chest: coins only, so it never changes your level
           chest = CHEST_MIN + Math.floor(random() * (CHEST_MAX - CHEST_MIN + 1));
           state.chestOn = today;
           state.spendableXp += chest;
         }
       }
-      const bonus = firstToday && state.streak >= 2 ? STREAK_BONUS : 0;
+      const bonus = firstToday && state.streak >= 1 ? STREAK_BONUS : 0;   // from the 2nd day kept up in a row
       const xp = baseXp + bonus;
       state.lifetimeXp += xp;
       state.spendableXp += xp;
@@ -2728,10 +2733,49 @@
       result.boss = featureOpen(state, "boss") ? hitBoss(state, g.difficulty, today) : null;
       return Object.assign(result, { finishesWeek });
     }
+    // What today actually needs: open dated quests and routines due today. Anytime ("No date") quests sit on Today too,
+    // but they never count here, so they can't stop a day from being cleared (PRODUCT.md principle 6: done, not more).
     function openToday(state, today) {
-      return state.quests.filter((q) => !q.done && q.day === today).length + state.goals.filter((g) => routineDue(g, today)).length;
+      return state.quests.filter((q) => !q.done && !q.anytime && q.day === today).length + state.goals.filter((g) => routineDue(g, today)).length;
     }
+    function anytimeOpen(state, today) { return state.quests.filter((q) => !q.done && q.anytime && q.day === today).length; }
+    function doneOn(state, day) {
+      return state.quests.filter((q) => q.done && q.completedOn === day).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === day).length, 0);
+    }
+    // ---------- Streak = days kept up ----------
+    // A day keeps the streak going when nothing due that day was left undone (moving or skipping counts as handling it).
+    // Days with something finished add 1; quiet days with nothing due just hold it; a day with something left undone
+    // breaks it (a shield covers one such day). Settled once per new day, before rollOver moves leftovers to today.
+    // state.streak counts settled days up to state.streakDay (optional); today adds 1 once today's list is done.
+    function dayMissed(state, d) {
+      if (state.quests.some((q) => !q.anytime && q.day <= d && (!q.done || q.completedOn > d))) return true;
+      return state.goals.some((g) => g.days && repeatsOn(g, d) && !g.log.some((l) => l.date === d) && !(g.skipped || []).includes(d)
+        && !(g.every && d < g.every.start));
+    }
+    function settleStreak(state, today) {
+      const yesterday = addDays(today, -1), out = { shieldUsed: 0, broke: 0 };
+      if (!state.streakDay) {   // saves from before Dec 4: keep the old streak if it was still alive; it no longer includes today
+        const old = currentStreakOld(state, today);
+        state.streak = Math.max(0, old - (old && state.lastCompletedOn === today ? 1 : 0));
+        state.streakDay = yesterday;
+        return out;
+      }
+      if (state.streakDay >= yesterday) return out;
+      let d = addDays(state.streakDay, 1);
+      if (d < addDays(yesterday, -60)) d = addDays(yesterday, -60);
+      for (; d <= yesterday; d = addDays(d, 1)) {
+        if (dayMissed(state, d)) {
+          if (state.streak > 0 && state.shields > 0) { state.shields -= 1; out.shieldUsed += 1; }
+          else { if (state.streak > 0) out.broke = state.streak; state.streak = 0; }
+        } else if (doneOn(state, d) > 0) state.streak += 1;
+        state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
+      }
+      state.streakDay = yesterday;
+      return out;
+    }
+    function keptUpToday(state, today) { return doneOn(state, today) > 0 && openToday(state, today) === 0; }
     function checkDayCleared(state, today) {
+      state.bestStreak = Math.max(state.bestStreak || 0, currentStreak(state, today));
       if (state.clearedOn === today || openToday(state, today) > 0) return false;
       state.clearedOn = today;
       state.daysCleared += 1;
@@ -3220,9 +3264,12 @@
         ? `<div class="swipe-hint">${px("scroll", 16)}<span>Tip: swipe a quest <b>right</b> to move it to tomorrow (a routine: skip today), <b>left</b> to delete it.</span><button class="iconbtn" data-action="swipe-hint-ok" aria-label="Got it">×</button></div>` : "";
       // Quests added with "No date" sit in their own Anytime group under the dated ones, so "due today" and "whenever" don't blur.
       const anytimeE = entries.filter((e) => e.kind === "quest" && e.item.anytime), datedE = entries.filter((e) => !(e.kind === "quest" && e.item.anytime));
-      const anytimeBlock = anytimeE.length ? `<h3 class="today-sub">Anytime <span class="h-count">· no deadline</span></h3>${anytimeE.map(cardFor).join("")}` : "";
-      const list = hint + overdueBar + datedE.map(cardFor).join("") + anytimeBlock + (extra || "");   // the checklist follows the quests, never splits them
+      const anytimeBlock = anytimeE.length ? `<h3 class="today-sub">Anytime <span class="h-count">(${anytimeE.length}) · no deadline</span></h3>${anytimeE.map(cardFor).join("")}` : "";
       const fresh = !state.sample && state.quests.length + state.goals.length === 0;
+      // Nothing due but Anytime quests waiting: today is done (or free); say so above them instead of a bare list.
+      const dueDone = !datedE.length && anytimeE.length && !fresh
+        ? (state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}Nothing due today. Pick an Anytime quest if you feel like it.</div>`) : "";
+      const list = hint + overdueBar + datedE.map(cardFor).join("") + dueDone + anytimeBlock + (extra || "");   // the checklist follows the quests, never splits them
       const empty = entries.length || fresh ? "" : state.clearedOn === today && !state.sample ? journeyStep() : `<div class="empty">${px("check", 40)}All clear. Start typing to add a quest.</div>`;
       const completed = done.length + doneRoutines.length
         ? `<details><summary>Completed today (${done.length + doneRoutines.length})</summary>${done.map((q) => questCard(q, today)).join("")}${doneRoutines.map((g) => goalCard(g, today)).join("")}</details>` : "";
@@ -3504,7 +3551,7 @@
       const shieldItem = `<div class="item ${shieldShort > 0 || shieldFull ? "locked" : ""}">
           <div class="art">${px("shield", 44)}</div>
           <div class="title">Streak shield</div>
-          <div class="muted item-note">Saves your streak if you miss one day. You have ${state.shields} of ${SHIELD_MAX}.</div>
+          <div class="muted item-note">Saves your streak if a day's quests get left undone. You have ${state.shields} of ${SHIELD_MAX}.</div>
           <div class="price">${px("coin", 18)}${SHIELD_PRICE}</div>
           <button class="btn soft" data-action="buy-shield" ${shieldShort > 0 || shieldFull ? "disabled" : ""}>${shieldFull ? "Fully stocked" : shieldShort > 0 ? px("lock", 14) + shieldShort + " more" : "Buy"}</button>
         </div>`;
@@ -3873,7 +3920,11 @@
     }
     function render() {
       const today = getToday();
-      if (rollOver(state, today)) save();
+      // Before rollOver, which erases which days had leftovers. Settling again from the stored save gives the same answer,
+      // so it's saved with the next change, except when a shield was spent.
+      const settled = settleStreak(state, today);
+      if (settled.shieldUsed) { track("shield_used", { days: settled.shieldUsed }); setTimeout(() => toast("Your streak shield saved your streak", "shield"), 600); }
+      if (rollOver(state, today) || settled.shieldUsed) save();
       if (state.theme === "classic") document.documentElement.removeAttribute("data-theme");
       else document.documentElement.setAttribute("data-theme", state.theme);
       const lit = Math.min(CASTLE_WINDOWS, doneTodayCount(today)), flag = castleFlagLevel(currentStreak(state, today)), bannerKey = state.theme + "|" + lit + "|" + flag;
@@ -4076,9 +4127,12 @@
       }
       if (checkDayCleared(state, today)) {
         track("day_cleared");
-        // The full celebration is for a real day's work (3+ finished today); a single small quest doesn't need a pop-up.
-        const doneToday = state.quests.filter((q) => q.done && q.completedOn === today).length + state.goals.reduce((n, g) => n + g.log.filter((l) => l.date === today).length, 0);
-        if (doneToday >= 3) moments.push({ small: px("trophy", 22), art: px("trophy", 96), title: "Day cleared!", body: "Every quest for today is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening."), button: "Victory" });
+        // Any cleared day gets the full celebration: a light day finished is a full win (PRODUCT.md principle 6).
+        const streak = currentStreak(state, today), later = anytimeOpen(state, today);
+        // The first-quest card already celebrates: one card, not two.
+        if (!moments.slice(start).some((m) => m.install)) moments.push({ small: px("trophy", 22), art: px("trophy", 96), title: "Day cleared!",
+          body: "Everything today needed is done. " + (new Date().getHours() < 12 ? "Enjoy the rest of your day." : new Date().getHours() < 17 ? "Enjoy your afternoon." : "Go enjoy your evening.")
+            + (streak >= 2 ? ` ${px("flame", 16)} ${streak} days kept up.` : "") + (later ? ` <span class="muted">Anytime quests can wait.</span>` : ""), button: "Victory" });
       }
       queueAchievements(today, start);
     }
@@ -6143,7 +6197,6 @@
       if (leveled) { buzz([30, 40, 60]); chime("level"); } else { buzz(18); chime("done"); }
       const notes = [`+${result.xp} XP and ${result.xp} coins`];   // coins match XP; extras are listed after
       if (result.chest) { notes.push(`Daily chest: +${result.chest} coins`); track("daily_chest", { coins: result.chest }); }
-      if (result.shieldUsed) { notes.push("Your streak shield saved your streak"); track("shield_used"); }
       if (result.bonus) notes.push("Streak bonus included");
       if (result.boss) {
         bossHitAt = Date.now();
@@ -6151,7 +6204,7 @@
         track("boss_hit", { damage: result.boss.damage, defeated: result.boss.defeated });
       }
       if (note) notes.push(note);
-      toast(notes.join(" · "), result.chest ? "chest" : result.shieldUsed ? "shield" : note ? "trophy" : result.bonus ? "flame" : "check",
+      toast(notes.join(" · "), result.chest ? "chest" : note ? "trophy" : result.bonus ? "flame" : "check",
         { id: "undo-complete", label: "Undo" });
       save();
       const token = completionToken;
@@ -6486,7 +6539,7 @@
             const nextFlag = [1, 3, 5, 7].find((d) => d > streak);
             openSheet(`<div class="info"><div class="castle-peek" aria-hidden="true">${landscapeSvg(state.theme, lit, castleFlagLevel(streak))}</div><h2>Your castle</h2>
               <p>${lit ? `<b>${lit} of ${CASTLE_WINDOWS}</b> windows lit today` : "The windows are dark"}: each quest you finish today lights one.</p>
-              <p>The flag climbs with your streak. ${nextFlag ? `It rises again at a <b>${nextFlag}-day</b> streak (you're on ${streak}).` : "It's flying at the top: keep the streak going."}</p>
+              <p>The flag climbs with your streak: days you finished what was due. Quiet days with nothing due don't break it. ${nextFlag ? `It rises again at a <b>${nextFlag}-day</b> streak (you're on ${streak}).` : "It's flying at the top: keep the streak going."}</p>
               <button class="btn" data-action="close-sheet">Back to my quests</button></div>`);
             return;
           }

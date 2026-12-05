@@ -18,7 +18,7 @@ DailyQuest is a gamified task planner. Users add tasks whenever something comes 
 
 It exists because busy people piece their day together from five or more places (work and personal calendars, email, Slack or Teams, course sites like Brightspace, personal notes), things slip (a forgotten follow-up, a missed deadline, a friend's birthday), and managing life feels like another job.
 
-Success: users open it daily, keep their streaks, and stop losing tasks between apps.
+Success: users finish what today actually needs, keep deadlines from slipping, and stop losing tasks between apps. Success is **not** how many quests they complete (updated Dec 4, 2026).
 
 ## Positioning
 
@@ -87,3 +87,4 @@ Categories are shown as **Work & Study, Growth, Social, Personal** so they fit b
 3. **Progress you can feel.** Every completion should visibly pay off, and rewards should be the user's own.
 4. **One place.** Prefer bringing a user's scattered tasks and events together over adding new places to check.
 5. **Free and simple to run.** New features must work within static hosting at $0; AI extras must be optional, capped, limited to signed-in users, and degrade to the free version.
+6. **Done, not more.** The goal is today's list done and the schedule under control, not volume. A light day with everything finished is a full win; no-deadline (Anytime) items carry no pressure and can take as long as they take; nothing should reward doing more over keeping up, or make a quiet day feel like falling behind. Judge features and experiments by this (builder decision, Dec 4, 2026).

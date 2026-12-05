@@ -123,6 +123,11 @@ test("reminders: 8 AM summary and 30 minutes before timed quests, in the user's 
   assert.deepEqual(at("2026-11-25T17:00:00Z"), [], "noon: nothing due");
   const morning = remindersFor(state, Date.parse("2026-11-25T13:10:00Z"), "America/New_York")[0];
   assert.match(morning.body, /^2 quests today/, "finished quests aren't counted");
+  // Anytime ("No date") quests can wait: not counted, never "first up", and only Anytime means no summary at all
+  state.quests.push({ id: 4, name: "Plan a trip", day: TODAY, time: null, done: false, anytime: true });
+  assert.match(remindersFor(state, Date.parse("2026-11-25T13:10:00Z"), "America/New_York")[0].body, /^2 quests today/);
+  const onlyAnytime = { dayOffset: 0, goals: [], quests: [{ id: 5, name: "Plan a trip", day: TODAY, time: null, done: false, anytime: true }] };
+  assert.deepEqual(remindersFor(onlyAnytime, Date.parse("2026-11-25T13:10:00Z"), "America/New_York"), [], "nothing due: no morning message");
 });
 
 test("reminders: longer repeats (every 3 days, monthly) only count on the days they land", async () => {
