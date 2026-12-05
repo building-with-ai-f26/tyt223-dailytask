@@ -26,10 +26,11 @@ test("the app opens with sample data; adding and finishing a quest works; every 
     r.tourMentionsDifficulty = /easy.*medium.*hard/i.test(q("#tour p").textContent);
     // the full tour walks through Schedule, Shop, Tavern and Profile, points at the replay link, then comes home
     const seen = [];
-    for (let i = 0; i < 12 && q("#tour"); i++) { seen.push([q("#tour h3").textContent, tab, !q("#tour .tour-spot").hidden]); if (q("#tour h3").textContent === "Profile") break; q('#tour [data-tour="next"]').click(); await w(60); }
+    for (let i = 0; i < 12 && q("#tour"); i++) { seen.push([q("#tour h3").textContent, tab, !q("#tour .tour-spot").hidden, q("#tour .tour-where") ? q("#tour .tour-where").textContent.trim() : "", !!q("#tour .tour-tabring:not([hidden])")]); if (q("#tour h3").textContent === "Profile") break; q('#tour [data-tour="next"]').click(); await w(60); }
     const at = (title) => seen.find((x) => x[0] === title) || [];
     r.tourSchedule = at("Schedule")[1] === "week" && at("Schedule")[2] === true;
     r.tourShop = at("Shop: real rewards")[1] === "shop" && at("Shop: real rewards")[2] === true;
+    r.tourSaysTabChanged = at("Shop: real rewards")[3] === "Now in Shop" && at("Shop: real rewards")[4] === true && at("Finish it")[3] === "" && at("Finish it")[4] === false;
     r.tourTavern = at("Tavern: friends")[1] === "tavern" && at("Tavern: friends")[2] === true;
     r.tourProfileReplay = at("Profile")[1] === "profile" && at("Profile")[2] === true && /Show me around again/.test(q("#tour p").textContent);
     q('#tour [data-tour="back"]').click(); await w(60);
@@ -287,10 +288,9 @@ test("Feasts: the tavern picture invites friends, joining a feast swaps in the t
     __db.feasts[0].players[0].xp = G - 1;
     state.dayOffset = len + 1; q('[data-tab="tavern"]').click();
     r.collectButton = await until(() => !!q('[data-action="feast-claim"]'));
-    // the reward leads the card (above the table picture) with a red dot, like the tab
-    const ready = q(".feast-ready");
-    r.rewardFirst = !!ready && ready.contains(q('[data-action="feast-claim"]')) && !!ready.querySelector(".att-dot") && !document.getElementById("tavernDot").hidden
-      && !!(ready.compareDocumentPosition(q(".feast-art")) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // the Collect button leads the card (above the table picture) with a red dot, like the tab
+    const ready = q('[data-action="feast-claim"]');
+    r.rewardFirst = !!ready.querySelector(".att-dot") && !document.getElementById("tavernDot").hidden && !!(ready.compareDocumentPosition(q(".feast-art")) & Node.DOCUMENT_POSITION_FOLLOWING);
     const coins = state.spendableXp;
     q('[data-action="feast-claim"]').click();
     r.fullTable = await until(() => !sheet().hidden && sheet().textContent.includes("A full table!") && sheet().textContent.includes("+40 coins"));
@@ -783,6 +783,10 @@ test("Clearer Week and Tavern: the ledger says what Claimed means, feasts explai
     chip.click(); await w(40);
     r.added = state.rewards.some((x) => x.name === name) && state.onboard.reward === true;
     r.goneFromIdeas = ![...document.querySelectorAll('#view [data-action="reward-idea"]')].some((c) => c.dataset.name === name);
+    // the shuffle button shows the next ideas
+    const names = () => [...document.querySelectorAll('#view [data-action="reward-idea"]')].map((c) => c.dataset.name).join("|");
+    const before = names(); q('#view [data-action="ideas-shuffle"]').click(); await w(40);
+    r.shuffleShowsOthers = names() !== before && document.querySelectorAll('#view [data-action="reward-idea"]').length === 4;
     return r;` });
   allTrue(out);
 });

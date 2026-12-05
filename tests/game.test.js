@@ -111,6 +111,10 @@ test("a locked boss isn't hit and pays nothing", () => {
 test("reward ideas: the player's own list replaces the suggestions; bad rows, repeats and extras are dropped", () => {
   const s = app.newState();
   assert.equal(app.rewardIdeas(s).length, 4, "suggestions until the player edits them");
+  const all = app.rewardIdeas(s, Infinity).map(([n]) => n), seen = new Set();
+  for (let p = 0; p < 3; p++) app.rewardIdeas(s, 4, p).forEach(([n]) => seen.add(n));
+  assert.equal(seen.size, all.length, "shuffling through 3 pages shows all 12 ideas");
+  assert.deepEqual(plain(app.rewardIdeas(s, 4, 3)), plain(app.rewardIdeas(s, 4, 0)), "then it wraps round");
   const clean = plain(app.cleanIdeas([["  Pho night ", "180.4"], ["", 50], ["Spa", 0], ["pho night", 99], ["Game", "abc"], ["Concert", 900]]));
   assert.deepEqual(clean, [["Pho night", 180], ["Concert", 900]]);
   assert.equal(app.cleanIdeas(Array.from({ length: 30 }, (_, i) => ["Idea " + i, 10])).length, 20, "at most 20");

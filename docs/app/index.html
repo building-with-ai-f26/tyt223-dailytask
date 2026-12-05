@@ -389,6 +389,10 @@
     .tour-step { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold-ink); font-weight: 700; }
     .tour-bubble h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 2px 0 4px; }
     .tour-bubble p { margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
+    .tour-where { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 6px; padding: 2px 9px 2px 6px; border-radius: 999px; background: var(--accent); color: #FFF8EC; font-size: 12px; font-weight: 600; }
+    .tour-tabring { position: fixed; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 2px var(--gold), 0 0 16px 4px rgba(246, 195, 92, .65); background: rgba(255, 248, 236, .14); animation: tabring 1.1s ease-in-out 3; }
+    @keyframes tabring { 50% { box-shadow: 0 0 0 3px #F6C35C, 0 0 24px 8px rgba(246, 195, 92, .85); } }
+    @media (prefers-reduced-motion: reduce) { .tour-tabring { animation: none; } }
     .tour-replay { display: block; margin-top: 8px; color: var(--muted); font-size: 13px; }
     .tour-foot { display: flex; align-items: center; gap: 8px; }
     .tour-dots { display: flex; gap: 4px; margin-right: auto; }
@@ -496,9 +500,8 @@
     .feast > .btn { margin-top: 12px; width: 100%; }
     /* The same red dot as the Tavern tab, beside the thing that lit it (user feedback Dec 5: the reward was hard to find). */
     .att-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); margin-left: 7px; vertical-align: middle; position: relative; top: -1px; }
-    .feast-ready { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px; border-radius: 10px; background: var(--gold-soft); box-shadow: inset 0 0 0 1px rgba(198,154,80,.55); text-align: center; }
-    .feast-ready p { margin: 0; font-family: var(--serif); font-size: 17px; color: var(--ink); }
-    .feast-ready .btn { width: 100%; }
+    .feast .feast-collect { position: relative; width: 100%; margin: 0 0 12px; }
+    .feast-collect .att-dot { position: absolute; top: -4px; right: -4px; margin: 0; box-shadow: 0 0 0 2px var(--card); }
     .feast-strip { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px;
       background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; }
     .feast-strip .muted { margin-left: auto; font-weight: 500; }
@@ -1421,6 +1424,7 @@
     .idea-row input { width: 100%; }
     .chips.reward-ideas { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
     .reward-ideas .chip { display: inline-flex; align-items: center; gap: 6px; }
+    .reward-ideas .idea-shuffle { color: var(--accent); font-weight: 600; }
     .reward-ideas .idea-cost { display: inline-flex; align-items: center; gap: 2px; font-family: var(--sans); font-size: 12px; color: #8A6424; font-variant-numeric: lining-nums tabular-nums; }
     @media (max-width: 1023px) { .analytics-note { padding: 0 56px; font-size: 12px; white-space: nowrap; } }   /* clear of the thumb quill; one line */
     /* Desktop: the reading column stays narrow enough that XP sits near the quest title */
@@ -2918,10 +2922,15 @@
       ["Sleep in Saturday", 300], ["Takeout dinner", 400], ["Movie night", 500], ["A new book", 600], ["Fancy brunch", 1000], ["A massage", 1500], ["Wishlist item", 2000]];
     // The player's own idea list (state.rewardIdeas, optional: older saves fall back to the suggestions).
     function ideaList(state) { return Array.isArray(state.rewardIdeas) ? state.rewardIdeas : REWARD_IDEAS; }
-    function rewardIdeas(state, n = 4) {
+    // Shows n at a time; page turns to the next n (wrapping round), for the Shop's shuffle button (user feedback Dec 5).
+    function rewardIdeas(state, n = 4, page = 0) {
       const have = new Set(state.rewards.map((r) => r.name.trim().toLowerCase()));
-      return ideaList(state).filter(([name]) => !have.has(name.toLowerCase())).slice(0, n);
+      const left = ideaList(state).filter(([name]) => !have.has(name.toLowerCase()));
+      if (left.length <= n) return left;
+      const start = (page * n) % left.length;
+      return Array.from({ length: n }, (_, i) => left[(start + i) % left.length]);
     }
+    function rewardIdeasLeft(state) { return rewardIdeas(state, Infinity).length; }
     // Cleans what the Edit ideas sheet sends: names 1-80 characters, whole prices 1-100000, no repeats, at most 20.
     function cleanIdeas(rows) {
       const seen = new Set(), out = [];
@@ -3547,6 +3556,7 @@
           ${button}</div>`;
       }).join("");
     }
+    const SHUFFLE_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 0 1 9.6-3.7"/><path d="M12.6 1.8v2.9H9.7"/><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7"/><path d="M3.4 14.2v-2.9h2.9"/></svg>';
     const PENCIL_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.6 2.6l2.8 2.8-7.7 7.7-3.5.7.7-3.5z"/><path d="M9.2 4l2.8 2.8"/></svg>';
     function renderShop() {
       // When nothing is claimable yet, the cheapest reward is marked as the closest treasure on its own tile.
@@ -3587,7 +3597,7 @@
           </form>
           ${variant("reward-ideas-hidden") === "test" ? "" : `<div class="ideas-head"><span class="muted">${rewardIdeas(state).length ? "No ideas? Tap one to add it:" : "Your reward ideas are all in the Shop."}</span><button type="button" class="linkbtn" data-action="ideas-edit">Edit ideas</button></div>
           ${rewardIdeas(state).length ? `
-          <div class="chips reward-ideas">${rewardIdeas(state).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}</div>` : ""}`}
+          <div class="chips reward-ideas">${rewardIdeas(state, 4, ideaPage).map(([name, cost]) => `<button type="button" class="chip" data-action="reward-idea" data-name="${esc(name)}" data-cost="${cost}" aria-label="Add ${esc(name)} for ${cost} coins">${px(rewardEmoji(name), 16)}${esc(name)}</button>`).join("")}${rewardIdeasLeft(state) > 4 ? `<button type="button" class="chip idea-shuffle" data-action="ideas-shuffle" aria-label="Show other ideas">${SHUFFLE_SVG}Other ideas</button>` : ""}</div>` : ""}`}
         </div>
         <h3 style="margin-top:18px">Power-ups</h3>
         ${featureOpen(state, "gear") ? `<div class="shop">${shieldItem}</div>` : lockedFeature("gear", `<div class="shop">${shieldItem}</div>`)}
@@ -4224,6 +4234,9 @@
       { id: "save", title: "Save your journal", body: "Create a free account to keep your quests on your phone and laptop. Without one, they stay on this device.", account: true },
     ];
     let tourAt = -1;
+    // When a step opens another tab, the bubble says so and that tab glows in the tab bar (user feedback Dec 5).
+    const TOUR_TAB_NAME = { today: "Today", week: "Schedule", shop: "Shop", tavern: "Tavern", profile: "Profile" };
+    const TOUR_TAB_ICON = { today: "scroll", week: "compass", shop: "chest", tavern: "tankard", profile: "star" };
     // The first visible match (on phones Today shows the compact header instead of #player).
     function tourTarget(step) { return step.sel ? [...document.querySelectorAll(step.sel)].find((el) => el.getClientRects().length) || null : null; }
     // Experiment "tour-short": write (with Add folded in), finish, save; the last step says where to replay the full tour.
@@ -4252,16 +4265,17 @@
     function showTourStep() {
       const steps = tourSteps(), step = steps[tourAt];
       if (!step) return endTour("done");
-      const wantTab = step.tab || "today";
-      if (tab !== wantTab || (step.pmode && profileMode !== step.pmode)) { tab = wantTab; if (step.pmode) profileMode = step.pmode; render(); window.scrollTo(0, 0); }
+      const wantTab = step.tab || "today", moved = tab !== wantTab;
+      if (moved || (step.pmode && profileMode !== step.pmode)) { tab = wantTab; if (step.pmode) profileMode = step.pmode; render(); window.scrollTo(0, 0); }
       let el = $("tour");
       if (!el) { el = document.createElement("div"); el.id = "tour"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el); }
       const target = tourTarget(step);
       const body = target || !step.fallback ? step.body : step.fallback;
       const dots = steps.map((s, i) => `<i class="${i === tourAt ? "on" : ""}"></i>`).join("");
       const last = tourAt === steps.length - 1;
-      el.innerHTML = `<div class="tour-spot"${target ? "" : " hidden"}></div>
+      el.innerHTML = `${moved ? '<div class="tour-tabring"></div>' : ""}<div class="tour-spot"${target ? "" : " hidden"}></div>
         <div class="tour-bubble${target ? "" : " center"}" aria-live="polite">
+          ${moved ? `<div class="tour-where">${px(TOUR_TAB_ICON[wantTab] || "scroll", 14)} Now in ${TOUR_TAB_NAME[wantTab] || "Today"}</div>` : ""}
           <div class="tour-step">Step ${tourAt + 1} of ${steps.length}</div>
           <h3>${step.title}</h3><p>${body}</p>
           ${step.account ? `<div class="toolbar" style="margin:0 0 10px"><button class="btn" data-tour="signup">Create free account</button></div>` : ""}
@@ -4278,7 +4292,10 @@
     function placeTour() {
       const el = $("tour"); if (!el || tourAt < 0) return;
       const step = tourSteps()[tourAt], target = step ? tourTarget(step) : null;
-      const spot = el.querySelector(".tour-spot"), bubble = el.querySelector(".tour-bubble");
+      const spot = el.querySelector(".tour-spot"), bubble = el.querySelector(".tour-bubble"), ring = el.querySelector(".tour-tabring");
+      const tabBtn = ring && [...document.querySelectorAll('.tabs nav [data-tab="' + tab + '"]')].find((b) => b.getClientRects().length);
+      if (ring && tabBtn) { const t = tabBtn.getBoundingClientRect(); Object.assign(ring.style, { left: t.left + 2 + "px", top: t.top + 2 + "px", width: t.width - 4 + "px", height: t.height - 4 + "px" }); }
+      else if (ring) ring.hidden = true;
       if (!target || !spot) return;
       const r = target.getBoundingClientRect(), pad = 6;
       Object.assign(spot.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
@@ -5768,8 +5785,7 @@
           (phase === "active" && invited.length ? `<p class="feast-note">${names(invited)} can still join this week.</p>` : "");
       }
       // A finished feast leads with its reward, so it's the first thing seen when the red dot brings you here.
-      const ready = phase === "over" ? `<div class="feast-ready"><p>Your reward is ready<i class="att-dot" aria-hidden="true"></i></p>
-        <button class="btn" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward</button></div>` : "";
+      const ready = phase === "over" ? `<button class="btn feast-collect" data-action="feast-claim" data-id="${f.id}">${px("chest", 16)} Collect your reward<i class="att-dot" aria-hidden="true"></i></button>` : "";
       return `<div class="feast"><div class="feast-head"><b>Feast with ${names(others) || "friends"}</b><span class="muted">${when}${phase === "active" || phase === "scheduled" ? `<button class="feast-help" data-action="how-feast" data-id="${f.id}" aria-label="How feast days work">?</button>` : ""}</span></div>
         ${ready}${feastTableArt(t, players)}${below}</div>`;
     }
@@ -6387,6 +6403,7 @@
       $("confirmLine").hidden = true;
     }
 
+    let ideaPage = 0;   // which 4 reward ideas the Shop shows (not saved)
     let state, tab = "today", todayMode = "quests", profileMode = "journey", lastAdded = null, activeTemplate = null, editing = null, firstVisit = false;
     let undoDelete = null;   // the last deleted reward or template, for the toast's Undo
     let welcomeKind = "work", undoOverdue = null;   // the welcome sheet's sample switch; the last bulk move, for Undo
@@ -6714,6 +6731,7 @@
           case "week-day": weekPick = btn.dataset.day; render(); return;
           case "cal-toggle": calOpen = !calOpen; render(); return;
           case "week-page": weekOffset = Math.max(0, Math.min(SCHEDULE_WEEKS, weekOffset + Number(btn.dataset.dir))); weekPick = null; render(); return;
+          case "ideas-shuffle": ideaPage++; render(); { const b = document.querySelector('[data-action="ideas-shuffle"]'); if (b) b.focus(); } return;
           case "reward-idea": {
             const idea = ideaList(state).find(([n]) => n === btn.dataset.name);
             if (!idea) return;
